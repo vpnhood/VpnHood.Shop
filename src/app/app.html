@@ -1,0 +1,29 @@
+<a class="skip-link" href="#main" (click)="skipToContent($event)">{{ 'app.skip' | t }}</a>
+
+<shop-top-bar />
+
+<main #main id="main" class="page" tabindex="-1">
+  @switch (shop.state().kind) {
+    @case ('not-found') {
+      <shop-status icon="question" tone="neutral" [title]="'shop.not_found_title' | t" [text]="'shop.not_found_text' | t">
+        <button type="button" class="button button--primary" (click)="retry()">{{ 'app.try_again' | t }}</button>
+      </shop-status>
+    }
+    @case ('unreachable') {
+      <shop-status icon="offline" tone="neutral" [title]="'shop.unreachable_title' | t" [text]="'shop.unreachable_text' | t">
+        <button type="button" class="button button--primary" (click)="retry()">{{ 'app.try_again' | t }}</button>
+      </shop-status>
+    }
+    @default {
+      @if (notice.problem(); as problem) {
+        <p class="notice notice--danger app-notice" role="alert">
+          <shop-icon name="warning" />
+          <span>{{ problem | t }}</span>
+        </p>
+      }
+      <router-outlet />
+    }
+  }
+</main>
+
+<shop-footer />

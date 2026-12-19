@@ -1,0 +1,268 @@
+# VpnHood! SHOP
+
+The ready-made shop page for a shop of VpnHood! SELLER: the page where a seller's customers see the plans, pay, and
+find their premium codes again. A premium code is 20 digits that a customer types into the VPN app.
+
+It is a small Angular app that becomes plain static files. It runs on any static host, with no server of its own, and
+it calls only the customer API ([docs/customer-api.md](docs/customer-api.md)). One build serves any shop: which shop it
+shows is written in one small file beside the page.
+
+It is made to be forked. A seller changes the colours, the logo, the words and the frame in one folder,
+[`src/theme`](src/theme), and keeps taking updates without conflicts.
+
+- **The plans** (`/`): the shop's products, each with its terms as cards.
+- **Checkout** (`/checkout/<term>`): what is bought, a box for a promotion code, one button that pays.
+- **An order** (`/orders/<order>`): where the payment page sends the customer back. It waits for the payment, then shows
+  the code with the three steps to use it.
+- **My codes** (`/orders`): the customer's orders, the newest first.
+
+13 languages, right to left for Arabic and Persian, light and dark as the visitor's system is, a phone first.
+
+## Run it
+
+Node 22.22.3 or later, or Node 24.15 or later.
+
+```bash
+npm install
+```
+
+Then two commands, each in its own terminal:
+
+```bash
+npm run mock     # a mock of the customer API on http://localhost:4311
+npm start        # the shop on http://localhost:4310
+```
+
+Open <http://localhost:4310>. The mock plays the whole API in memory, with a sign-in page ("Continue as Sara") and a
+payment page ("Pay" and "Cancel") of its own. The code `WELCOME` gives 10% off.
+
+<http://localhost:4311/mock> has the mock's switches for the unhappy paths: a price that changes, an order that is
+canceled, a shop that is not there, a slow answer, and more. The same switches can be set as it starts, as
+`MOCK_<NAME>` in the environment: `MOCK_DELAY=1500 npm run mock` (in PowerShell: `$env:MOCK_DELAY = 1500; npm run mock`).
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | the shop for development, on port 4310 |
+| `npm run mock` | the mock of the customer API, on port 4311 |
+| `npm run build` | the static files, in `dist/` |
+| `npm run preview` | serves `dist/` on port 4310 as a static host should |
+| `npm test` | the unit tests |
+| `npm run lint` | the code's checks |
+| `npm run format` | the code in one style (Prettier) |
+| `npm run walk` | a walk through the built shop in a real browser (see [Tests](#tests)) |
+| `npm run words` | the texts each language still lacks |
+
+## The config file
+
+`public/shop.config.json` is the only place that says which shop the page shows. It is read as the page starts, so
+you can change it on the host without building again.
+
+```json
+{
+  "apiUrl": "https://seller.example.com",
+  "shopId": "0190f5a2-7c1e-7a3b-9d4e-2f6b8c1a5e70"
+}
+```
+
+- `apiUrl`: where the customer API is. The page calls `{apiUrl}/api/shops/{shopId}`.
+- `shopId`: the shop's id.
+
+Everything else comes from the API: the shop's name, colour and icon, its currencies, its products and prices, its
+sign-in service, and the links in the footer.
+
+## Make it yours
+
+A shop's name, colour, icon and links are its settings in VpnHood! SELLER: change them there, not in the code.
+
+For the rest, fork this repository and change the files in [`src/theme`](src/theme). Nothing else needs touching,
+so your fork takes every update of the shop without conflicts.
+
+| File | What it holds |
+| --- | --- |
+| `tokens.css` | the design tokens: colours of the light and the dark look, radius, spacing, fonts |
+| `brand-mark.ts` | the brand's mark in the top bar: the shop's icon, else the first letter of its name |
+| `top-bar.ts`, `top-bar.html` | the top bar |
+| `footer.ts` | the footer |
+| `layout.css` | the look of the frame: the top bar, the page's column, the footer |
+| `texts.ts` | your own words: a text here is shown instead of the dictionary's |
+| `custom.css` | your own style rules: they come last, so they win |
+
+How the colours work:
+
+- The shop's colour is set at run time, as the CSS property `--shop-brand`. `tokens.css` mixes every other shade from
+  it with `color-mix`, so a new colour changes the whole look.
+- The app also works out the brand's readable forms: the brand as a button with white or black words on it, and the
+  brand as text, in both looks. It measures your surfaces for that, so text in the brand's colour keeps a contrast of
+  4.5:1 whatever you change in `tokens.css`.
+- A shop without a colour takes `--shop-brand` from `tokens.css`.
+
+Styles are plain CSS files, and no component has styles of its own: the page's security policy allows no inline
+style. Put new rules in `custom.css`.
+
+## Languages
+
+English, Arabic, German, Spanish, Persian, French, Hindi, Italian, Portuguese, Portuguese (Brazil), Russian, Turkish
+and Chinese. The page shows in the customer's own choice from the language menu, else in the browser's language, else
+in English.
+
+- The texts are `src/dictionary/<language>.json`, one file for each language, by the same keys. English, `en.json`,
+  is complete and is part of the page. Every other language is loaded when the page shows in it.
+- A text that a language lacks shows in English. `npm run words` lists the texts each language still lacks;
+  `npm run words -- fa de` lists them for some languages only, and `npm run words -- --strict` ends with an error
+  while a text is missing.
+- A template takes a text as `{{ 'plans.choose' | t }}`, code as `i18n.t('plans.choose')`. A value goes in by name:
+  `"checkout.pay": "Pay {price}"`. A sentence is one text, never glued from parts.
+- Prices, dates, numbers and the length of a term ("12 months") come from the browser (`Intl`) in the page's language.
+- A product's name and description, and a promotion's label, come from the API with their translations. The page
+  shows the one for its language where there is one.
+- Arabic and Persian run right to left. Styles use logical properties (`margin-inline`, `inset-inline`), while a
+  code, a price and an order's id stay left to right.
+
+## Sign-in
+
+The customers sign in at the shop's own sign-in service, which the API names: OpenID Connect, authorization code with
+PKCE, with the library `oidc-client-ts`. Register these two addresses for the shop's client there:
+
+- `https://shop.example.com/auth/callback`: where the sign-in comes back to
+- `https://shop.example.com/auth/signed-out`: where a sign-out comes back to
+
+The tokens are kept in `sessionStorage`, so they go with the tab. The access token goes with the customer's calls; when
+it runs out, it is renewed quietly by the refresh token. A 401 from the API leads to the sign-in page and back to the
+page the customer was on. After each sign-in the shop is told who signed in, once.
+
+The sign-in service has to answer the page from the issuer's own origin: its description
+(`/.well-known/openid-configuration`) and its token address. The page's security policy allows calls to that origin
+and to the API's only.
+
+## Host it
+
+`npm run build` writes the static files to `dist/`. Put them on any static host, and set `shop.config.json` there.
+
+1. **Every unknown path answers `index.html`.** The app reads the address itself, so `/orders/…` must not be a 404 of
+   the host. A missing file with an extension (`.js`, `.css`, `.json`) should stay a 404.
+2. **Send the security headers** in the next section.
+3. **Cache by name.** The files with a hash in their name (`main-….js`, `styles-….css`) never change: cache them for a
+   year. `index.html`, `shop.config.json` and `dictionary/*.json` are asked for again each time (`no-cache`).
+4. **Write the shared link's title and picture into `index.html`.** A chat app that shows a link runs no script, so it
+   sees only what the file holds. Before you serve it, put your shop's own lines into its `<head>`:
+
+   ```html
+   <title>Falcon VPN</title>
+   <meta property="og:title" content="Falcon VPN" />
+   <meta property="og:description" content="Every server, on up to 5 devices." />
+   <meta property="og:image" content="https://shop.example.com/share.png" />
+   ```
+
+   In a browser the app sets the tab's title and icon from the shop by itself.
+
+For a shop under a path, such as `https://example.com/shop/`, build with `npx ng build --base-href /shop/`.
+
+On **Cloudflare Pages** and **Netlify** points 1 to 3 need nothing more: both answer `index.html` for an unknown path of
+a site that has no `404.html`, and both read `_headers`, which the build puts beside the pages (`public/_headers`).
+They answer the page for a missing file too; the browser refuses that as a script or a style sheet, because the
+headers tell it to take a file for what it says it is (`nosniff`).
+
+An example for nginx, in two files. The security headers are in a file of their own, because nginx drops the
+`add_header` lines of an outer block wherever an inner block has one of its own:
+
+```nginx
+# /etc/nginx/shop-headers.conf
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+```
+
+```nginx
+server {
+  root /var/www/shop;
+
+  # a file with a hash in its name never changes
+  location ~ "-[A-Za-z0-9_-]{8}\.(js|css)$" {
+    include /etc/nginx/shop-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+  }
+
+  # a missing file stays a 404
+  location ~ "\.[a-z0-9]+$" {
+    include /etc/nginx/shop-headers.conf;
+    add_header Cache-Control "no-cache" always;
+  }
+
+  # every other path is a page of the shop
+  location / {
+    try_files $uri /index.html;
+    include /etc/nginx/shop-headers.conf;
+    add_header Cache-Control "no-cache" always;
+  }
+}
+```
+
+`tools/serve.mjs` does the same in a few lines of Node; `npm run preview` runs it.
+
+## Security
+
+- **The page's own policy.** `index.html` carries a Content-Security-Policy: scripts and styles come from the page's
+  own files only, and nothing may be inline. Once the page knows its shop, it adds a second policy that allows calls
+  to the API's origin and the sign-in service's origin only, and pictures from the page itself and the shop icon's
+  origin. A browser applies both.
+- **The host's headers.** A policy inside a page can't forbid frames, so the host sends:
+  - `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`: nobody shows the shop inside a
+    frame of theirs, where a pay button could be clicked through a disguise
+  - `X-Content-Type-Options: nosniff`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Strict-Transport-Security: max-age=31536000; includeSubDomains`, on HTTPS
+- **Nothing from the API becomes markup.** Every text is shown as text. An address from the API is used only when it
+  is a web address (`https:` or `http:`).
+- **Tokens** live in `sessionStorage` and are never written anywhere else.
+- **Serve it over HTTPS.** The sign-in needs it, and so does Copy.
+
+## Tests
+
+```bash
+npm test          # unit tests (Vitest): the choice of the language and the fall-back to English, prices and
+                  # codes, the wait for an order, the brand's colours, the security policy, the sign-in on a call
+npm run lint
+npm run build && npm run walk
+```
+
+The walk (`tools/walk.mjs`) drives the built shop in a real browser over the mock. It needs Playwright's own Chromium
+once: `npx playwright install chromium`.
+
+- It buys a code as a customer does: the plans, the code `WELCOME`, sign in, pay, the code shown, My codes, sign out.
+- It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
+  a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
+- It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.
+- It fails for a page wider than the screen, for an error in the browser's log, for text under a contrast of 4.5:1,
+  and for a bright frame in a dark system (or a dark one in a light system) from the first frame on.
+
+The Persian in the pictures is a few test lines, `tools/fixtures`: the real texts are written by hand in
+`src/dictionary`. `npm run walk -- --out pictures` chooses where the pictures go; `--only refused` runs the steps with
+that word in their name; `--no-pictures` runs the checks alone.
+
+## The code
+
+```text
+public/shop.config.json     which shop the page shows
+src/index.html              the page's start: its policy, and its frame before any script runs
+src/styles.css              every style, as plain files in one order
+src/theme/                  what a shop changes (see "Make it yours")
+src/dictionary/             the texts, one file for each language
+src/styles/                 the shop's own styles: base, controls, pages
+src/app/core/               the API and its types, the sign-in, the shop, the languages, formats, the wait for an order
+src/app/ui/                 the few controls: icons, a menu, a page that is one message
+src/app/pages/              the plans, the checkout, an order, the codes, the sign-in's pages, "not here"
+tools/mock-api.mjs          the mock of the customer API
+tools/serve.mjs             a static host for the build
+tools/walk.mjs              the browser walk
+tools/missing-words.mjs     the texts a language lacks
+docs/customer-api.md        the customer API's contract
+```
+
+Angular 22 with standalone components, signals and the built-in control flow; strict TypeScript; `HttpClient` on
+`fetch`. No UI kit and no font download: the controls are written here, and the fonts are the device's own.
+
+## License
+
+[GNU Lesser General Public License v2.1](LICENSE) (LGPL-2.1-only), as VpnHood itself.

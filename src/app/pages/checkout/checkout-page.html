@@ -1,0 +1,136 @@
+<div class="narrow">
+  @if (gone()) {
+    <shop-status icon="info" tone="neutral" [title]="'checkout.gone_title' | t" [text]="'checkout.gone_text' | t">
+      <a class="button button--primary" routerLink="/">{{ 'app.see_plans' | t }}</a>
+    </shop-status>
+  } @else if (view(); as purchase) {
+    <h1 class="page-title">{{ 'checkout.title' | t }}</h1>
+
+    <div class="card">
+      <div class="card__part">
+        <p class="summary__product">{{ purchase.product }}</p>
+        <p class="summary__term">
+          {{ purchase.duration }} ·
+          {{ purchase.renews ? ('checkout.renews' | t: { duration: purchase.duration }) : ('checkout.one_payment' | t) }}
+        </p>
+      </div>
+
+      <form class="card__part" (submit)="applyCode($event)">
+        <label class="field__label" for="promo">{{ 'checkout.promo_label' | t }}</label>
+        <div class="promo">
+          <input
+            id="promo"
+            class="input ltr"
+            dir="ltr"
+            name="promo"
+            type="text"
+            maxlength="64"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            [value]="typed()"
+            (input)="typed.set($any($event.target).value)"
+            [attr.aria-describedby]="outcome() ? 'promo-outcome' : null"
+          />
+          <button type="submit" class="button button--outline" [attr.aria-disabled]="!canApply()">
+            {{ 'checkout.promo_apply' | t }}
+          </button>
+        </div>
+        <!-- said by the page itself, in its own words for each outcome -->
+        <div id="promo-outcome" class="promo__outcome" aria-live="polite">
+          @if (outcome(); as said) {
+            <p class="notice" [class.notice--success]="said.applied" [class.notice--warning]="!said.applied">
+              <shop-icon [name]="said.applied ? 'check' : 'info'" />
+              <span class="promo__words">{{ said.text }}</span>
+              @if (said.applied) {
+                <button type="button" class="promo__remove link" (click)="removeCode()">{{ 'checkout.promo_remove' | t }}</button>
+              }
+            </p>
+          }
+        </div>
+      </form>
+
+      <dl class="card__part totals" [class.totals--updating]="quoting()" [attr.aria-busy]="quoting()">
+        @if (purchase.was || purchase.promotion) {
+          <div class="totals__row">
+            <dt class="totals__label">{{ 'checkout.price' | t }}</dt>
+            <dd class="totals__value">
+              @if (purchase.was; as was) {
+                <s class="price-was ltr" dir="ltr">{{ was }}</s>
+              }
+              @if (purchase.promotion; as promotion) {
+                <span class="pill"><shop-icon name="tag" />{{ promotion }}</span>
+              }
+            </dd>
+          </div>
+        }
+        <div class="totals__row totals__row--total">
+          <dt class="totals__label">{{ 'checkout.total' | t }}</dt>
+          <dd class="totals__value">
+            <span class="price ltr" dir="ltr">{{ purchase.price }}</span>
+            @if (purchase.monthly; as monthly) {
+              <span class="totals__monthly">{{ 'plans.per_month' | t: { price: monthly } }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="pay">
+      @if (problem(); as refusal) {
+        <p class="notice notice--danger" role="alert">
+          <shop-icon name="warning" />
+          <span>{{ refusal.text | t: refusal.params }}</span>
+        </p>
+      }
+
+      <button type="button" class="button button--primary button--wide pay__button" [attr.aria-disabled]="waits()" (click)="pay()">
+        @switch (busy()) {
+          @case ('sign-in') {
+            <span class="spinner"></span>
+            {{ 'checkout.opening_sign_in' | t }}
+          }
+          @case ('payment') {
+            <span class="spinner"></span>
+            {{ 'checkout.opening_payment' | t }}
+          }
+          @default {
+            {{ auth.customer() ? ('checkout.pay' | t: { price: purchase.price }) : ('checkout.sign_in_to_pay' | t) }}
+          }
+        }
+      </button>
+
+      <p class="pay__note">
+        @if (auth.customer(); as customer) {
+          <span class="pay__who">{{ 'checkout.signed_in_as' | t: { email: customer.email } }}</span>
+        } @else {
+          {{ 'checkout.sign_in_first' | t }}
+        }
+      </p>
+      <p class="pay__note">{{ 'checkout.next_step' | t }}</p>
+
+      <a class="button button--quiet pay__back" routerLink="/">{{ 'checkout.change_plan' | t }}</a>
+    </div>
+  } @else {
+    <!-- the checkout's own shape while the shop loads -->
+    <div aria-hidden="true">
+      <p class="page-title"><span class="skeleton skeleton--text checkout__title-skeleton"></span></p>
+      <div class="card">
+        <div class="card__part">
+          <p class="summary__product"><span class="skeleton skeleton--text checkout__line-skeleton"></span></p>
+          <p class="summary__term"><span class="skeleton skeleton--text checkout__long-skeleton"></span></p>
+        </div>
+        <div class="card__part">
+          <p class="field__label"><span class="skeleton skeleton--text checkout__line-skeleton"></span></p>
+          <span class="skeleton checkout__field-skeleton"></span>
+        </div>
+        <div class="card__part">
+          <span class="skeleton checkout__total-skeleton"></span>
+        </div>
+      </div>
+      <div class="pay"><span class="skeleton skeleton--button"></span></div>
+    </div>
+    <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+  }
+</div>

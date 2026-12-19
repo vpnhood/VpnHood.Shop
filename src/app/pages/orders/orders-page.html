@@ -1,0 +1,83 @@
+<div class="narrow">
+  @switch (state()) {
+    @case ('loading') {
+      <!-- the list's own shape while it is read -->
+      <div aria-hidden="true">
+        <p class="page-title"><span class="skeleton skeleton--text orders__title-skeleton"></span></p>
+        <ul class="card order-list" role="list">
+          @for (row of skeletonRows; track row) {
+            <li class="order-list__item">
+              <span class="order-row">
+                <span class="order-row__main">
+                  <span class="order-row__title"><span class="skeleton skeleton--text orders__line-skeleton"></span></span>
+                  <span class="order-row__meta"><span class="skeleton skeleton--text orders__meta-skeleton"></span></span>
+                </span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+      <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+    }
+
+    @case ('sign-in') {
+      <shop-status icon="info" [title]="'auth.needed_title' | t" [text]="'auth.needed_text' | t">
+        <button type="button" class="button button--primary" (click)="signIn()">{{ 'nav.sign_in' | t }}</button>
+      </shop-status>
+    }
+
+    @case ('failed') {
+      <shop-status icon="offline" tone="neutral" [title]="'orders.title_failed' | t" [text]="'refusal.network' | t">
+        <button type="button" class="button button--primary" (click)="load()">{{ 'app.try_again' | t }}</button>
+      </shop-status>
+    }
+
+    @case ('ready') {
+      @if (rows().length === 0) {
+        <shop-status icon="code" [title]="'orders.empty_title' | t" [text]="'orders.empty_text' | t">
+          <a class="button button--primary" routerLink="/">{{ 'app.see_plans' | t }}</a>
+        </shop-status>
+      } @else {
+        <h1 class="page-title">{{ 'orders.title' | t }}</h1>
+        <ul class="card order-list" role="list">
+          @for (row of rows(); track row.orderId) {
+            <li class="order-list__item">
+              <a class="order-row" [routerLink]="['/orders', row.orderId]">
+                <span class="order-row__main">
+                  <span class="order-row__title">{{ row.product }} · {{ row.duration }}</span>
+                  <span class="order-row__meta"
+                    >{{ row.date }} · <span class="ltr" dir="ltr">{{ row.price }}</span></span
+                  >
+                </span>
+                @if (row.status; as status) {
+                  <span [class]="'pill pill--' + status.tone">{{ status.text | t }}</span>
+                }
+                <shop-icon name="forward" class="order-row__arrow" />
+              </a>
+            </li>
+          }
+        </ul>
+
+        @if (moreFailed()) {
+          <p class="notice notice--danger orders__gap" role="alert">
+            <shop-icon name="warning" />
+            <span>{{ 'refusal.network' | t }}</span>
+          </p>
+        }
+        @if (mayHaveMore()) {
+          <button
+            type="button"
+            class="button button--outline button--wide orders__gap"
+            [attr.aria-disabled]="loadingMore()"
+            (click)="more()"
+          >
+            @if (loadingMore()) {
+              <span class="spinner"></span>
+            }
+            {{ 'orders.more' | t }}
+          </button>
+        }
+      }
+    }
+  }
+</div>

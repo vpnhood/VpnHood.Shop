@@ -1,0 +1,69 @@
+{
+  "app.see_plans": "دیدن طرح‌ها",
+  "app.try_again": "تلاش دوباره",
+
+  "nav.my_codes": "کدهای من",
+  "nav.sign_in": "ورود",
+  "nav.sign_out": "خروج",
+
+  "footer.terms": "شرایط استفاده",
+  "footer.privacy": "حریم خصوصی",
+  "footer.support": "پشتیبانی",
+
+  "plans.title": "طرح خود را انتخاب کنید",
+  "plans.best_value": "به‌صرفه‌ترین",
+  "plans.per_month": "ماهی {price}",
+  "plans.choose": "انتخاب",
+  "plans.pay_once": "یک بار پرداخت می‌کنید. چیزی خودکار تمدید نمی‌شود.",
+
+  "checkout.title": "پرداخت",
+  "checkout.one_payment": "یک پرداخت، بدون تمدید",
+  "checkout.price": "قیمت",
+  "checkout.total": "جمع",
+  "checkout.promo_label": "کد تخفیف",
+  "checkout.promo_apply": "اعمال",
+  "checkout.promo_remove": "حذف",
+  "checkout.signed_in_as": "وارد شده با {email}",
+  "checkout.sign_in_to_pay": "برای پرداخت وارد شوید",
+  "checkout.pay": "پرداخت {price}",
+  "checkout.next_step": "در صفحهٔ پرداخت می‌پردازید. سپس برای گرفتن کد به همین‌جا برمی‌گردید.",
+  "checkout.change_plan": "انتخاب طرح دیگر",
+  "promo.Applied": "کد {code} اعمال شد.",
+
+  "order.title_waiting": "در انتظار پرداخت شما",
+  "order.waiting_text": "اگر پرداخت کرده‌اید همین‌جا بمانید: کد شما خودش نمایش داده می‌شود. این صفحه هر {interval} دوباره بررسی می‌کند.",
+  "order.pay_now": "پرداخت",
+  "order.title_delivered": "کد شما آماده است",
+  "order.code_label": "کد پریمیوم شما",
+  "order.copy": "کپی کد",
+  "order.works_first_use": "برای {duration} کار می‌کند. زمان از اولین استفاده شروع می‌شود.",
+  "order.steps_title": "چطور از کد استفاده کنید",
+  "steps.install": "اگر برنامه را ندارید، آن را نصب کنید.",
+  "steps.open": "برنامه را باز کنید و به بخش پریمیوم بروید.",
+  "steps.type": "۲۰ رقم کد را وارد کنید.",
+  "order.title_canceled": "این سفارش لغو شد",
+  "order.canceled_unknown": "اگر پرداخت نکرده‌اید، چیزی از شما کم نشده است. اگر پرداخت کرده‌اید، پولتان برمی‌گردد.",
+  "order.details": "جزئیات سفارش",
+  "order.plan": "طرح",
+  "order.price": "قیمت",
+  "order.date": "تاریخ",
+  "order.number": "سفارش",
+  "order.all_codes": "همهٔ کدهای من",
+
+  "orders.title": "کدهای من",
+  "orders.empty_title": "هنوز کدی ندارید",
+  "orders.empty_text": "وقتی طرحی بخرید، کد شما اینجا نمایش داده می‌شود.",
+
+  "status.AwaitingPayment": "در انتظار پرداخت",
+  "status.Delivered": "کد آماده است",
+  "status.Canceled": "لغو شده",
+
+  "auth.signed_out_title": "از حساب خارج شدید",
+  "auth.signed_out_text": "کدهایتان در حسابتان می‌ماند. برای دیدن دوبارهٔ آن‌ها وارد شوید.",
+
+  "not_found.title": "این صفحه اینجا نیست",
+  "not_found.text": "شاید نشانی قدیمی باشد یا اشتباه نوشته شده باشد.",
+
+  "shop.not_found_title": "این فروشگاه باز نیست",
+  "shop.not_found_text": "شاید فروشگاه بسته شده باشد یا نشانی درست نباشد. می‌توانید بعداً دوباره تلاش کنید."
+}

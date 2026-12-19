@@ -1,0 +1,185 @@
+<div class="narrow">
+  @switch (view().kind) {
+    @case ('loading') {
+      <!-- the order's own shape while it is read -->
+      <div class="order" aria-hidden="true">
+        <div class="order__head">
+          <span class="status__icon status__icon--neutral skeleton"></span>
+          <p class="order__title"><span class="skeleton skeleton--text order__title-skeleton"></span></p>
+          <p class="order__text"><span class="skeleton skeleton--text order__text-skeleton"></span></p>
+        </div>
+        <div class="card">
+          <div class="card__part"><span class="skeleton order__block-skeleton"></span></div>
+        </div>
+      </div>
+      <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+    }
+
+    @case ('not-found') {
+      <shop-status icon="question" tone="neutral" [title]="'order.title_not_found' | t" [text]="'order.not_found_text' | t">
+        <a class="button button--primary" routerLink="/orders">{{ 'order.all_codes' | t }}</a>
+      </shop-status>
+    }
+
+    @case ('sign-in') {
+      <shop-status icon="info" [title]="'auth.needed_title' | t" [text]="'auth.needed_text' | t">
+        <button type="button" class="button button--primary" (click)="signIn()">{{ 'nav.sign_in' | t }}</button>
+      </shop-status>
+    }
+
+    @case ('failed') {
+      <shop-status icon="offline" tone="neutral" [title]="'order.title_failed' | t" [text]="'refusal.network' | t">
+        <button type="button" class="button button--primary" (click)="retry()">{{ 'app.try_again' | t }}</button>
+      </shop-status>
+    }
+  }
+
+  @if (order(); as order) {
+    <div class="order">
+      <!-- a change of the order's state is said aloud too -->
+      <div class="order__head" role="status">
+        @if (order.stage === 'delivered') {
+          <span class="status__icon status__icon--success"><shop-icon name="check" /></span>
+          <h1 class="order__title">{{ 'order.title_delivered' | t }}</h1>
+        } @else if (order.stage === 'canceled') {
+          <span class="status__icon status__icon--neutral"><shop-icon name="info" /></span>
+          <h1 class="order__title">{{ 'order.title_canceled' | t }}</h1>
+          <p class="order__text">{{ (order.paidBefore ? 'order.canceled_paid' : 'order.canceled_unknown') | t }}</p>
+        } @else if (order.gaveUp) {
+          <span class="status__icon status__icon--warning"><shop-icon name="clock" /></span>
+          <h1 class="order__title">{{ 'order.title_timed_out' | t }}</h1>
+          <p class="order__text">{{ (order.stage === 'awaiting' ? 'order.timed_out_waiting' : 'order.timed_out_processing') | t }}</p>
+        } @else if (order.stage === 'processing') {
+          <span class="status__icon"><span class="spinner"></span></span>
+          <h1 class="order__title">{{ 'order.title_processing' | t }}</h1>
+          <p class="order__text">{{ 'order.processing_text' | t: { interval: interval() } }}</p>
+        } @else {
+          <span class="status__icon"><span class="spinner"></span></span>
+          <h1 class="order__title">{{ 'order.title_waiting' | t }}</h1>
+          <p class="order__text">{{ 'order.waiting_text' | t: { interval: interval() } }}</p>
+        }
+      </div>
+
+      @if (order.stage === 'canceled') {
+        <div class="order__actions">
+          <a class="button button--outline" routerLink="/">{{ 'app.see_plans' | t }}</a>
+        </div>
+      } @else if (order.stage !== 'delivered' && (order.gaveUp || order.payUrl)) {
+        <div class="order__actions">
+          @if (order.gaveUp) {
+            <button type="button" class="button button--primary" (click)="checkAgain()">{{ 'order.check_again' | t }}</button>
+          }
+          @if (order.payUrl; as payUrl) {
+            <a class="button" [class.button--primary]="!order.gaveUp" [class.button--outline]="order.gaveUp" [href]="payUrl">{{
+              'order.pay_now' | t
+            }}</a>
+          }
+        </div>
+      }
+
+      @if (order.stage === 'delivered') {
+        <div class="card">
+          <section class="card__part" aria-labelledby="code-label">
+            <h2 id="code-label" class="order__label">{{ 'order.code_label' | t }}</h2>
+            @switch (code().kind) {
+              @case ('ready') {
+                <p class="code ltr" dir="ltr">
+                  <span #digits class="code__digits" aria-hidden="true">
+                    @for (group of groups(); track $index) {
+                      <span class="code__group">{{ group }}</span>
+                      @if ($index === 2) {
+                        <span class="code__break"></span>
+                      }
+                    }
+                  </span>
+                  <span class="sr-only">{{ spoken() }}</span>
+                </p>
+                <button type="button" class="button button--primary button--wide" (click)="copy()">
+                  <shop-icon [name]="copied() ? 'check' : 'copy'" />
+                  {{ (copied() ? 'order.copied' : 'order.copy') | t }}
+                </button>
+                <p class="sr-only" role="status">{{ copied() ? ('order.copied' | t) : '' }}</p>
+                @if (copyFailed()) {
+                  <p class="notice notice--warning order__gap" role="alert">
+                    <shop-icon name="info" />
+                    <span>{{ 'order.copy_failed' | t }}</span>
+                  </p>
+                }
+                @if (disabled()) {
+                  <p class="notice notice--warning order__gap" role="alert">
+                    <shop-icon name="warning" />
+                    <span>{{ 'order.code_off' | t }}</span>
+                  </p>
+                }
+                <p class="order__life">{{ life() }}</p>
+              }
+              @case ('failed') {
+                <p class="notice notice--danger" role="alert">
+                  <shop-icon name="warning" />
+                  <span>{{ 'order.code_failed' | t }}</span>
+                </p>
+                <button type="button" class="button button--outline button--wide order__gap" (click)="loadCode()">
+                  {{ 'app.try_again' | t }}
+                </button>
+              }
+              @default {
+                <span class="skeleton order__code-skeleton"></span>
+                <span class="skeleton skeleton--button"></span>
+                <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+              }
+            }
+          </section>
+
+          <section class="card__part" aria-labelledby="steps-label">
+            <h2 id="steps-label" class="order__label">{{ 'order.steps_title' | t }}</h2>
+            <ol class="steps" role="list">
+              <li class="step">
+                <span class="step__number" aria-hidden="true">{{ i18n.number(1) }}</span>
+                <span>
+                  {{ 'steps.install' | t }}
+                  @if (appAddress(); as address) {
+                    <a class="link" [href]="address" target="_blank" rel="noopener noreferrer">{{ 'steps.get_app' | t }}</a>
+                  }
+                </span>
+              </li>
+              <li class="step">
+                <span class="step__number" aria-hidden="true">{{ i18n.number(2) }}</span>
+                <span>{{ 'steps.open' | t }}</span>
+              </li>
+              <li class="step">
+                <span class="step__number" aria-hidden="true">{{ i18n.number(3) }}</span>
+                <span>{{ 'steps.type' | t }}</span>
+              </li>
+            </ol>
+          </section>
+        </div>
+      }
+
+      <section class="card" aria-labelledby="details-label">
+        <div class="card__part">
+          <h2 id="details-label" class="order__label">{{ 'order.details' | t }}</h2>
+          <dl class="facts">
+            <div class="facts__row">
+              <dt class="facts__name">{{ 'order.plan' | t }}</dt>
+              <dd class="facts__value">{{ order.product }} · {{ order.duration }}</dd>
+            </div>
+            <div class="facts__row">
+              <dt class="facts__name">{{ 'order.price' | t }}</dt>
+              <dd class="facts__value ltr" dir="ltr">{{ order.price }}</dd>
+            </div>
+            <div class="facts__row">
+              <dt class="facts__name">{{ 'order.date' | t }}</dt>
+              <dd class="facts__value">{{ order.date }}</dd>
+            </div>
+            <div class="facts__row">
+              <dt class="facts__name">{{ 'order.number' | t }}</dt>
+              <dd class="facts__value facts__value--id ltr" dir="ltr">{{ order.orderId }}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <a class="button button--quiet order__back" routerLink="/orders">{{ 'order.all_codes' | t }}</a>
+    </div>
+  }
+</div>

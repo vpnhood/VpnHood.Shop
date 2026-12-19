@@ -1,0 +1,926 @@
+#!/usr/bin/env node
+/**
+ * A mock of the customer API (docs/customer-api.md), for development, demos and the browser walk.
+ * Plain Node, nothing to install. Everything is kept in memory and is gone when it stops.
+ *
+ *   node tools/mock-api.mjs        the API on http://localhost:4311, its switches on http://localhost:4311/mock
+ *
+ * Beside the API it plays the two services a real shop has around it:
+ *   /id    a sign-in service (OpenID Connect, authorization code with PKCE) with one customer, Sara
+ *   /pay   a payment page with "Pay" and "Cancel"
+ *
+ * The switches for the unhappy paths are set on the /mock page, by MOCK_<NAME> in the environment
+ * (MOCK_DELAY=1500, MOCK_SHOP=closed), or in code through what startMock() returns.
+ */
+import { createHash, createSign, createVerify, generateKeyPairSync, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+
+export const DEFAULT_PORT = 4311;
+/** The sample shop's id: the one public/shop.config.json names. */
+export const SHOP_ID = '0190f5a2-7c1e-7a3b-9d4e-2f6b8c1a5e70';
+
+const CLIENT_ID = 'shop';
+const SHOP_SCOPE = 'shop';
+
+/** Every switch, its usual value first. A number is in milliseconds, tokenLife in seconds. */
+export const SWITCHES = [
+  { name: 'shop', values: ['open', 'closed'], about: 'closed: the shop is not there (404 shop-not-found)' },
+  { name: 'service', values: ['up', 'down'], about: 'down: every API address answers 503' },
+  { name: 'delay', usual: 0, about: 'every API answer waits this long (ms)' },
+  {
+    name: 'promotion',
+    values: ['on', 'off'],
+    about: 'off: the Launch promotion has ended, so a price shown before it is refused (409 order-price-changed)',
+  },
+  {
+    name: 'order',
+    values: ['ok', 'not-offered', 'not-available'],
+    about: 'what a new order answers (409 order-not-offered, 503 order-not-available)',
+  },
+  { name: 'payment', values: ['ok', 'cancel'], about: 'cancel: a paid order is canceled, as when no code could be made' },
+  { name: 'confirm', usual: 0, about: 'how long a paid order still says AwaitingPayment (ms)' },
+  { name: 'delivery', usual: 2000, about: 'how long a paid order is Processing (ms)' },
+  { name: 'expiry', values: ['first-use', 'dated'], about: "dated: a code's time starts at its delivery, so it has an end date" },
+  { name: 'code', values: ['enabled', 'disabled'], about: 'disabled: a code is answered with isEnabled false' },
+  {
+    name: 'signIn',
+    values: ['ok', 'invalid', 'email-not-verified'],
+    about: 'what customer/sign-in answers (400 sign-in-invalid, 403 email-not-verified)',
+  },
+  { name: 'tokenLife', usual: 3600, about: 'how long an access token lasts (s)' },
+];
+
+/** What can be done to the mock's state at once. */
+export const ACTIONS = [
+  { name: 'expire-tokens', about: 'every access token given so far stops working (401); the page renews it quietly' },
+  { name: 'end-sign-ins', about: 'access and refresh tokens stop working: the customer has to sign in again' },
+  { name: 'cancel-unpaid', about: 'every order that waits for its payment is canceled, as when it was not paid in time' },
+  { name: 'forget-customers', about: 'the shop does not know who signed in any more (404 customer-not-found); the page tells it again' },
+  { name: 'reset', about: 'forget the orders, the customers and the sign-ins, and set every switch back' },
+];
+
+/** The promotion codes to try at the checkout, one for each outcome. */
+function sampleCodes() {
+  return {
+    WELCOME: { promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b02', label: 'Welcome: 10% off', labelTranslations: {}, off: 0.1 },
+    FAMILY10: {
+      promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b03',
+      label: 'Family: 10% off',
+      labelTranslations: {},
+      off: 0.1,
+      product: 'Family',
+    },
+    SOON: { outcome: 'NotStarted' },
+    ENDED: { outcome: 'Ended' },
+    USEDUP: { outcome: 'UsedUp' },
+    VIP: { outcome: 'NotForThisBuyer' },
+  };
+}
+
+function sampleShop(issuer) {
+  return {
+    shopId: SHOP_ID,
+    name: 'Falcon VPN',
+    color: '#594ae2',
+    iconUrl: null,
+    currencies: ['USD', 'EUR'],
+    signIn: { issuer, clientId: CLIENT_ID, scope: SHOP_SCOPE },
+    termsOfUseUrl: 'https://example.com/terms',
+    privacyPolicyUrl: 'https://example.com/privacy',
+    supportUrl: 'https://example.com/support',
+    appUrl: 'https://example.com/app',
+    /** The promotion everyone gets: it lowers the terms it names. */
+    launch: {
+      promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b01',
+      label: 'Launch: 20% off',
+      labelTranslations: {},
+      off: 0.2,
+      termIds: ['01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d13'],
+    },
+    products: [
+      {
+        productId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d10',
+        name: 'Premium',
+        nameTranslations: { fa: 'ویژه' },
+        description: 'Every server, on up to 5 devices.',
+        descriptionTranslations: {},
+        terms: [
+          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d11', months: 1, isFeatured: false, list: { USD: 5, EUR: 4.6 } },
+          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d12', months: 3, isFeatured: false, list: { USD: 13.5, EUR: 12.3 } },
+          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d13', months: 12, isFeatured: true, list: { USD: 42, EUR: 38.4 } },
+        ],
+      },
+      {
+        productId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d20',
+        name: 'Family',
+        nameTranslations: {},
+        description: 'Every server, on up to 10 devices.',
+        descriptionTranslations: {},
+        terms: [
+          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d21', months: 1, isFeatured: false, list: { USD: 9, EUR: 8.2 } },
+          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d22', months: 12, isFeatured: true, list: { USD: 84, EUR: 76.8 } },
+        ],
+      },
+    ],
+  };
+}
+
+const SARA = { sub: 'sara', email: 'sara@example.com', name: 'Sara' };
+
+const money = (amount) => Math.round(amount * 100) / 100;
+const seconds = () => Math.floor(Date.now() / 1000);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const base64Url = (input) => Buffer.from(input).toString('base64url');
+const isGuid = (text) => typeof text === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text);
+const isWebAddress = (text) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
+
+const escapeHtml = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/**
+ * Starts the mock.
+ * @param {{ port?: number, publicUrl?: string, switches?: Record<string, string | number>, log?: false | ((line: string) => void) }} [options]
+ */
+export async function startMock(options = {}) {
+  const port = options.port ?? DEFAULT_PORT;
+  const publicUrl = (options.publicUrl ?? `http://localhost:${port}`).replace(/\/+$/, '');
+  const issuer = `${publicUrl}/id`;
+  const log = options.log === false ? () => {} : (options.log ?? ((line) => console.log(line)));
+
+  const usual = Object.fromEntries(SWITCHES.map((s) => [s.name, s.values ? s.values[0] : s.usual]));
+  const switches = { ...usual };
+  const first = { ...usual };
+
+  /** Sets a switch; throws for a name or a value it does not have. */
+  function set(name, value) {
+    const known = SWITCHES.find((s) => s.name.toLowerCase() === String(name).toLowerCase());
+    if (!known) throw new Error(`No switch "${name}". There are: ${SWITCHES.map((s) => s.name).join(', ')}`);
+    if (known.values) {
+      if (!known.values.includes(String(value))) throw new Error(`"${known.name}" is one of: ${known.values.join(', ')}`);
+      switches[known.name] = String(value);
+    } else {
+      const number = Number(value);
+      if (!Number.isFinite(number) || number < 0) throw new Error(`"${known.name}" is a number, 0 or more`);
+      switches[known.name] = number;
+    }
+  }
+
+  for (const [name, value] of Object.entries(options.switches ?? {})) set(name, value);
+  Object.assign(first, switches);
+
+  const shop = sampleShop(issuer);
+  const codes = sampleCodes();
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const keyId = randomBytes(8).toString('hex');
+
+  /** What a reset forgets. */
+  const memory = {
+    customers: new Map(), // sub → customer
+    forgotten: new Map(), // sub → a customer the shop has to be told about again
+    orders: [], // the newest first
+    requests: new Map(), // requestId → { fingerprint, order }
+    grants: new Map(), // authorization code → what it was given for
+    refreshTokens: new Map(), // refresh token → its sign-in
+    tokenGeneration: 1,
+  };
+
+  // --- tokens ----------------------------------------------------------------------------------------------------
+
+  function signJwt(claims) {
+    const head = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: keyId }));
+    const body = base64Url(JSON.stringify(claims));
+    const signature = createSign('RSA-SHA256').update(`${head}.${body}`).sign(keys.privateKey).toString('base64url');
+    return `${head}.${body}.${signature}`;
+  }
+
+  /** The claims of a token this mock signed and that has not run out; null for any other. */
+  function readJwt(token) {
+    try {
+      const [head, body, signature] = String(token).split('.');
+      const good = createVerify('RSA-SHA256').update(`${head}.${body}`).verify(keys.publicKey, signature, 'base64url');
+      if (!good) return null;
+      const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+      return claims.iss === issuer && claims.exp > seconds() ? claims : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function tokensFor(signIn, withIdToken) {
+    const now = seconds();
+    const answer = {
+      access_token: signJwt({
+        iss: issuer,
+        sub: signIn.sub,
+        aud: 'shop-api',
+        client_id: signIn.clientId,
+        scope: signIn.scope,
+        iat: now,
+        exp: now + switches.tokenLife,
+        gen: memory.tokenGeneration,
+      }),
+      token_type: 'Bearer',
+      expires_in: switches.tokenLife,
+      scope: signIn.scope,
+    };
+    if (withIdToken) {
+      answer.id_token = signJwt({
+        iss: issuer,
+        sub: signIn.sub,
+        aud: signIn.clientId,
+        iat: now,
+        exp: now + 300,
+        auth_time: signIn.time,
+        nonce: signIn.nonce,
+        email: SARA.email,
+        email_verified: switches.signIn !== 'email-not-verified',
+        name: SARA.name,
+      });
+    }
+    if (signIn.scope.split(' ').includes('offline_access')) {
+      signIn.refreshToken ??= randomBytes(32).toString('base64url');
+      memory.refreshTokens.set(signIn.refreshToken, signIn);
+      answer.refresh_token = signIn.refreshToken;
+    }
+    return answer;
+  }
+
+  /** The customer a request's access token names; undefined without a token that still works. */
+  function bearer(req) {
+    const match = /^Bearer (.+)$/i.exec(req.headers.authorization ?? '');
+    const claims = match ? readJwt(match[1]) : null;
+    return claims && claims.aud === 'shop-api' && claims.gen === memory.tokenGeneration ? claims.sub : undefined;
+  }
+
+  // --- prices ----------------------------------------------------------------------------------------------------
+
+  function findTerm(termId) {
+    for (const product of shop.products) {
+      const term = product.terms.find((t) => t.termId === termId);
+      if (term) return { product, term };
+    }
+    return null;
+  }
+
+  /** What a term costs now in a currency, with a promotion code or without; null where it has no price. */
+  function priceOf(product, term, currency, code) {
+    const listPrice = term.list[currency];
+    if (listPrice === undefined) return null;
+
+    let price = listPrice;
+    let promotion = null;
+    let priorPrice = null;
+    if (switches.promotion === 'on' && shop.launch.termIds.includes(term.termId)) {
+      price = money(listPrice * (1 - shop.launch.off));
+      promotion = shop.launch;
+      // the lowest price of the 30 days before the reduction: here the list price
+      priorPrice = listPrice;
+    }
+
+    let codeOutcome = null;
+    const typed = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    if (typed) {
+      const found = codes[typed];
+      if (!found) codeOutcome = 'Unknown';
+      else if (found.outcome) codeOutcome = found.outcome;
+      else if (found.product && found.product !== product.name) codeOutcome = 'NotForThisPurchase';
+      else if (money(listPrice * (1 - found.off)) >= price) codeOutcome = 'NotBetter';
+      else {
+        codeOutcome = 'Applied';
+        price = money(listPrice * (1 - found.off));
+        promotion = found;
+        // a code is one buyer's reduction, not one announced to everyone
+        priorPrice = null;
+      }
+    }
+
+    return {
+      currency,
+      listPrice,
+      price,
+      months: term.months,
+      monthlyPrice: money(price / term.months),
+      renews: false,
+      steps: [{ price, termCount: null }],
+      promotionId: promotion?.promotionId ?? null,
+      promotionLabel: promotion?.label ?? null,
+      promotionLabelTranslations: promotion?.labelTranslations ?? {},
+      codeOutcome,
+      priorPrice,
+    };
+  }
+
+  function shopAnswer() {
+    const { launch: _launch, products, ...rest } = shop;
+    return {
+      ...rest,
+      products: products.map((product) => ({
+        productId: product.productId,
+        name: product.name,
+        nameTranslations: product.nameTranslations,
+        description: product.description,
+        descriptionTranslations: product.descriptionTranslations,
+        terms: product.terms.map((term) => ({
+          termId: term.termId,
+          months: term.months,
+          renews: false,
+          isFeatured: term.isFeatured,
+          prices: shop.currencies
+            .map((currency) => priceOf(product, term, currency, null))
+            .filter((price) => price !== null)
+            .map((price) => ({
+              currency: price.currency,
+              listPrice: price.listPrice,
+              price: price.price,
+              monthlyPrice: price.monthlyPrice,
+              promotionLabel: price.promotionLabel,
+              promotionLabelTranslations: price.promotionLabelTranslations,
+              priorPrice: price.priorPrice,
+            })),
+        })),
+      })),
+    };
+  }
+
+  // --- orders ----------------------------------------------------------------------------------------------------
+
+  /** Moves a paid order on as time passes: AwaitingPayment, then Processing, then Delivered or Canceled. */
+  function settle(order) {
+    if (order.paidAt === null || order.status === 'Delivered' || order.status === 'Canceled') return order;
+    const processingAt = order.paidAt + switches.confirm;
+    if (Date.now() < processingAt) return order;
+    order.status = 'Processing';
+    order.paymentUrl = null;
+    if (Date.now() < processingAt + switches.delivery) return order;
+    if (switches.payment === 'cancel') {
+      order.status = 'Canceled';
+      return order;
+    }
+    order.status = 'Delivered';
+    order.accessCode = Array.from({ length: 20 }, () => randomInt(10)).join('');
+    if (switches.expiry === 'dated') {
+      const end = new Date();
+      end.setUTCMonth(end.getUTCMonth() + order.months);
+      order.expirationTime = end.toISOString();
+    }
+    return order;
+  }
+
+  const orderAnswer = (order) => {
+    settle(order);
+    return {
+      orderId: order.orderId,
+      productName: order.productName,
+      months: order.months,
+      renews: order.renews,
+      price: order.price,
+      currency: order.currency,
+      status: order.status,
+      createdTime: order.createdTime,
+      expirationTime: order.expirationTime,
+      paymentUrl: order.paymentUrl,
+    };
+  };
+
+  function act(name) {
+    switch (name) {
+      case 'expire-tokens':
+        memory.tokenGeneration++;
+        break;
+      case 'end-sign-ins':
+        memory.tokenGeneration++;
+        memory.refreshTokens.clear();
+        break;
+      case 'cancel-unpaid':
+        for (const order of memory.orders) {
+          if (settle(order).status === 'AwaitingPayment' && order.paidAt === null) {
+            order.status = 'Canceled';
+            order.paymentUrl = null;
+          }
+        }
+        break;
+      case 'forget-customers':
+        // their orders stay: a customer who is told again is the same one
+        memory.forgotten = new Map([...memory.forgotten, ...memory.customers]);
+        memory.customers.clear();
+        break;
+      case 'reset':
+        memory.forgotten.clear();
+        memory.customers.clear();
+        memory.orders.length = 0;
+        memory.requests.clear();
+        memory.grants.clear();
+        memory.refreshTokens.clear();
+        memory.tokenGeneration++;
+        Object.assign(switches, first);
+        break;
+      default:
+        throw new Error(`No action "${name}". There are: ${ACTIONS.map((a) => a.name).join(', ')}`);
+    }
+  }
+
+  // --- answers ---------------------------------------------------------------------------------------------------
+
+  const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Max-Age': '600',
+  };
+
+  function send(res, status, type, body, headers = {}) {
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...CORS, ...headers });
+    res.end(body);
+  }
+
+  const json = (res, status, value) => send(res, status, 'application/json; charset=utf-8', JSON.stringify(value));
+  const problem = (res, status, code, detail) =>
+    send(res, status, 'application/problem+json; charset=utf-8', JSON.stringify({ status, code, detail }));
+  const unauthorized = (res) => send(res, 401, 'text/plain; charset=utf-8', '', { 'WWW-Authenticate': 'Bearer error="invalid_token"' });
+  const redirect = (res, address) => send(res, 303, 'text/plain; charset=utf-8', '', { Location: address });
+
+  async function readBody(req) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 100_000) throw new Error('The request is too long');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+
+  async function readJson(req) {
+    try {
+      const value = JSON.parse(await readBody(req));
+      return value !== null && typeof value === 'object' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A page of the mock's own. Dark in a dark system, as the shop is. */
+  function page(res, status, title, body) {
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>${escapeHtml(title)}</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f5f6f8; --card: #fff; --text: #15171c; --muted: #5a6170; --line: #d9dce3; --accent: #3a4bd8; --on-accent: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e1014; --card: #181b21; --text: #eceef2; --muted: #a4abb8; --line: #2c313b; --accent: #a9b4ff; --on-accent: #0e1014; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(100%, 440px); padding: 32px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+  main.wide { width: min(100%, 820px); }
+  .tag { display: inline-block; margin: 0 0 16px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+  h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+  h2 { margin: 28px 0 8px; font-size: 17px; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  .amount { margin: 0 0 24px; color: var(--text); font-size: 32px; font-weight: 700; }
+  form { margin: 0; }
+  button { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+  button.quiet { border-color: var(--line); background: transparent; color: var(--text); }
+  a { color: var(--accent); }
+  code { font: 14px ui-monospace, Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); text-align: start; vertical-align: top; }
+  .on { font-weight: 700; text-decoration: none; color: var(--text); }
+  input { width: 90px; min-height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+  td button { width: auto; min-height: 32px; margin: 0; padding: 0 12px; }
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>`;
+    send(res, status, 'text/html; charset=utf-8', html);
+  }
+
+  // --- the API ---------------------------------------------------------------------------------------------------
+
+  async function api(req, res, url, parts) {
+    if (switches.delay > 0) await sleep(switches.delay);
+    if (switches.service === 'down') return send(res, 503, 'text/plain; charset=utf-8', 'Service Unavailable');
+
+    // parts: ['api', 'shops', shopId, ...rest]
+    if (parts[2] !== shop.shopId || switches.shop === 'closed') {
+      return problem(res, 404, 'shop-not-found', 'No such shop, or it is not open.');
+    }
+    const route = `${req.method} /${parts.slice(3).join('/')}`;
+
+    if (route === 'GET /') return json(res, 200, shopAnswer());
+
+    if (route === 'POST /quote') {
+      const body = await readJson(req);
+      const found = findTerm(body?.termId);
+      if (!found) return problem(res, 404, 'term-not-found', 'No such term, or it is not sold any more.');
+      if (typeof body.currency !== 'string' || body.currency === '') {
+        return problem(res, 400, 'currency-not-chosen', 'The request names no currency.');
+      }
+      const quote = priceOf(found.product, found.term, body.currency, body.promotionCode);
+      if (!quote) return problem(res, 404, 'price-not-found', 'The term has no price in this currency.');
+      return json(res, 200, quote);
+    }
+
+    if (route === 'POST /customer/sign-in') {
+      const body = await readJson(req);
+      const claims = readJwt(body?.idToken);
+      if (!claims || claims.aud !== CLIENT_ID || switches.signIn === 'invalid') {
+        return problem(res, 400, 'sign-in-invalid', "The token is not the shop's, or has run out.");
+      }
+      if (claims.email_verified !== true) {
+        return problem(res, 403, 'email-not-verified', 'The email address of the sign-in is not verified.');
+      }
+      let customer = memory.customers.get(claims.sub);
+      if (!customer) {
+        customer = memory.forgotten.get(claims.sub) ?? { customerId: randomUUID(), email: claims.email, name: claims.name };
+        memory.customers.set(claims.sub, customer);
+      }
+      return json(res, 200, customer);
+    }
+
+    // every address below needs the customer
+    const sub = bearer(req);
+    if (sub === undefined) return unauthorized(res);
+    const customer = memory.customers.get(sub);
+    if (!customer) return problem(res, 404, 'customer-not-found', 'The sign-in was not told to the shop yet.');
+
+    if (route === 'GET /customer') return json(res, 200, customer);
+
+    if (route === 'POST /orders') {
+      const body = await readJson(req);
+      if (!isGuid(body?.requestId) || !isWebAddress(body?.returnUrl) || typeof body.price !== 'number') {
+        return problem(res, 400, 'request-invalid', 'requestId is a GUID, returnUrl a web address and price a number.');
+      }
+      const fingerprint = JSON.stringify([body.termId, body.currency, body.price, body.promotionCode ?? null]);
+      const before = memory.requests.get(body.requestId);
+      if (before) {
+        return before.fingerprint === fingerprint && before.order.customerId === customer.customerId
+          ? json(res, 200, orderAnswer(before.order))
+          : problem(res, 409, 'request-id-used', 'The request id was used for another purchase.');
+      }
+      if (switches.order === 'not-available') {
+        return problem(res, 503, 'order-not-available', "The shop can't deliver now. Nothing was charged.");
+      }
+      const found = findTerm(body.termId);
+      const quote = found ? priceOf(found.product, found.term, body.currency, body.promotionCode) : null;
+      if (!quote || switches.order === 'not-offered') {
+        return problem(res, 409, 'order-not-offered', 'The term is not sold any more.');
+      }
+      if (quote.price !== body.price) {
+        return problem(res, 409, 'order-price-changed', `The price is ${quote.price} ${quote.currency} now.`);
+      }
+      const orderId = randomUUID();
+      const order = {
+        orderId,
+        customerId: customer.customerId,
+        productName: found.product.name,
+        months: found.term.months,
+        renews: false,
+        price: quote.price,
+        currency: quote.currency,
+        status: 'AwaitingPayment',
+        createdTime: new Date().toISOString(),
+        expirationTime: null,
+        paymentUrl: `${publicUrl}/pay/${orderId}`,
+        returnUrl: body.returnUrl,
+        paidAt: null,
+        accessCode: null,
+      };
+      memory.orders.unshift(order);
+      memory.requests.set(body.requestId, { fingerprint, order });
+      return json(res, 200, orderAnswer(order));
+    }
+
+    const mine = memory.orders.filter((order) => order.customerId === customer.customerId);
+
+    if (route === 'GET /orders') {
+      const before = url.searchParams.get('beforeOrderId');
+      const asked = Number.parseInt(url.searchParams.get('count') ?? '', 10);
+      const count = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 50) : 50;
+      const start = before ? mine.findIndex((order) => order.orderId === before) + 1 : 0;
+      return json(res, 200, mine.slice(start, start + count).map(orderAnswer));
+    }
+
+    if (parts[3] === 'orders' && req.method === 'GET' && (parts.length === 5 || (parts.length === 6 && parts[5] === 'code'))) {
+      const order = mine.find((o) => o.orderId === parts[4]);
+      if (!order) return problem(res, 404, 'order-not-found', 'No such order.');
+      if (parts.length === 5) return json(res, 200, orderAnswer(order));
+      if (settle(order).status !== 'Delivered') return problem(res, 409, 'order-no-code', 'The order is not delivered.');
+      return json(res, 200, {
+        accessCode: order.accessCode,
+        expirationTime: order.expirationTime,
+        isEnabled: switches.code === 'enabled',
+      });
+    }
+
+    return problem(res, 404, 'address-not-found', 'The customer API has no such address.');
+  }
+
+  // --- the sign-in service -----------------------------------------------------------------------------------------
+
+  /** Reads an authorization request; a string says what is wrong with it. */
+  function authorizeRequest(params) {
+    if (params.get('response_type') !== 'code') return 'response_type must be "code".';
+    if (params.get('client_id') !== CLIENT_ID) return `client_id must be "${CLIENT_ID}".`;
+    if (!isWebAddress(params.get('redirect_uri'))) return 'redirect_uri must be a web address.';
+    if (!params.get('code_challenge') || params.get('code_challenge_method') !== 'S256') {
+      return 'PKCE is required: code_challenge with code_challenge_method "S256".';
+    }
+    if (!(params.get('scope') ?? '').split(' ').includes('openid')) return 'scope must hold "openid".';
+    return {
+      clientId: CLIENT_ID,
+      redirectUri: params.get('redirect_uri'),
+      scope: params.get('scope'),
+      state: params.get('state'),
+      nonce: params.get('nonce') ?? undefined,
+      codeChallenge: params.get('code_challenge'),
+    };
+  }
+
+  async function signInService(req, res, url, parts) {
+    const route = `${req.method} /${parts.slice(1).join('/')}`;
+
+    if (route === 'GET /.well-known/openid-configuration') {
+      return json(res, 200, {
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        jwks_uri: `${issuer}/jwks`,
+        end_session_endpoint: `${issuer}/end-session`,
+        response_types_supported: ['code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
+        subject_types_supported: ['public'],
+        id_token_signing_alg_values_supported: ['RS256'],
+        code_challenge_methods_supported: ['S256'],
+        scopes_supported: ['openid', 'email', 'profile', 'offline_access', SHOP_SCOPE],
+        token_endpoint_auth_methods_supported: ['none'],
+      });
+    }
+
+    if (route === 'GET /jwks') {
+      return json(res, 200, { keys: [{ ...keys.publicKey.export({ format: 'jwk' }), kid: keyId, use: 'sig', alg: 'RS256' }] });
+    }
+
+    if (route === 'GET /authorize') {
+      const request = authorizeRequest(url.searchParams);
+      if (typeof request === 'string') {
+        return page(
+          res,
+          400,
+          'Sign-in (mock)',
+          `<main><p class="tag">Mock sign-in</p><h1>This sign-in request is not right</h1><p>${escapeHtml(request)}</p></main>`,
+        );
+      }
+      return page(
+        res,
+        200,
+        'Sign in (mock)',
+        `<main>
+<p class="tag">Mock sign-in</p>
+<h1>Sign in to ${escapeHtml(shop.name)}</h1>
+<p>This page stands in for the shop's sign-in service. It asks for no password.</p>
+<form method="post" action="${escapeHtml(`${issuer}/authorize`)}">
+<input type="hidden" name="request" value="${escapeHtml(url.searchParams.toString())}">
+<button type="submit">Continue as ${escapeHtml(SARA.name)}</button>
+</form>
+</main>`,
+      );
+    }
+
+    if (route === 'POST /authorize') {
+      const form = new URLSearchParams(await readBody(req));
+      const request = authorizeRequest(new URLSearchParams(form.get('request') ?? ''));
+      if (typeof request === 'string') return send(res, 400, 'text/plain; charset=utf-8', request);
+      const code = randomBytes(24).toString('base64url');
+      memory.grants.set(code, { ...request, sub: SARA.sub, time: seconds(), expires: Date.now() + 60_000 });
+      const back = new URL(request.redirectUri);
+      back.searchParams.set('code', code);
+      if (request.state) back.searchParams.set('state', request.state);
+      return redirect(res, back.href);
+    }
+
+    if (route === 'POST /token') {
+      const form = new URLSearchParams(await readBody(req));
+      const refuse = (description) => json(res, 400, { error: 'invalid_grant', error_description: description });
+
+      if (form.get('grant_type') === 'authorization_code') {
+        const grant = memory.grants.get(form.get('code'));
+        memory.grants.delete(form.get('code'));
+        if (!grant || grant.expires < Date.now()) return refuse('The code is not known, was used, or has run out.');
+        if (grant.clientId !== form.get('client_id') || grant.redirectUri !== form.get('redirect_uri')) {
+          return refuse('client_id or redirect_uri is not the one of the sign-in.');
+        }
+        const challenge = createHash('sha256')
+          .update(form.get('code_verifier') ?? '')
+          .digest('base64url');
+        if (challenge !== grant.codeChallenge) return refuse('code_verifier does not fit the code_challenge.');
+        return json(res, 200, tokensFor(grant, true));
+      }
+
+      if (form.get('grant_type') === 'refresh_token') {
+        const signIn = memory.refreshTokens.get(form.get('refresh_token'));
+        if (!signIn) return refuse('The refresh token is not known, or the sign-in has ended.');
+        return json(res, 200, tokensFor(signIn, false));
+      }
+
+      return json(res, 400, { error: 'unsupported_grant_type' });
+    }
+
+    if (route === 'GET /end-session') {
+      const claims = readJwt(url.searchParams.get('id_token_hint'));
+      for (const [token, signIn] of memory.refreshTokens) {
+        if (!claims || signIn.sub === claims.sub) memory.refreshTokens.delete(token);
+      }
+      const back = url.searchParams.get('post_logout_redirect_uri');
+      if (isWebAddress(back)) {
+        const address = new URL(back);
+        if (url.searchParams.get('state')) address.searchParams.set('state', url.searchParams.get('state'));
+        return redirect(res, address.href);
+      }
+      return page(res, 200, 'Signed out (mock)', '<main><p class="tag">Mock sign-in</p><h1>You are signed out</h1></main>');
+    }
+
+    return send(res, 404, 'text/plain; charset=utf-8', 'The mock sign-in has no such address.');
+  }
+
+  // --- the payment page --------------------------------------------------------------------------------------------
+
+  async function paymentPage(req, res, parts) {
+    const order = memory.orders.find((o) => o.orderId === parts[1]);
+    if (!order) {
+      return page(res, 404, 'Payment (mock)', '<main><p class="tag">Mock payment page</p><h1>No such payment</h1></main>');
+    }
+    const back = `${order.returnUrl}${order.orderId}`;
+
+    if (req.method === 'POST' && parts[2] === 'pay') {
+      if (settle(order).status === 'AwaitingPayment' && order.paidAt === null) order.paidAt = Date.now();
+      return redirect(res, back);
+    }
+    if (req.method === 'POST' && parts[2] === 'cancel') return redirect(res, back);
+
+    if (settle(order).status !== 'AwaitingPayment' || order.paidAt !== null) {
+      return page(
+        res,
+        200,
+        'Payment (mock)',
+        `<main><p class="tag">Mock payment page</p><h1>This payment is closed</h1><p><a href="${escapeHtml(back)}">Back to the shop</a></p></main>`,
+      );
+    }
+    const amount = new Intl.NumberFormat('en', { style: 'currency', currency: order.currency }).format(order.price);
+    const months = order.months === 1 ? '1 month' : `${order.months} months`;
+    return page(
+      res,
+      200,
+      'Payment (mock)',
+      `<main>
+<p class="tag">Mock payment page</p>
+<h1>${escapeHtml(shop.name)}</h1>
+<p>${escapeHtml(order.productName)}, ${escapeHtml(months)}</p>
+<p class="amount">${escapeHtml(amount)}</p>
+<form method="post" action="${escapeHtml(`${publicUrl}/pay/${order.orderId}/pay`)}"><button type="submit">Pay ${escapeHtml(amount)}</button></form>
+<form method="post" action="${escapeHtml(`${publicUrl}/pay/${order.orderId}/cancel`)}"><button type="submit" class="quiet">Cancel</button></form>
+</main>`,
+    );
+  }
+
+  // --- the switches' page ------------------------------------------------------------------------------------------
+
+  function controlPage(res, said) {
+    const rows = SWITCHES.map((s) => {
+      const value = s.values
+        ? s.values
+            .map((v) =>
+              v === switches[s.name]
+                ? `<span class="on">${escapeHtml(v)}</span>`
+                : `<a href="/mock/set?${s.name}=${encodeURIComponent(v)}">${escapeHtml(v)}</a>`,
+            )
+            .join(' &middot; ')
+        : `<form method="get" action="/mock/set"><input name="${s.name}" value="${escapeHtml(switches[s.name])}" inputmode="numeric" aria-label="${escapeHtml(s.name)}"> <button type="submit" class="quiet">Set</button></form>`;
+      return `<tr><th scope="row"><code>${escapeHtml(s.name)}</code></th><td>${value}</td><td>${escapeHtml(s.about)}</td></tr>`;
+    }).join('\n');
+    const actions = ACTIONS.map(
+      (a) =>
+        `<tr><th scope="row"><a href="/mock/do?action=${a.name}"><code>${escapeHtml(a.name)}</code></a></th><td>${escapeHtml(a.about)}</td></tr>`,
+    ).join('\n');
+    const orders = memory.orders
+      .map(
+        (o) =>
+          `<tr><td><code>${escapeHtml(o.orderId)}</code></td><td>${escapeHtml(o.productName)}, ${o.months}</td><td>${escapeHtml(settle(o).status)}</td></tr>`,
+      )
+      .join('\n');
+    page(
+      res,
+      200,
+      'Mock of the customer API',
+      `<main class="wide">
+<p class="tag">Mock of the customer API</p>
+<h1>${escapeHtml(shop.name)}</h1>
+<p>The shop's id is <code>${escapeHtml(shop.shopId)}</code>. The API is at <code>${escapeHtml(publicUrl)}</code>.</p>
+${said ? `<p><strong>${escapeHtml(said)}</strong></p>` : ''}
+<h2>Switches</h2>
+<table>${rows}</table>
+<h2>At once</h2>
+<table>${actions}</table>
+<h2>Promotion codes to try</h2>
+<p><code>WELCOME</code> is applied (not on the 12 months of Premium, where the Launch price is better: NotBetter). <code>FAMILY10</code> is for the Family product only (NotForThisPurchase elsewhere).
+<code>SOON</code> NotStarted, <code>ENDED</code> Ended, <code>USEDUP</code> UsedUp, <code>VIP</code> NotForThisBuyer, anything else Unknown.</p>
+<h2>Orders</h2>
+${orders ? `<table>${orders}</table>` : '<p>None yet.</p>'}
+</main>`,
+    );
+  }
+
+  function control(req, res, url, parts) {
+    try {
+      if (parts[1] === 'set') {
+        for (const [name, value] of url.searchParams) set(name, value);
+        return controlPage(res, 'Set.');
+      }
+      if (parts[1] === 'do') {
+        act(url.searchParams.get('action') ?? '');
+        return controlPage(res, 'Done.');
+      }
+      if (parts[1] === 'state') return json(res, 200, { switches, orders: memory.orders.map(orderAnswer) });
+      return controlPage(res, '');
+    } catch (error) {
+      return controlPage(res, error.message);
+    }
+  }
+
+  // --- the server --------------------------------------------------------------------------------------------------
+
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', publicUrl);
+    const parts = url.pathname.split('/').filter(Boolean);
+    res.on('finish', () => log(`${req.method} ${url.pathname} ${res.statusCode}`));
+
+    let answer;
+    if (req.method === 'OPTIONS') answer = send(res, 204, 'text/plain; charset=utf-8', '');
+    else if (parts[0] === 'api' && parts[1] === 'shops') answer = api(req, res, url, parts);
+    else if (parts[0] === 'id') answer = signInService(req, res, url, parts);
+    else if (parts[0] === 'pay') answer = paymentPage(req, res, parts);
+    else if (parts[0] === 'mock' || parts.length === 0) answer = control(req, res, url, parts);
+    else answer = send(res, 404, 'text/plain; charset=utf-8', 'The mock has no such address.');
+
+    Promise.resolve(answer).catch((error) => {
+      if (!res.headersSent) send(res, 500, 'text/plain; charset=utf-8', `The mock failed: ${error.message}`);
+      else res.end();
+    });
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, resolve);
+  });
+
+  return {
+    url: publicUrl,
+    /** The sample shop, as the mock keeps it: change it to try another brand or other products. */
+    shop,
+    /** The promotion codes, by the code as typed in capitals. */
+    codes,
+    /** The switches as they are now. */
+    switches,
+    set,
+    act,
+    /** The orders so far, the newest first. */
+    orders: memory.orders,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      }),
+  };
+}
+
+// Run as a program: `node tools/mock-api.mjs`
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const fromEnvironment = {};
+  for (const s of SWITCHES) {
+    const value = process.env[`MOCK_${s.name.toUpperCase()}`];
+    if (value !== undefined) fromEnvironment[s.name] = value;
+  }
+  try {
+    const mock = await startMock({
+      port: Number(process.env.MOCK_PORT ?? DEFAULT_PORT),
+      publicUrl: process.env.MOCK_PUBLIC_URL,
+      switches: fromEnvironment,
+    });
+    console.log(`The mock of the customer API is on ${mock.url}`);
+    console.log(`Its switches for the unhappy paths: ${mock.url}/mock`);
+  } catch (error) {
+    console.error(error.code === 'EADDRINUSE' ? 'The port is in use: is the mock running already?' : error.message);
+    process.exit(1);
+  }
+}

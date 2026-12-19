@@ -1,0 +1,136 @@
+/*
+ * The design tokens: the shop's colours, shape, space and type. Most shops change only this file.
+ *
+ * Light and dark follow the visitor's system. A token that differs between the two is set twice: under :root for the
+ * light look, and in the dark block below it.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /*
+   * The brand. At run time the app sets --shop-brand to the shop's own colour (`color` in the API's answer), so one
+   * build serves any shop; the colour here is for a shop that has none. The six after it are worked out by the app as
+   * it starts (the brand as a button and as text, readable in each look): their values here show only until then.
+   */
+  --shop-brand: #3b5bdb;
+  --shop-fill-light: #3b5bdb;
+  --shop-on-fill-light: #ffffff;
+  --shop-ink-light: #3b5bdb;
+  --shop-fill-dark: #3b5bdb;
+  --shop-on-fill-dark: #ffffff;
+  --shop-ink-dark: #7a8fe7;
+
+  /*
+   * The surfaces, for both looks by name: the app measures them, and moves the brand's text colour until it reads
+   * (4.5:1) on each. Change them freely; keep the page, the surface and the soft tint apart enough to tell.
+   */
+  --shop-page-light: #f6f7f9;
+  --shop-surface-light: #ffffff;
+  --shop-soft-light: #eceef3;
+  --shop-page-dark: #0d0f13;
+  --shop-surface-dark: #171a20;
+  --shop-soft-dark: #262b36;
+
+  /* The light look */
+  --shop-page: var(--shop-page-light);
+  --shop-surface: var(--shop-surface-light);
+  --shop-soft: var(--shop-soft-light);
+  --shop-fill: var(--shop-fill-light);
+  --shop-on-fill: var(--shop-on-fill-light);
+  --shop-ink: var(--shop-ink-light);
+  --shop-text: #15171c;
+  --shop-muted: #5a6170;
+  --shop-well: #f1f2f5;
+  --shop-line: #dcdfe6;
+  --shop-line-strong: #85888f;
+  --shop-fill-edge: var(--shop-fill);
+  --shop-halo: var(--shop-soft);
+  --shop-skeleton: #e4e6eb;
+  --shop-success: #17794a;
+  --shop-success-soft: #e6f4ec;
+  --shop-warning: #8a5300;
+  --shop-warning-soft: #fbf0dc;
+  --shop-danger: #b42318;
+  --shop-danger-soft: #fbe9e7;
+  --shop-shadow: 0 1px 2px rgb(20 24 40 / 5%), 0 12px 32px -16px rgb(20 24 40 / 18%);
+
+  /* Shape */
+  --shop-radius-s: 8px;
+  --shop-radius-m: 12px;
+  --shop-radius-l: 20px;
+  --shop-radius-full: 999px;
+
+  /* Space: one scale for every gap and padding */
+  --shop-space-1: 4px;
+  --shop-space-2: 8px;
+  --shop-space-3: 12px;
+  --shop-space-4: 16px;
+  --shop-space-5: 24px;
+  --shop-space-6: 32px;
+  --shop-space-7: 48px;
+  --shop-space-8: 72px;
+
+  /* Sizes */
+  --shop-width: 1080px;
+  --shop-width-narrow: 560px;
+  --shop-control: 48px;
+  --shop-bar: 64px;
+
+  /* Type: the device's own fonts, so nothing is downloaded before a price can show */
+  --shop-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif;
+  --shop-font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shop-page: var(--shop-page-dark);
+    --shop-surface: var(--shop-surface-dark);
+    --shop-soft: var(--shop-soft-dark);
+    --shop-fill: var(--shop-fill-dark);
+    --shop-on-fill: var(--shop-on-fill-dark);
+    --shop-ink: var(--shop-ink-dark);
+    --shop-text: #eceef2;
+    --shop-muted: #a4abb8;
+    --shop-well: #101216;
+    --shop-line: #2b303a;
+    --shop-line-strong: #7d838f;
+    --shop-skeleton: #262a33;
+    --shop-success: #6ad5a0;
+    --shop-success-soft: #173326;
+    --shop-warning: #f0b860;
+    --shop-warning-soft: #36290f;
+    --shop-danger: #ff9f95;
+    --shop-danger-soft: #3d1d1a;
+    --shop-shadow: none;
+  }
+}
+
+/*
+ * Every shade that follows the brand is mixed from it here. The plain colours above stand in for a browser too old
+ * for color-mix.
+ */
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root {
+    --shop-page-light: color-mix(in srgb, var(--shop-brand) 4%, #f6f7f9);
+    --shop-soft-light: color-mix(in srgb, var(--shop-brand) 12%, #ffffff);
+    --shop-page-dark: color-mix(in srgb, var(--shop-brand) 5%, #0d0f13);
+    --shop-surface-dark: color-mix(in srgb, var(--shop-brand) 6%, #171a20);
+    --shop-soft-dark: color-mix(in srgb, var(--shop-brand) 22%, var(--shop-surface-dark));
+
+    --shop-well: color-mix(in srgb, var(--shop-brand) 5%, #f1f2f5);
+    --shop-line: color-mix(in srgb, var(--shop-text) 14%, transparent);
+    /* the edge of a field: 3:1 against the surface, so the field is found */
+    --shop-line-strong: color-mix(in srgb, var(--shop-text) 52%, transparent);
+    /* a touch towards the text colour: darker in the light look, lighter in the dark one */
+    --shop-fill-edge: color-mix(in srgb, var(--shop-fill) 80%, var(--shop-text));
+    --shop-halo: color-mix(in srgb, var(--shop-fill) 30%, transparent);
+    --shop-skeleton: color-mix(in srgb, var(--shop-text) 9%, transparent);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --shop-well: color-mix(in srgb, var(--shop-brand) 5%, #101216);
+    }
+  }
+}

@@ -1,0 +1,1251 @@
+#!/usr/bin/env node
+/**
+ * A walk through the shop in a real browser, over the mock of the API.
+ *
+ *   npm run build && npm run walk                 the whole walk, pictures in the system's temporary folder
+ *   npm run walk -- --out ./pictures              pictures somewhere else
+ *   npm run walk -- --only refused                only the steps whose name has the word
+ *   npm run walk -- --no-pictures                 the checks alone
+ *   npm run walk -- --dev                         over a running "npm start" instead of the build (stop "npm run mock" first)
+ *
+ * It buys a code as a customer does (plans, the code WELCOME, sign in, pay, the code shown, My codes), goes down the
+ * unhappy paths, and takes a picture of every page: light and dark, a phone's width and a desktop's, English and
+ * Persian (a few test lines, tools/fixtures). Every look at a page also checks that the page is no wider than the
+ * screen, that its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log
+ * that a step did not ask for fails the walk.
+ *
+ * It needs Playwright's own Chromium once: npx playwright install chromium
+ */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
+import { chromium } from 'playwright';
+import { startMock } from './mock-api.mjs';
+import { startStatic } from './serve.mjs';
+
+const args = process.argv.slice(2);
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const only = option('--only');
+const withPictures = !args.includes('--no-pictures');
+const overDevServer = args.includes('--dev');
+const out = resolve(option('--out') ?? join(tmpdir(), 'vpnhood-shop-walk'));
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const PERSIAN_WORDS = readFileSync(here('./fixtures/fa.json'), 'utf8');
+const PERSIAN_SHOP = JSON.parse(readFileSync(here('./fixtures/fa-shop.json'), 'utf8'));
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
+
+/** Console errors a step may ask for: the browser logs every refusal of the API as a failed resource. */
+const refusal = (status) => new RegExp(`status of ${status}`);
+
+let mock;
+let shopUrl;
+let browser;
+const failures = [];
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function step(name, run) {
+  if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
+  const started = Date.now();
+  try {
+    await run();
+    console.log(`  ok    ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
+  } catch (error) {
+    failures.push(name);
+    console.log(`  FAIL  ${name}\n        ${String(error.message).split('\n').join('\n        ')}`);
+  } finally {
+    // each step starts from the same mock
+    mock.act('reset');
+    restoreSample();
+  }
+}
+
+// --- the mock's sample data, as a step may change it ------------------------------------------------------------
+
+let sample;
+
+function keepSample() {
+  sample = structuredClone({ shop: mock.shop, codes: mock.codes });
+}
+
+function restoreSample() {
+  Object.assign(mock.shop, structuredClone(sample.shop));
+  Object.assign(mock.codes, structuredClone(sample.codes));
+}
+
+/** The shop's own translations, as a seller would have written them: here the test lines. */
+function translateSample() {
+  for (const product of mock.shop.products) {
+    const words = PERSIAN_SHOP.products[product.name];
+    if (words?.name) product.nameTranslations = { ...product.nameTranslations, fa: words.name };
+    if (words?.description) product.descriptionTranslations = { fa: words.description };
+  }
+  mock.shop.launch.labelTranslations = { fa: PERSIAN_SHOP.launch };
+  for (const [code, label] of Object.entries(PERSIAN_SHOP.codes)) mock.codes[code].labelTranslations = { fa: label };
+}
+
+const termOf = (productName, months) =>
+  mock.shop.products.find((product) => product.name === productName).terms.find((term) => term.months === months).termId;
+
+// --- a visit: one browser of one visitor ---------------------------------------------------------------------------
+
+/**
+ * Opens a browser as one visitor has it: its size, its look, its language.
+ * @param {{ size?: { width: number, height: number }, scheme?: 'light' | 'dark', language?: string, folder?: string }} [options]
+ */
+async function open({ size = PHONE, scheme = 'light', language = 'en', folder = '' } = {}) {
+  const context = await browser.newContext({
+    viewport: size,
+    // a phone's screen is this sharp: its pictures are taken at twice the size
+    deviceScaleFactor: size === PHONE ? 2 : 1,
+    colorScheme: scheme,
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  context.setDefaultTimeout(15_000);
+
+  // counts what moved on the page after it was first drawn
+  await context.addInitScript(() => {
+    window.__shift = 0;
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__shift += entry.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+    } catch {
+      // a browser without the measure
+    }
+  });
+
+  if (language !== 'en') {
+    // the visitor's own choice from the language menu, made on an earlier visit
+    await context.addInitScript((code) => {
+      try {
+        if (!localStorage.getItem('shop.language')) localStorage.setItem('shop.language', code);
+      } catch {
+        // a page without storage
+      }
+    }, language);
+  }
+  // the test lines stand in for the dictionary's Persian
+  await context.route('**/dictionary/fa.json', (route) => route.fulfill({ contentType: 'application/json', body: PERSIAN_WORDS }));
+
+  const page = await context.newPage();
+  const visit = { context, page, scheme, folder, log: [], elsewhere: new Set() };
+  const origins = [new URL(shopUrl).origin, new URL(mock.url).origin];
+  page.on('console', (message) => {
+    if (message.type() === 'error') visit.log.push(`${message.text()} (${message.location().url})`);
+  });
+  page.on('pageerror', (error) => visit.log.push(`uncaught: ${error.message}`));
+  page.on('request', (request) => {
+    const url = request.url();
+    if (/^https?:/.test(url) && !origins.includes(new URL(url).origin)) visit.elsewhere.add(url);
+  });
+  return visit;
+}
+
+/** Ends a visit. The browser's log may hold only the errors the step asked for. */
+async function close(visit, { expect = [], elsewhere = [] } = {}) {
+  await visit.context.close();
+  const unexpected = visit.log.filter((line) => !expect.some((pattern) => pattern.test(line)));
+  check(unexpected.length === 0, `The browser's log has an error:\n${unexpected.join('\n')}`);
+  // the footer's links lead to example.com, but nothing may be fetched from anywhere but the shop and its API
+  const fetched = [...visit.elsewhere].filter((url) => !elsewhere.some((pattern) => pattern.test(url)));
+  check(fetched.length === 0, `The page asked another site for something: ${fetched.join(', ')}`);
+}
+
+/**
+ * Looks at the page as it is now: no wider than the screen, its text readable, dark in a dark system. With a name,
+ * a picture is taken too.
+ */
+async function look(visit, name) {
+  const { page } = visit;
+  const where = name ?? new URL(page.url()).pathname;
+  await page.evaluate(() => document.fonts.ready);
+  // a colour on its way from one state to the next is no colour to judge: the page is looked at once it rests
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+  const size = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  check(size.scroll <= size.client, `${where}: the page is wider than the screen (${size.scroll} > ${size.client})`);
+
+  const faint = await page.evaluate(faintText);
+  check(faint.length === 0, `${where}: text under 4.5:1:\n${faint.slice(0, 8).join('\n')}`);
+
+  const path = withPictures && name ? join(out, visit.folder, `${name}.png`) : undefined;
+  if (path) mkdirSync(join(out, visit.folder), { recursive: true });
+  const picture = await page.screenshot({ fullPage: true, animations: 'disabled', path });
+  if (visit.scheme === 'dark') {
+    const bright = brightShare(picture);
+    check(bright < 0.25, `${where}: ${(bright * 100).toFixed(0)}% of the page is bright in a dark system`);
+  }
+}
+
+/**
+ * Runs in the page: every text that shows, with the contrast of its colour on what is behind it. Answers the ones
+ * under 4.5:1 (3:1 for large text).
+ */
+function faintText() {
+  const parse = (text) => {
+    const numbers = (text.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number);
+    if (text.startsWith('rgb')) return [numbers[0], numbers[1], numbers[2], numbers[3] ?? 1];
+    if (text.startsWith('color(srgb')) return [numbers[0] * 255, numbers[1] * 255, numbers[2] * 255, numbers[3] ?? 1];
+    return null;
+  };
+  const over = (top, bottom) => [0, 1, 2].map((i) => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+  const luminance = (color) => {
+    const [r, g, b] = color.slice(0, 3).map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  // what a browser draws behind a page that sets no background
+  const canvas = matchMedia('(prefers-color-scheme: dark)').matches ? [18, 18, 18, 1] : [255, 255, 255, 1];
+  const behind = (element) => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) {
+      const written = getComputedStyle(node).backgroundColor;
+      const color = parse(written);
+      // a colour this check can't read must not pass as no colour at all
+      if (!color) throw new Error(`A background the walk does not read: ${written}`);
+      if (color[3] > 0) {
+        layers.push(color);
+        if (color[3] >= 1) break;
+      }
+    }
+    return layers.reverse().reduce((under, layer) => over(layer, under), canvas);
+  };
+  const faded = (element) => {
+    for (let node = element; node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 1) return true;
+    return false;
+  };
+
+  const faint = [];
+  const seen = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node.parentElement;
+    if (!node.textContent.trim() || !element || seen.has(element)) continue;
+    seen.add(element);
+    // not shown, a shape that stands in for text, or a control that is switched off for the moment
+    if (!element.checkVisibility({ visibilityProperty: true }) || faded(element)) continue;
+    if (element.closest('.sr-only, .skeleton, [disabled], [aria-disabled="true"], noscript')) continue;
+    const style = getComputedStyle(element);
+    const color = parse(style.color);
+    if (!color || color[3] === 0) continue;
+    const background = behind(element);
+    const ratio = contrast(over(color, background), background);
+    const size = Number.parseFloat(style.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) {
+      faint.push(
+        `"${node.textContent.trim().slice(0, 40)}" ${ratio.toFixed(2)}:1 (${style.color} on rgb(${background.slice(0, 3).map(Math.round).join(', ')}))`,
+      );
+    }
+  }
+  return faint;
+}
+
+// --- pictures as numbers ----------------------------------------------------------------------------------------------
+
+/** A PNG as Playwright writes it (8 bits, RGB or RGBA, not interlaced), as its pixels. */
+function decodePng(file) {
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const packed = [];
+  for (let at = 8; at < file.length;) {
+    const length = file.readUInt32BE(at);
+    const type = file.toString('ascii', at + 4, at + 8);
+    const data = file.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const [depth, colour, , , interlace] = data.subarray(8);
+      if (depth !== 8 || interlace !== 0 || (colour !== 2 && colour !== 6)) throw new Error('A kind of PNG the walk does not read');
+      channels = colour === 6 ? 4 : 3;
+    } else if (type === 'IDAT') packed.push(data);
+    at += 12 + length;
+  }
+  const lines = inflateSync(Buffer.concat(packed));
+  const stride = width * channels;
+  const pixels = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = lines[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? pixels[y * stride + x - channels] : 0;
+      const up = y > 0 ? pixels[(y - 1) * stride + x] : 0;
+      const corner = y > 0 && x >= channels ? pixels[(y - 1) * stride + x - channels] : 0;
+      let value = lines[y * (stride + 1) + 1 + x];
+      if (filter === 1) value += left;
+      else if (filter === 2) value += up;
+      else if (filter === 3) value += (left + up) >> 1;
+      else if (filter === 4) {
+        const guess = left + up - corner;
+        const [toLeft, toUp, toCorner] = [Math.abs(guess - left), Math.abs(guess - up), Math.abs(guess - corner)];
+        value += toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner;
+      }
+      pixels[y * stride + x] = value & 255;
+    }
+  }
+  return { width, height, channels, pixels };
+}
+
+/** How much of a picture is bright: near 1 for a white page, near 0 for a dark one with light text. */
+function brightShare(png) {
+  const { channels, pixels } = decodePng(png);
+  let bright = 0;
+  let count = 0;
+  // every fourth pixel is enough to tell a page's colour
+  for (let at = 0; at + 2 < pixels.length; at += channels * 4) {
+    count++;
+    if (0.2126 * pixels[at] + 0.7152 * pixels[at + 1] + 0.0722 * pixels[at + 2] > 150) bright++;
+  }
+  return bright / count;
+}
+
+// --- what a customer does ------------------------------------------------------------------------------------------------
+
+const onShop = (url) => url.origin === new URL(shopUrl).origin;
+
+/** On the mock's sign-in page: continues as Sara, and waits until the shop has taken the sign-in. */
+async function continueAsSara(page) {
+  await page.waitForURL(/\/id\/authorize/);
+  await page.locator('button[type=submit]').click();
+  await page.waitForURL((url) => onShop(url) && !url.pathname.startsWith('/auth/'));
+}
+
+/** Signs in from the top bar and comes back to the page. */
+async function signIn(page) {
+  await page.locator('.top-bar__actions > .button').click();
+  await continueAsSara(page);
+  await page.locator('.avatar').waitFor();
+}
+
+/** On the mock's payment page: pays or cancels, and comes back to the order's page. */
+async function atPaymentPage(page, action) {
+  await page.waitForURL(/\/pay\//);
+  await page.locator(action === 'pay' ? 'form[action$="/pay"] button' : 'form[action$="/cancel"] button').click();
+  await page.waitForURL((url) => onShop(url) && url.pathname.startsWith('/orders/'));
+}
+
+/** The checkout's button, once it takes a press: it waits while the API is asked for the price. */
+const payButton = (page) => page.locator('.pay__button[aria-disabled="false"]');
+
+/** From a checkout page, signed in: presses the pay button and waits for the mock's payment page. */
+async function toPaymentPage(page) {
+  await payButton(page).click();
+  await page.waitForURL(/\/pay\//);
+}
+
+/** What an element says. The marks that keep a price or an English text left to right in a Persian page are not words. */
+const text = async (page, selector) => (await page.locator(selector).first().innerText()).replace(/[\u2066-\u2069]/g, '');
+
+/** Waits for the plans themselves: the shapes that stand in for them have no links. */
+const plans = (page) => page.locator('a.term__action').first().waitFor();
+
+// --- the walk --------------------------------------------------------------------------------------------------------------
+
+async function happyPath() {
+  const visit = await open();
+  const { page } = visit;
+
+  // the plans
+  await page.goto(shopUrl);
+  await plans(page);
+  check((await page.title()) === 'Falcon VPN', `The tab's title is "${await page.title()}"`);
+  check((await page.locator('.term').count()) === 5, 'The plans page shows 5 terms');
+  check((await text(page, '.brand__name')) === 'Falcon VPN', "The top bar has the shop's name");
+  check((await text(page, '.brand-mark')) === 'F', "Without an icon the mark is the name's first letter");
+  const featured = page.locator('.term--featured').first();
+  check((await featured.locator('.term__badge').innerText()) === 'Best value', 'The featured term is set apart');
+  check((await featured.locator('.price').innerText()) === '$33.60', 'The featured term costs $33.60');
+  check((await featured.locator('.price-was').innerText()) === '$42.00', 'The list price is struck through');
+  check((await featured.locator('.term__monthly').innerText()) === '$2.80 a month', 'A long term shows its price a month');
+  check((await featured.locator('.term__promo').innerText()).includes('Launch: 20% off'), "The promotion's own words show");
+  check((await page.locator('.footer__link').count()) === 3, 'The footer has the three links');
+  const tab = await page.evaluate(() => ({
+    icon: document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '',
+    bars: [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => `${meta.media} ${meta.content}`),
+  }));
+  check(
+    tab.icon.startsWith('data:image/svg+xml,') && decodeURIComponent(tab.icon).includes('>F</text>'),
+    "The tab's icon is the shop's letter, not an icon of ours",
+  );
+  check(
+    tab.bars.length === 2 && tab.bars.every((bar) => /^\(prefers-color-scheme: (light|dark)\) #[0-9a-f]{6}$/.test(bar)),
+    `The browser's bars take the page's colour in both looks: ${tab.bars.join('; ')}`,
+  );
+  await look(visit);
+
+  // the checkout: a visitor may look and try a code before signing in
+  await page.locator('a.term__action').first().click();
+  await page.waitForURL(/\/checkout\//);
+  await page.locator('.pay__button').waitFor();
+  check((await text(page, '.summary__product')) === 'Premium', 'The checkout names the product');
+  check((await text(page, '.totals__row--total .price')) === '$5.00', 'The checkout shows the price');
+  check((await text(page, '.pay__button')) === 'Sign in to pay', 'A visitor is told to sign in');
+  await page.locator('#promo').fill('WELCOME');
+  await page.locator('.promo .button').click();
+  await page.locator('.notice--success').waitFor();
+  check((await text(page, '.promo__outcome')).includes('The code WELCOME is applied.'), 'The page says the code is applied');
+  check((await text(page, '.totals__row--total .price')) === '$4.50', 'The code lowers the price');
+  check((await text(page, '.totals .pill')).includes('Welcome: 10% off'), "The code's promotion is named");
+  check(new URL(page.url()).searchParams.get('promo') === 'WELCOME', 'The address carries the code');
+  await look(visit);
+
+  // sign in, and come back with the plan and the code
+  await payButton(page).click();
+  await continueAsSara(page);
+  await page.locator('.pay__who').waitFor();
+  check(new URL(page.url()).searchParams.get('promo') === 'WELCOME', 'The sign-in comes back with the code');
+  check((await text(page, '.totals__row--total .price')) === '$4.50', "The price is still the code's");
+  check((await text(page, '.pay__who')) === 'Signed in as sara@example.com', 'The page says who is signed in');
+  check((await text(page, '.pay__button')) === 'Pay $4.50', 'The button pays the price shown');
+  check((await text(page, '.avatar')) === 'S', "The top bar has the customer's initial");
+  const tokens = await page.evaluate(() => ({
+    session: Object.keys(sessionStorage).filter((key) => key.startsWith('oidc.')).length,
+    local: Object.keys(localStorage).filter((key) => key.startsWith('oidc.')).length,
+  }));
+  check(tokens.session > 0 && tokens.local === 0, 'The tokens are kept in sessionStorage alone');
+
+  // pay
+  await toPaymentPage(page);
+  check((await page.locator('.amount').innerText()) === '$4.50', 'The payment page asks for the price shown');
+  await atPaymentPage(page, 'pay');
+  await page.locator('h1.order__title').waitFor();
+  check(/Payment received|Waiting for your payment/.test(await text(page, 'h1.order__title')), 'The order page waits, and says so');
+  check((await text(page, '.order__text')).includes('every 2 seconds'), 'It says how often it asks again');
+  await look(visit);
+
+  // the code
+  await page.locator('.code').waitFor();
+  check((await text(page, 'h1.order__title')) === 'Your code is ready', 'The page says the code is ready');
+  const groups = await page.locator('.code__group').allInnerTexts();
+  check(
+    groups.length === 5 && groups.every((group) => /^\d{4}$/.test(group)),
+    `The code shows in five groups of four: ${groups.join(' ')}`,
+  );
+  check((await page.locator('.code').evaluate((element) => getComputedStyle(element).direction)) === 'ltr', 'The code reads left to right');
+  check((await page.locator('.step').count()) === 3, 'The three steps to use it show');
+  check(
+    (await text(page, '.order__life')) === 'It works for 1 month. The time starts when you first use it.',
+    'The page says when the code ends',
+  );
+  await page.locator('.card .button--primary').click();
+  await page.locator('.card .button--primary', { hasText: 'Copied' }).waitFor();
+  check((await page.evaluate(() => navigator.clipboard.readText())) === groups.join(''), 'Copy puts the 20 digits on the clipboard');
+  await look(visit);
+
+  // My codes
+  await page.locator('.top-link').click();
+  await page.locator('.order-row').first().waitFor();
+  check((await page.locator('.order-row').count()) === 1, 'My codes lists the order');
+  check((await text(page, '.order-row__title')) === 'Premium · 1 month', 'The order is named by what was bought');
+  check((await text(page, '.order-row .pill')) === 'Code ready', 'The order says its code is ready');
+  await look(visit);
+  await page.locator('.order-row').first().click();
+  await page.locator('.code').waitFor();
+  check((await page.locator('.code__group').allInnerTexts()).join('') === groups.join(''), 'The order opens with the same code');
+
+  // sign out
+  await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
+  await page.locator('.menu__item').click();
+  await page.waitForURL(/\/auth\/signed-out/);
+  await page.locator('.status__title').waitFor();
+  check((await text(page, '.status__title')) === 'You are signed out', 'The sign-out ends on its own page');
+  check((await page.locator('.avatar').count()) === 0, 'The top bar offers Sign in again');
+  check(
+    (await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('oidc.user')).length)) === 0,
+    'The tokens are gone',
+  );
+  await look(visit);
+  await close(visit);
+}
+
+async function promotionCodes() {
+  const visit = await open();
+  const { page } = visit;
+  const tryCode = async (code) => {
+    await page.locator('#promo').fill(code);
+    await page.locator('.promo .button').click();
+    await page.locator('.promo__outcome .notice').filter({ hasText: code }).waitFor();
+    return text(page, '.promo__outcome');
+  };
+
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__button').waitFor();
+  for (const [code, words] of [
+    ['NOPE', 'We do not know the code NOPE.'],
+    ['SOON', 'The code SOON does not work yet.'],
+    ['ENDED', 'The code ENDED has ended.'],
+    ['USEDUP', 'The code USEDUP has been used up.'],
+    ['VIP', 'The code VIP is not for your account.'],
+    ['FAMILY10', 'The code FAMILY10 is not for this plan.'],
+  ]) {
+    check((await tryCode(code)).includes(words), `The code ${code} is answered in the page's own words`);
+    check((await text(page, '.totals__row--total .price')) === '$5.00', `The code ${code} changes no price`);
+  }
+
+  // a code that is no better than the promotion everyone gets
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+  await page.locator('.pay__button').waitFor();
+  check((await tryCode('WELCOME')).includes('Your price is already better'), 'A code that is no better says so');
+  check((await text(page, '.totals__row--total .price')) === '$33.60', 'The better price stays');
+  await look(visit);
+
+  // an applied code can be taken off again
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}?promo=WELCOME`);
+  await page.locator('.notice--success').waitFor();
+  check((await text(page, '.totals__row--total .price')) === '$12.15', 'A code in the address is applied');
+  await page.locator('.promo__remove').click();
+  await page.locator('.notice--success').waitFor({ state: 'detached' });
+  check((await text(page, '.totals__row--total .price')) === '$13.50', 'Remove gives the price without the code');
+  check(!page.url().includes('promo'), 'The address has the code no more');
+  await close(visit);
+}
+
+async function refusedPrice() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+  await signIn(page);
+  // the API's own price is in before the promotion ends: else the page would simply show the new price
+  const priced = page.waitForResponse((response) => response.url().endsWith('/quote'));
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+  await page.locator('.pay__who').waitFor();
+  await priced;
+  await page.locator('.totals[aria-busy="false"]').waitFor();
+  check((await text(page, '.pay__button')) === 'Pay $33.60', "The checkout shows the promotion's price");
+
+  // the promotion ends while the customer looks at the page
+  mock.set('promotion', 'off');
+  await payButton(page).click();
+  await page.locator('.pay .notice--danger').waitFor();
+  check(
+    (await text(page, '.pay .notice--danger')) === 'The price has changed. Check the new price, then pay.',
+    'The refusal is said in plain words',
+  );
+  await page.locator('.pay__button', { hasText: 'Pay $42.00' }).waitFor();
+  check(new URL(page.url()).pathname.startsWith('/checkout/'), 'The customer is still at the checkout');
+  check(mock.orders.length === 0, 'Nothing was ordered');
+  await look(visit, 'refused-price');
+
+  // the button works again, at the new price
+  await toPaymentPage(page);
+  check((await page.locator('.amount').innerText()) === '$42.00', 'The second press pays the new price');
+  await close(visit, { expect: [refusal(409)] });
+}
+
+async function refusedOrders() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+  await signIn(page);
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+
+  mock.set('order', 'not-available');
+  await payButton(page).click();
+  await page.locator('.pay .notice--danger').waitFor();
+  check(
+    (await text(page, '.pay .notice--danger')).includes("The shop can't deliver right now. Nothing was charged."),
+    "A shop that can't deliver says nothing was charged",
+  );
+  await look(visit);
+
+  mock.set('order', 'not-offered');
+  await payButton(page).click();
+  await page.locator('.pay .notice--danger', { hasText: 'not sold any more' }).waitFor();
+
+  // a double click orders once
+  mock.set('order', 'ok');
+  await payButton(page).dblclick();
+  await page.waitForURL(/\/pay\//);
+  check(mock.orders.length === 1, `A double click made ${mock.orders.length} orders`);
+
+  // Back from the payment page: the checkout is there again, and its button works
+  await page.goBack();
+  await page.locator('.pay__button[aria-disabled="false"]', { hasText: 'Pay $5.00' }).waitFor();
+  await toPaymentPage(page);
+  await close(visit, { expect: [refusal(503), refusal(409)] });
+}
+
+async function canceledOrders() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+  await signIn(page);
+
+  // Cancel on the payment page: the order still waits, and offers to pay
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.locator('.order__actions .button').waitFor();
+  check((await text(page, 'h1.order__title')) === 'Waiting for your payment', 'An unpaid order waits for its payment');
+  check((await text(page, '.order__actions .button')) === 'Pay now', 'An unpaid order offers "Pay now"');
+  await look(visit);
+
+  // not paid in time: the page learns it by itself, and says nothing was charged
+  mock.act('cancel-unpaid');
+  await page.locator('h1.order__title', { hasText: 'This order was canceled' }).waitFor();
+  check(
+    (await text(page, '.order__text')).includes('If you did not pay, nothing was charged.'),
+    'A canceled order says nothing was charged',
+  );
+  check((await text(page, '.order__actions')) === 'See the plans', 'A canceled order offers no payment, only the way to the plans');
+  await look(visit);
+
+  // paid, and no code could be made: the money goes back
+  mock.set('payment', 'cancel');
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'pay');
+  await page.locator('h1.order__title', { hasText: 'This order was canceled' }).waitFor();
+  check(
+    (await text(page, '.order__text')) === 'We could not make your code. Your money goes back to you.',
+    'A paid order that is canceled says the money goes back',
+  );
+
+  // "Pay now" from My codes pays an order that waited
+  mock.set('payment', 'ok');
+  await page.goto(`${shopUrl}/checkout/${termOf('Family', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.goto(`${shopUrl}/orders`);
+  await page.locator('.order-row').first().waitFor();
+  check((await page.locator('.order-row').count()) === 3, 'My codes lists the three orders');
+  check(
+    (await page.locator('.order-row .pill').allInnerTexts()).join(', ') === 'Waiting for payment, Canceled, Canceled',
+    'The newest order is first, each with its state',
+  );
+  await page.locator('.order-row').first().click();
+  await page.locator('.order__actions .button').click();
+  await atPaymentPage(page, 'pay');
+  await page.locator('.code').waitFor();
+  await close(visit);
+}
+
+async function longWait() {
+  const visit = await open();
+  const { page } = visit;
+  // the page's own clock, so three minutes pass in a moment
+  await page.clock.install();
+  await page.goto(shopUrl);
+  await plans(page);
+  await signIn(page);
+  mock.set('delivery', 3_600_000);
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'pay');
+  await page.locator('h1.order__title', { hasText: 'Payment received' }).waitFor();
+
+  const before = mock.orders.length;
+  for (let passed = 0; passed < 185; passed += 5) {
+    await page.clock.runFor(5000);
+    // lets the answers of these five seconds arrive
+    await sleep(40);
+  }
+  await page.locator('h1.order__title', { hasText: 'This takes longer than usual' }).waitFor();
+  check(mock.orders.length === before, 'The wait orders nothing');
+  check((await text(page, '.order__actions .button')) === 'Check again', 'After three minutes the page offers to look again');
+  await look(visit, 'order-gave-up');
+
+  // it stopped asking: nothing changes by itself, until the customer looks again
+  mock.set('delivery', 0);
+  await page.clock.runFor(10_000);
+  await sleep(200);
+  check((await text(page, 'h1.order__title')) === 'This takes longer than usual', 'A page that gave up asks no more');
+  await page.locator('.order__actions .button').click();
+  await page.locator('.code').waitFor();
+  await close(visit);
+}
+
+async function shopNotThere() {
+  const visit = await open();
+  const { page } = visit;
+
+  mock.set('shop', 'closed');
+  await page.goto(shopUrl);
+  await page.locator('.status__title').waitFor();
+  check((await text(page, '.status__title')) === 'This shop is not open', 'A shop that is not there is one calm message');
+  check((await page.locator('.term, .skeleton').count()) === 0, 'Nothing else shows');
+  await look(visit);
+  mock.set('shop', 'open');
+  await page.locator('.status .button').click();
+  await plans(page);
+
+  mock.set('service', 'down');
+  await page.goto(`${shopUrl}/orders`);
+  await page.locator('.status__title').waitFor();
+  check((await text(page, '.status__title')) === "We can't reach the shop", 'A service that does not answer is one calm message');
+  await look(visit);
+  mock.set('service', 'up');
+  await page.locator('.status .button').click();
+  await page.waitForURL(/\/id\/authorize/);
+  await close(visit, { expect: [refusal(404), refusal(503)] });
+
+  // a host that forgot the configuration: the same calm message, and a word in the log for whoever hosts the shop
+  const unset = await open();
+  await unset.context.route('**/shop.config.json', (route) => route.fulfill({ status: 404, body: 'Not found' }));
+  await unset.page.goto(shopUrl);
+  await unset.page.locator('.status__title', { hasText: "We can't reach the shop" }).waitFor();
+  check((await unset.page.locator('.status .button').count()) === 1, 'It offers "Try again"');
+  await look(unset);
+  await close(unset, { expect: [refusal(404), /cannot start without its configuration/] });
+}
+
+async function slowAnswer() {
+  const firstCardTop = (page) =>
+    page
+      .locator('.term')
+      .first()
+      .evaluate((card) => Math.round(card.getBoundingClientRect().top));
+  /** Loads the plans over the slow API, and answers where the first card stood as a shape and stands as a plan. */
+  const loadSlowly = async (visit, picture) => {
+    const { page } = visit;
+    await page.goto(shopUrl, { waitUntil: 'commit' });
+    await page.locator('.plans[aria-hidden="true"] .term').first().waitFor();
+    check((await page.locator('.load-bar').count()) === 1, 'A line under the top bar says the shop loads');
+    const shapes = await page.locator('.plans[aria-hidden="true"] .term').count();
+    const before = await firstCardTop(page);
+    await look(visit, picture);
+    await plans(page);
+    await sleep(300);
+    const shift = await page.evaluate(() => window.__shift);
+    check(shift < 0.05, `The page moved while it loaded (layout shift ${shift.toFixed(3)})`);
+    check((await page.locator('.load-bar').count()) === 0, 'The line goes when the shop is there');
+    return { shapes, before, after: await firstCardTop(page) };
+  };
+
+  // the common case, one product, on a first visit: the plans come where their shapes stood
+  mock.set('delay', 1500);
+  mock.shop.products = mock.shop.products.slice(0, 1);
+  const first = await open();
+  const one = await loadSlowly(first, 'plans-loading');
+  check(one.shapes === 3, 'A first visit shows three cards as shapes');
+  check(one.before === one.after, `The first plan stands where its shape stood (${one.before} px, then ${one.after} px)`);
+  await close(first);
+
+  // a shop with two products: from the second visit on, the shapes are the size the page had
+  restoreSample();
+  const again = await open();
+  await loadSlowly(again);
+  const second = await loadSlowly(again, 'plans-loading-again');
+  check(
+    second.before === second.after,
+    `On a second visit the first plan stands where its shape stood (${second.before} px, then ${second.after} px)`,
+  );
+  await close(again);
+}
+
+async function signInAgain() {
+  const visit = await open();
+  const { page } = visit;
+  let signIns = 0;
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame() && /\/id\/authorize/.test(frame.url())) signIns++;
+  });
+
+  // a visitor who opens My codes is sent to sign in, and comes back to it
+  await page.goto(`${shopUrl}/orders`);
+  await continueAsSara(page);
+  await page.locator('.status__title').waitFor();
+  check(new URL(page.url()).pathname === '/orders', 'The sign-in comes back to the page that needed it');
+  check((await text(page, '.status__title')) === 'No codes yet', 'A customer without orders gets a friendly line');
+  check((await text(page, '.status .button')) === 'See the plans', 'and the way to the plans');
+  await look(visit);
+  check(signIns === 1, 'One sign-in');
+
+  // an access token that ran out is renewed quietly
+  mock.act('expire-tokens');
+  await page.reload();
+  await page.locator('.status__title', { hasText: 'No codes yet' }).waitFor();
+  check(signIns === 1, 'A token that ran out is renewed without a new sign-in');
+
+  // a shop that does not know the sign-in any more is told again, quietly
+  mock.act('forget-customers');
+  await page.reload();
+  await page.locator('.status__title', { hasText: 'No codes yet' }).waitFor();
+  check(signIns === 1, 'A shop that forgot the customer is told again without a new sign-in');
+
+  // a sign-in that has ended leads to the sign-in page, and back
+  mock.act('end-sign-ins');
+  await page.reload();
+  await continueAsSara(page);
+  await page.locator('.status__title', { hasText: 'No codes yet' }).waitFor();
+  check(signIns === 2 && new URL(page.url()).pathname === '/orders', 'A 401 leads to the sign-in and back to the page');
+  await close(visit, { expect: [refusal(401), refusal(400), refusal(404)] });
+
+  // a token that is about to run out is renewed before a call uses it: the API never has to refuse it
+  mock.set('tokenLife', 20);
+  const second = await open();
+  let renewals = 0;
+  second.page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/id/token') && (request.postData() ?? '').includes('refresh_token'))
+      renewals++;
+  });
+  await second.page.goto(shopUrl);
+  await plans(second.page);
+  await signIn(second.page);
+  await second.page.locator('.top-link').click();
+  await second.page.locator('.status__title', { hasText: 'No codes yet' }).waitFor();
+  check(renewals >= 1, 'A token with seconds left is renewed first');
+  await close(second);
+
+  // an order's own address, opened where nobody is signed in: sign in, and the order shows
+  mock.set('tokenLife', 3600);
+  mock.set('delivery', 0);
+  const buyer = await open();
+  await buyer.page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await payButton(buyer.page).click();
+  await continueAsSara(buyer.page);
+  await buyer.page.locator('.pay__who').waitFor();
+  await toPaymentPage(buyer.page);
+  await atPaymentPage(buyer.page, 'pay');
+  await buyer.page.locator('.code').waitFor();
+  const address = buyer.page.url();
+  const digits = (await buyer.page.locator('.code__group').allInnerTexts()).join('');
+  await close(buyer);
+  const later = await open();
+  await later.page.goto(address);
+  await continueAsSara(later.page);
+  await later.page.locator('.code').waitFor();
+  check(later.page.url() === address, 'The sign-in comes back to the order');
+  check((await later.page.locator('.code__group').allInnerTexts()).join('') === digits, 'and the order shows its code');
+  await close(later);
+}
+
+async function signInRefused() {
+  const visit = await open();
+  const { page } = visit;
+  mock.set('signIn', 'email-not-verified');
+  await page.goto(shopUrl);
+  await plans(page);
+  await page.locator('.top-bar__actions > .button').click();
+  await page.waitForURL(/\/id\/authorize/);
+  await page.locator('button[type=submit]').click();
+  await page.locator('.status__title', { hasText: 'Confirm your email address first' }).waitFor();
+  check((await page.locator('.avatar').count()) === 0, 'Nobody is signed in');
+  check(
+    (await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('oidc.user')).length)) === 0,
+    'A refused sign-in leaves no tokens',
+  );
+  await look(visit, 'sign-in-email-not-verified');
+
+  // an answer of the sign-in service that was used already
+  mock.set('signIn', 'ok');
+  await page.goto(`${shopUrl}/auth/callback?code=used&state=none`);
+  await page.locator('.status__title', { hasText: 'We could not sign you in' }).waitFor();
+  await page.locator('.status .button').click();
+  await continueAsSara(page);
+  await page.locator('.avatar').waitFor();
+  await close(visit, { expect: [refusal(403)] });
+}
+
+async function addressesThatLeadNowhere() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(`${shopUrl}/no/such/page`);
+  await page.locator('.status__title').waitFor();
+  check((await text(page, '.status__title')) === 'This page is not here', 'An unknown address has a page of its own');
+  check((await page.title()) === 'Page not found · Falcon VPN', `The tab's title is "${await page.title()}"`);
+  await look(visit);
+  await page.locator('.status .button').click();
+  await plans(page);
+
+  // a plan the shop does not sell
+  await page.goto(`${shopUrl}/checkout/01a28bb9-0000-7000-8000-000000000000`);
+  await page.locator('.status__title', { hasText: 'This plan is not sold any more' }).waitFor();
+
+  // an order that is not there
+  await signIn(page);
+  await page.goto(`${shopUrl}/orders/01a28bb9-0000-7000-8000-000000000000`);
+  await page.locator('.status__title', { hasText: "We can't find this order" }).waitFor();
+  await look(visit);
+  await close(visit, { expect: [refusal(404)] });
+}
+
+async function currencyAndLanguage() {
+  const visit = await open({ size: DESKTOP });
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+
+  // the currency: kept for the next visit, and taken to the checkout
+  await page.locator('.segmented__option', { hasText: 'EUR' }).click();
+  await page.locator('.price', { hasText: '€4.60' }).waitFor();
+  await page.reload();
+  await page.locator('.price', { hasText: '€4.60' }).waitFor();
+  await page.locator('a.term__action').first().click();
+  await page.locator('.totals__row--total .price', { hasText: '€4.60' }).waitFor();
+  await page.goBack();
+
+  // the language menu by the keyboard
+  const trigger = page.locator('.language-menu .menu__trigger');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.menu__panel').waitFor();
+  check((await page.locator('.menu__item').count()) === 13, 'The menu has the 13 languages');
+  // the chosen language takes the focus
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'English');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('lang') === 'ar');
+  await page.keyboard.press('Escape');
+  // Escape closes the menu and gives the button the focus back
+  await page.locator('.menu__panel').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.classList.contains('menu__trigger'));
+
+  // Persian: right to left, with English where the language lacks a text
+  await trigger.click();
+  await page.locator('.menu__item', { hasText: 'فارسی' }).click();
+  await page.locator('html[dir="rtl"]').waitFor();
+  await page.locator('.term__action', { hasText: 'انتخاب' }).first().waitFor();
+  check((await page.evaluate(() => document.documentElement.lang)) === 'fa', 'The page says its language');
+  check((await text(page, '.plans__title')) === 'طرح خود را انتخاب کنید', "The page shows the language's words");
+  check((await text(page, '.product__name')) === 'ویژه', "A product's name shows in the page's language where the API has it");
+  check((await text(page, '.term__name')) === '۱ ماه', "A term's length is written as the language writes it");
+  check(
+    (await page
+      .locator('.price')
+      .first()
+      .evaluate((element) => getComputedStyle(element).direction)) === 'ltr',
+    'A price reads left to right',
+  );
+  await page.locator('.language-menu .menu__trigger').click();
+  await page.locator('.menu__panel').waitFor();
+  check((await text(page, '.menu__panel')).includes('English'), 'The menu shows every language in its own script');
+  await page.keyboard.press('Escape');
+  await page.locator('.menu__panel').waitFor({ state: 'detached' });
+  await page.locator('a.term__action').first().click();
+  await page.locator('.pay__button').waitFor();
+  check((await text(page, '.pay__note')) === 'You sign in first. Then you pay.', 'A text the language lacks falls back to English');
+  await look(visit);
+
+  // the choice is kept, and another language shows its own words, as its dictionary has them
+  await page.reload();
+  await page.locator('html[dir="rtl"]').waitFor();
+  await page.locator('.language-menu .menu__trigger').click();
+  await page.locator('.menu__item', { hasText: 'Deutsch' }).click();
+  await page.locator('html[lang="de"]').waitFor();
+  const german = JSON.parse(readFileSync(here('../src/dictionary/de.json'), 'utf8'));
+  check((await text(page, '.pay__button')) === german['checkout.sign_in_to_pay'], 'Another language shows its own words');
+  await close(visit);
+}
+
+async function anotherBrand() {
+  // a shop with a long name, a pale colour, an icon that does not load, one product and one currency
+  mock.shop.name = 'Sunny Mountain Private Network';
+  mock.shop.color = '#ffd43b';
+  mock.shop.iconUrl = `${mock.url}/no-such-icon.png`;
+  mock.shop.currencies = ['EUR'];
+  mock.shop.products = mock.shop.products.slice(0, 1);
+  mock.shop.termsOfUseUrl = null;
+  mock.shop.privacyPolicyUrl = 'javascript:alert(1)';
+  mock.shop.supportUrl = 'mailto:help@example.com';
+
+  for (const scheme of ['light', 'dark']) {
+    const visit = await open({ scheme, folder: 'another-brand' });
+    const { page } = visit;
+    await page.goto(shopUrl);
+    await plans(page);
+    await page.locator('.brand-mark--letter').waitFor();
+    check((await text(page, '.brand-mark')) === 'S', 'An icon that does not load gives way to the letter');
+    check((await text(page, '.plans__title')) === 'Premium', "With one product the page is under the product's name");
+    check((await page.locator('.segmented').count()) === 0, 'One currency: no switch');
+    check((await page.locator('.footer__link').count()) === 1, 'Only a link the page may use shows: not a missing one, not a script');
+    await look(visit, `plans-${scheme}`);
+    await page.locator('a.term__action').first().click();
+    await page.locator('.pay__button').waitFor();
+    await look(visit, `checkout-${scheme}`);
+    // signed in, the top bar is at its fullest: the long name gives way, the page stays as wide as the screen
+    await signIn(page);
+    check((await text(page, '.brand__name')) === 'Sunny Mountain Private Network', 'The whole name is there for a screen reader');
+    await look(visit, `checkout-signed-in-${scheme}`);
+    await close(visit, { expect: [refusal(404)] });
+  }
+}
+
+async function securityPolicy() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+
+  const policies = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .evaluateAll((metas) => metas.map((meta) => meta.content));
+  check(policies.length === 2, 'The page has its two policies: the one it came with, and the one for this shop');
+  for (const policy of policies) {
+    check(policy.includes("script-src 'self'") && policy.includes("style-src 'self'"), "Scripts and styles come from the page's own files");
+    check(!policy.includes('unsafe'), 'Nothing inline is allowed');
+  }
+  const apiOrigin = new URL(mock.url).origin;
+  check(policies[1].includes(`connect-src 'self' ${apiOrigin};`), `The page may call the API and the sign-in only: ${policies[1]}`);
+  check(policies[1].includes("img-src 'self' data:;"), 'Pictures come from the page itself');
+
+  // what the browser refuses under these policies
+  const refused = (attempt) =>
+    page.evaluate(
+      (code) =>
+        new Promise((done) => {
+          document.addEventListener('securitypolicyviolation', (event) => done(event.effectiveDirective), { once: true });
+          if (code === 'call') fetch('https://example.com/elsewhere').catch(() => undefined);
+          if (code === 'style')
+            document.head.append(Object.assign(document.createElement('style'), { textContent: 'body { display: none }' }));
+          if (code === 'script')
+            document.head.append(Object.assign(document.createElement('script'), { textContent: 'window.__inline = true' }));
+          if (code === 'picture')
+            document.body.append(Object.assign(document.createElement('img'), { src: 'https://example.com/picture.png' }));
+          setTimeout(() => done('nothing was refused'), 2000);
+        }),
+      attempt,
+    );
+  check((await refused('call')) === 'connect-src', 'A call to another site is refused');
+  check((await refused('style')) === 'style-src-elem', 'An inline style is refused');
+  check((await refused('script')) === 'script-src-elem', 'An inline script is refused');
+  check((await refused('picture')) === 'img-src', 'A picture from another site is refused');
+  check((await page.evaluate(() => window.__inline)) === undefined, 'The inline script did not run');
+  check(await page.locator('body').isVisible(), 'The inline style was not applied');
+
+  // the sign-in still works under it: its calls go to the sign-in service's own site
+  await signIn(page);
+  await close(visit, { expect: [/Content Security Policy/], elsewhere: [/^https:\/\/example\.com\//] });
+}
+
+/** Records every frame the page paints from now on: what stood on the screen a moment before a check looks. */
+async function recordFrames(page) {
+  const session = await page.context().newCDPSession(page);
+  const frames = [];
+  session.on('Page.screencastFrame', (frame) => {
+    frames.push(Buffer.from(frame.data, 'base64'));
+    // the browser sends the next frame only once this one is taken
+    session.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => undefined);
+  });
+  await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+  return async () => {
+    await session.send('Page.stopScreencast');
+    return frames;
+  };
+}
+
+async function rightLookFromTheFirstFrame() {
+  for (const scheme of ['dark', 'light']) {
+    for (const path of ['/', `/checkout/${termOf('Premium', 12)}`]) {
+      const context = await browser.newContext({ viewport: PHONE, colorScheme: scheme });
+      const page = await context.newPage();
+      // The style sheet and the scripts come late, as on a slow line: the page's start stands long enough to be seen.
+      await page.route(/\.css($|\?)/, async (route) => {
+        await sleep(400);
+        await route.continue();
+      });
+      await page.route(/\.js($|\?)/, async (route) => {
+        await sleep(1000);
+        await route.continue();
+      });
+
+      const stop = await recordFrames(page);
+      await page.goto(shopUrl + path);
+      await page.locator('.pay__button, a.term__action').first().waitFor();
+      await sleep(200);
+      const shares = (await stop()).map(brightShare);
+      await context.close();
+
+      check(shares.length >= 5, `Only ${shares.length} frames of ${path} were painted`);
+      const wrong = scheme === 'dark' ? shares.findIndex((share) => share > 0.25) : shares.findIndex((share) => share < 0.5);
+      check(
+        wrong < 0,
+        `In a ${scheme} system, frame ${wrong + 1} of ${shares.length} at ${path} is ${(shares[wrong] * 100).toFixed(0)}% bright: ` +
+          (scheme === 'dark' ? 'a bright frame before the dark page' : 'a dark frame before the light page'),
+      );
+    }
+  }
+}
+
+/** Every page, as one kind of visitor sees it: a picture of each. */
+async function pictures(variant) {
+  if (variant.language === 'fa') translateSample();
+  const visit = await open(variant);
+  const { page } = visit;
+  const shot = (name) => look(visit, name);
+
+  await page.goto(shopUrl);
+  await plans(page);
+  await shot('01-plans');
+
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}?promo=WELCOME`);
+  await page.locator('.notice--success').waitFor();
+  await shot('02-checkout');
+
+  await payButton(page).click();
+  await page.waitForURL(/\/id\/authorize/);
+  await shot('03-mock-sign-in');
+  await continueAsSara(page);
+  await page.locator('.pay__who').waitFor();
+  await page.locator('.notice--success').waitFor();
+  await shot('04-checkout-signed-in');
+
+  await toPaymentPage(page);
+  await shot('05-mock-payment-page');
+  await atPaymentPage(page, 'cancel');
+  await page.locator('.order__actions .button').waitFor();
+  await shot('06-order-waiting');
+
+  mock.set('delivery', 3_600_000);
+  await page.locator('.order__actions .button').click();
+  await atPaymentPage(page, 'pay');
+  await page.locator('.order__head .spinner').waitFor();
+  await page.locator('.order__actions').waitFor({ state: 'detached' });
+  await shot('07-order-processing');
+  mock.set('delivery', 0);
+  await page.locator('.code').waitFor();
+  await shot('08-order-code');
+
+  // two more orders, so My codes has one of each kind
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.locator('.order__actions .button').waitFor();
+  mock.act('cancel-unpaid');
+  await page.locator('.order__head .status__icon--neutral').waitFor();
+  await shot('09-order-canceled');
+
+  await page.goto(`${shopUrl}/checkout/${termOf('Family', 12)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.goto(`${shopUrl}/orders`);
+  await page.locator('.order-row').first().waitFor();
+  await shot('10-my-codes');
+
+  await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
+  await page.locator('.menu__item').waitFor();
+  await shot('11-account-menu');
+  await page.locator('.menu__item').click();
+  await page.waitForURL(/\/auth\/signed-out/);
+  await page.locator('.status__title').waitFor();
+  await shot('12-signed-out');
+
+  await page.locator('.language-menu .menu__trigger').click();
+  await page.locator('.menu__panel').waitFor();
+  await shot('13-language-menu');
+  await page.keyboard.press('Escape');
+
+  await page.goto(`${shopUrl}/no/such/page`);
+  await page.locator('.status__title').waitFor();
+  await shot('14-not-found');
+
+  mock.set('shop', 'closed');
+  await page.goto(shopUrl);
+  await page.locator('.status__title').waitFor();
+  await shot('15-shop-not-open');
+  mock.set('shop', 'open');
+
+  mock.set('service', 'down');
+  await page.goto(shopUrl);
+  await page.locator('.status__title').waitFor();
+  await shot('16-shop-not-answering');
+  mock.set('service', 'up');
+
+  // a customer without orders
+  mock.act('reset');
+  await page.goto(`${shopUrl}/orders`);
+  await continueAsSara(page);
+  await page.locator('.status__title').waitFor();
+  await shot('17-my-codes-empty');
+
+  // one product: the common case
+  mock.shop.products = mock.shop.products.slice(0, 1);
+  await page.goto(shopUrl);
+  await plans(page);
+  await shot('18-plans-one-product');
+
+  await close(visit, { expect: [refusal(404), refusal(503)] });
+}
+
+// --- the run ---------------------------------------------------------------------------------------------------------------
+
+let shop;
+try {
+  mock = await startMock({ log: false });
+  if (overDevServer) shopUrl = 'http://localhost:4310';
+  else {
+    shop = await startStatic();
+    shopUrl = shop.url;
+  }
+  keepSample();
+  browser = await chromium.launch();
+  console.log(`The shop is on ${shopUrl}, the mock on ${mock.url}${withPictures ? `, the pictures go to ${out}` : ''}\n`);
+
+  await step('the plans, the code WELCOME, sign in, pay, the code shown, My codes, sign out', happyPath);
+  await step("promotion codes: every outcome in the page's own words", promotionCodes);
+  await step('a refused price: said beside the button, and the button works again', refusedPrice);
+  await step("refused orders: the shop can't deliver, the plan is not sold; a double click orders once", refusedOrders);
+  await step('canceled orders: nothing was charged, or the money goes back; Pay now', canceledOrders);
+  await step('a long wait: the order page gives up after 3 minutes, with a way to look again', longWait);
+  await step('a shop that is not there, a service that does not answer: one message, Try again', shopNotThere);
+  await step("a slow answer: the page's own shapes, and nothing moves", slowAnswer);
+  await step('sign-in: back to the page, a quiet renewal, a 401 leads to sign in again', signInAgain);
+  await step('sign-in refused: an email address that is not verified, a used answer', signInRefused);
+  await step('addresses that lead nowhere: a page, a plan, an order', addressesThatLeadNowhere);
+  await step('the currency switch and the language menu; Persian right to left', currencyAndLanguage);
+  await step('another brand: a pale colour, a broken icon, one product, one currency', anotherBrand);
+  await step("the security policy: only the page's own files, the API and the sign-in", securityPolicy);
+  if (!overDevServer) await step('dark in a dark system and light in a light one, from the first frame', rightLookFromTheFirstFrame);
+
+  if (withPictures) {
+    for (const language of ['en', 'fa']) {
+      for (const [width, size] of [
+        ['phone', PHONE],
+        ['desktop', DESKTOP],
+      ]) {
+        for (const scheme of ['light', 'dark']) {
+          const folder = `${width}-${scheme}-${language}`;
+          await step(`pictures: ${folder}`, () => pictures({ size, scheme, language, folder }));
+        }
+      }
+    }
+  }
+} catch (error) {
+  // the walk could not begin: no build, no browser, or a port that is taken
+  failures.push('the start');
+  console.error(
+    error.code === 'EADDRINUSE'
+      ? 'Port 4310 or 4311 is in use. Stop "npm start" and "npm run mock" first; or keep "npm start" and run the walk with --dev.'
+      : error.message,
+  );
+} finally {
+  await browser?.close();
+  await shop?.close();
+  await mock?.close();
+}
+
+console.log(failures.length === 0 ? '\nThe walk passed.' : `\n${failures.length} of the walk's steps failed:\n  ${failures.join('\n  ')}`);
+process.exit(failures.length === 0 ? 0 : 1);

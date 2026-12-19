@@ -1,0 +1,239 @@
+/*
+ * The frame around every page: the top bar with the brand, the page's column, the footer.
+ * The parts themselves are top-bar.html, footer.html and brand-mark.ts beside this file.
+ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
+/* --- the top bar ---------------------------------------------------------------------------------------------- */
+
+.top-bar {
+  position: relative;
+  display: block;
+  border-block-end: 1px solid var(--shop-line);
+  background: var(--shop-surface);
+}
+
+.top-bar__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--shop-space-2);
+  max-inline-size: var(--shop-width);
+  min-block-size: var(--shop-bar);
+  margin-inline: auto;
+  padding-inline: var(--shop-space-4);
+}
+
+.top-bar__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--shop-space-1);
+}
+
+.top-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+  padding-inline: var(--shop-space-3);
+  border-radius: var(--shop-radius-m);
+  color: var(--shop-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .top-link:hover {
+    background: var(--shop-well);
+  }
+}
+
+.top-link.is-current {
+  color: var(--shop-ink);
+}
+
+/* The customer's initial */
+.avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--shop-soft);
+  color: var(--shop-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A thin moving line under the bar while the shop loads. It takes no room, so nothing moves when it goes. */
+.load-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  block-size: 2px;
+  overflow: hidden;
+}
+
+.load-bar::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 30%;
+  border-radius: var(--shop-radius-full);
+  background: var(--shop-muted);
+  animation: load-bar 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes load-bar {
+  from {
+    transform: translateX(-20%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+[dir='rtl'] .load-bar::before {
+  animation-name: load-bar-rtl;
+}
+
+@keyframes load-bar-rtl {
+  from {
+    transform: translateX(20%);
+  }
+  to {
+    transform: translateX(-260%);
+  }
+}
+
+/* --- the brand ------------------------------------------------------------------------------------------------ */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--shop-space-3);
+  min-inline-size: 0;
+  margin-inline-end: auto;
+  padding-block: var(--shop-space-2);
+  border-radius: var(--shop-radius-s);
+  color: var(--shop-text);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand:focus-visible {
+  outline-offset: 4px;
+}
+
+.brand__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  display: block;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 9px;
+}
+
+.brand-mark__image {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/* the shop's name while it is not known yet */
+.brand__name-skeleton {
+  inline-size: 112px;
+}
+
+/* A shop without an icon: the first letter of its name on its colour */
+.brand-mark--letter {
+  display: grid;
+  place-items: center;
+  background: var(--shop-fill);
+  color: var(--shop-on-fill);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* --- the page's column ------------------------------------------------------------------------------------------ */
+
+.page {
+  flex: 1;
+  inline-size: 100%;
+  max-inline-size: var(--shop-width);
+  margin-inline: auto;
+  padding: var(--shop-space-6) var(--shop-space-4) var(--shop-space-8);
+}
+
+.page:focus {
+  outline: none;
+}
+
+/* The pages that are one column of text and cards: the checkout, an order, the codes */
+.narrow {
+  max-inline-size: var(--shop-width-narrow);
+  margin-inline: auto;
+}
+
+@media (min-width: 720px) {
+  .top-bar__inner,
+  .page {
+    padding-inline: var(--shop-space-5);
+  }
+
+  .page {
+    padding-block-start: var(--shop-space-7);
+  }
+}
+
+/* --- the footer ------------------------------------------------------------------------------------------------- */
+
+.footer {
+  display: block;
+  border-block-start: 1px solid var(--shop-line);
+}
+
+.footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-2) var(--shop-space-5);
+  max-inline-size: var(--shop-width);
+  margin-inline: auto;
+  padding: var(--shop-space-5) var(--shop-space-4);
+  font-size: 0.875rem;
+}
+
+.footer__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 32px;
+  color: var(--shop-muted);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .footer__link:hover {
+    color: var(--shop-text);
+    text-decoration: underline;
+  }
+}

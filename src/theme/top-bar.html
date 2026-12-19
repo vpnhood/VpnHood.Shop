@@ -1,0 +1,46 @@
+<div class="top-bar__inner">
+  @if (shop.shop(); as open) {
+    <a class="brand" routerLink="/">
+      <shop-brand-mark />
+      <span class="brand__name">{{ open.name }}</span>
+    </a>
+  } @else {
+    <span class="brand">
+      @if (shop.state().kind === 'loading') {
+        <shop-brand-mark />
+        <span class="skeleton skeleton--text brand__name-skeleton"></span>
+      }
+    </span>
+  }
+
+  <div class="top-bar__actions">
+    @if (auth.customer(); as customer) {
+      <a class="top-link" routerLink="/orders" routerLinkActive="is-current" ariaCurrentWhenActive="page">{{ 'nav.my_codes' | t }}</a>
+      <shop-menu [label]="'nav.account' | t">
+        <span menuTrigger class="avatar" aria-hidden="true">{{ initial() }}</span>
+        <div class="menu__head" role="none">
+          @if (customer.name) {
+            <p class="menu__name">{{ customer.name }}</p>
+          }
+          <p class="menu__detail ltr" dir="ltr">{{ customer.email }}</p>
+        </div>
+        <button type="button" role="menuitem" class="menu__item" (click)="signOut()">
+          <shop-icon name="sign-out" />
+          <span>{{ 'nav.sign_out' | t }}</span>
+        </button>
+      </shop-menu>
+    } @else if (shop.shop()) {
+      <button type="button" class="button button--quiet" [attr.aria-disabled]="signingIn()" (click)="signIn()">
+        @if (signingIn()) {
+          <span class="spinner"></span>
+        }
+        {{ 'nav.sign_in' | t }}
+      </button>
+    }
+    <shop-language-menu />
+  </div>
+</div>
+
+@if (shop.state().kind === 'loading') {
+  <div class="load-bar" role="progressbar" [attr.aria-label]="'app.loading' | t"></div>
+}

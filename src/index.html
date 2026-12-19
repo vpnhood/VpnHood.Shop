@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      The page's Content-Security-Policy, first part: what needs no configuration. Scripts and styles come from the
+      page's own files only, and nothing may be inline. Which servers the page may call is known once
+      shop.config.json and the shop are read: the app then adds a second policy that narrows connect-src and img-src
+      to the API's, the sign-in's and the icon's origins (src/app/core/security/csp.ts). A browser applies both.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src * data:; connect-src *; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Says that the page has a dark look, before any style has come: a dark system never sees a white frame. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <!-- a phone must not take the 20 digits of a code for a telephone number -->
+    <meta name="format-detection" content="telephone=no" />
+    <!--
+      Whoever serves the shop writes its name here, and the title and picture of a shared link (og:title, og:image):
+      a chat app that shows a link runs no script. In a browser the app puts the shop's name here by itself.
+    -->
+    <title>Shop</title>
+    <base href="/" />
+    <!-- no icon of ours: the app draws the shop's own once it knows the shop -->
+    <link rel="icon" href="data:," />
+    <!-- read beside the scripts, not after them -->
+    <link rel="preload" href="shop.config.json" as="fetch" crossorigin="anonymous" />
+  </head>
+  <body>
+    <shop-root class="shell">
+      <!-- What shows until the app runs: the page's frame and a moving line. The app's own frame takes its place. -->
+      <div class="top-bar">
+        <div class="top-bar__inner"></div>
+        <div class="load-bar"></div>
+      </div>
+    </shop-root>
+    <noscript>
+      <p class="noscript">This shop needs JavaScript. Turn it on in your browser, then load the page again.</p>
+    </noscript>
+  </body>
+</html>

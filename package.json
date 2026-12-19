@@ -1,0 +1,47 @@
+{
+  "name": "vpnhood-shop",
+  "version": "1.0.0",
+  "description": "VpnHood! SHOP: the ready-made shop page where a seller's customers see the plans, pay and find their premium codes again",
+  "license": "LGPL-2.1-only",
+  "private": true,
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "mock": "node tools/mock-api.mjs",
+    "build": "ng build",
+    "preview": "node tools/serve.mjs",
+    "test": "ng test",
+    "lint": "ng lint",
+    "format": "prettier --write .",
+    "walk": "node tools/walk.mjs",
+    "words": "node tools/missing-words.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "oidc-client-ts": "^3.5.0",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
+    "playwright": "1.62.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0"
+  }
+}

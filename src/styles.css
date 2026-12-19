@@ -1,0 +1,11 @@
+/*
+ * Every style of the shop, as plain files in one order. No component has styles of its own: the page's
+ * Content-Security-Policy allows no inline style, and a shop restyles itself in src/theme alone.
+ */
+@import './theme/tokens.css';
+@import './styles/base.css';
+@import './styles/controls.css';
+@import './styles/pages.css';
+@import './theme/layout.css';
+/* a shop's own rules come last, so they win */
+@import './theme/custom.css';

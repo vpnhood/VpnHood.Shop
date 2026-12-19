@@ -1,0 +1,246 @@
+import { ChangeDetectionStrategy, Component, DOCUMENT, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PriceFacts, Product, Quote, Term } from '../../core/api/models';
+import { readProblem } from '../../core/api/problem';
+import { ShopApi } from '../../core/api/shop-api';
+import { AuthService, SignInNeeded } from '../../core/auth/auth';
+import { strikePrice } from '../../core/format/format';
+import { I18n, WordKey, WordParams } from '../../core/i18n/i18n';
+import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { safeUrl } from '../../core/security/safe-url';
+import { ShopStore } from '../../core/shop/shop-store';
+import { newGuid } from '../../core/util/guid';
+import { Icon } from '../../ui/icon';
+import { Status } from '../../ui/status';
+import { CodeResult, outcomeText, refusalText } from './checkout-texts';
+
+/**
+ * The checkout: what is bought and what it costs, a box for a promotion code, and the button that pays. Anyone may
+ * look; paying needs the sign-in, which comes back here with the plan and the code still chosen.
+ */
+@Component({
+  selector: 'shop-checkout-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, TranslatePipe, Icon, Status],
+  host: { class: 'view', '(window:pageshow)': 'onPageShow($event)' },
+  templateUrl: './checkout-page.html',
+})
+export class CheckoutPage {
+  readonly termId = input.required<string>();
+  /** A promotion code in the address (`?promo=`), applied as if typed. It is how the code outlasts the sign-in. */
+  readonly promo = input<string>();
+
+  protected readonly shop = inject(ShopStore);
+  protected readonly auth = inject(AuthService);
+  private readonly api = inject(ShopApi);
+  private readonly i18n = inject(I18n);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly document = inject(DOCUMENT);
+
+  /** What is in the code's box. */
+  protected readonly typed = signal('');
+  /** What became of the code in the address. */
+  private readonly checked = signal<{ readonly code: string; readonly result: CodeResult } | null>(null);
+  /** The API's own price for what is chosen now; until it answers, the price the plans page listed is shown. */
+  private readonly quoted = signal<{ readonly termId: string; readonly currency: string; readonly quote: Quote } | null>(null);
+  protected readonly quoting = signal(false);
+  /** A refusal, said beside the button. */
+  protected readonly problem = signal<{ readonly text: WordKey; readonly params?: WordParams } | null>(null);
+  protected readonly busy = signal<'sign-in' | 'payment' | null>(null);
+  /** The API says the term is not sold any more. */
+  private readonly withdrawn = signal(false);
+
+  private asks = 0;
+  // One id for one purchase as shown: a second press, or a lost answer, then answers the same order. Another price
+  // or code is another purchase and gets an id of its own.
+  private requestId = newGuid();
+  private requestFor = '';
+
+  /** The term and its product; undefined while the shop loads, null when the shop does not sell it. */
+  private readonly found = computed<{ readonly product: Product; readonly term: Term } | null | undefined>(() => {
+    const shop = this.shop.shop();
+    if (!shop) return undefined;
+    for (const product of shop.products) {
+      const term = product.terms.find((t) => t.termId === this.termId());
+      if (term) return { product, term };
+    }
+    return null;
+  });
+
+  /** The currency to pay in: the customer's choice where the term has a price in it, else the shop's first that has one. */
+  private readonly currency = computed(() => {
+    const prices = this.found()?.term.prices ?? [];
+    const has = (currency: string | null): boolean => prices.some((price) => price.currency === currency);
+    const chosen = this.shop.currency();
+    if (has(chosen)) return chosen;
+    return this.shop.shop()?.currencies.find(has) ?? prices[0]?.currency ?? null;
+  });
+
+  private readonly facts = computed<PriceFacts | null>(() => {
+    const found = this.found();
+    const currency = this.currency();
+    if (!found || !currency) return null;
+    const quoted = this.quoted();
+    if (quoted?.termId === found.term.termId && quoted.currency === currency) return quoted.quote;
+    return found.term.prices.find((price) => price.currency === currency) ?? null;
+  });
+
+  protected readonly gone = computed(() => this.withdrawn() || this.found() === null || (this.found() !== undefined && !this.facts()));
+
+  /** Everything the page shows about the purchase, as text in the page's language. */
+  protected readonly view = computed(() => {
+    const found = this.found();
+    const currency = this.currency();
+    const facts = this.facts();
+    if (!found || !currency || !facts) return null;
+    const was = strikePrice(facts);
+    return {
+      product: this.i18n.pick(found.product.name, found.product.nameTranslations),
+      duration: this.i18n.months(found.term.months),
+      renews: found.term.renews,
+      price: this.i18n.money(facts.price, currency),
+      was: was === null ? null : this.i18n.money(was, currency),
+      monthly: found.term.months > 1 ? this.i18n.money(facts.monthlyPrice, currency) : null,
+      promotion: facts.promotionLabel ? this.i18n.pick(facts.promotionLabel, facts.promotionLabelTranslations) : null,
+    };
+  });
+
+  /** What became of the code, in the page's own words. */
+  protected readonly outcome = computed(() => {
+    const checked = this.checked();
+    if (!checked) return null;
+    return {
+      applied: checked.result === 'Applied',
+      text: this.i18n.t(outcomeText(checked.result), { code: this.i18n.ltr(checked.code) }),
+    };
+  });
+
+  protected readonly canApply = computed(() => this.typed().trim() !== '' && !this.quoting());
+
+  /**
+   * Whether the button that pays waits: for a step it began, or, for a customer, for the price the API is being
+   * asked about. An order names the price the customer sees, so none goes out while that price is on its way.
+   */
+  protected readonly waits = computed(() => this.busy() !== null || (this.quoting() && this.auth.customer() !== null));
+
+  constructor() {
+    // the box shows the code the address carries
+    effect(() => this.typed.set(this.promo()?.trim() ?? ''));
+
+    // The API prices what is chosen: at the start, and again for another currency or code.
+    effect(() => {
+      const termId = this.found()?.term.termId;
+      const currency = this.currency();
+      const code = this.promo()?.trim() || null;
+      if (termId && currency) untracked(() => void this.ask(termId, currency, code));
+    });
+
+    // a visitor here is likely to sign in next
+    effect(() => {
+      if (this.shop.shop() && !this.auth.customer()) untracked(() => this.auth.warmUp());
+    });
+  }
+
+  protected applyCode(event: Event): void {
+    // the form is never sent anywhere: the page asks the API itself
+    event.preventDefault();
+    const code = this.typed().trim();
+    const termId = this.found()?.term.termId;
+    const currency = this.currency();
+    if (!code || !termId || !currency || this.quoting()) return;
+
+    if (code === (this.promo()?.trim() ?? '')) void this.ask(termId, currency, code);
+    else void this.router.navigate([], { relativeTo: this.route, queryParams: { promo: code }, replaceUrl: true });
+  }
+
+  protected removeCode(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
+  protected async pay(): Promise<void> {
+    const found = this.found();
+    const currency = this.currency();
+    const facts = this.facts();
+    if (this.busy() || !found || !currency || !facts) return;
+    this.problem.set(null);
+
+    if (!this.auth.customer()) {
+      this.busy.set('sign-in');
+      try {
+        // the address holds the plan and the code, so the sign-in comes back with both
+        await this.auth.signIn();
+      } catch {
+        this.problem.set({ text: 'refusal.sign_in' });
+      }
+      this.busy.set(null);
+      return;
+    }
+    if (this.quoting()) return;
+
+    const checked = this.checked();
+    const code = checked?.result === 'Applied' ? checked.code : undefined;
+    const purchase = [found.term.termId, currency, facts.price, code ?? ''].join('|');
+    if (purchase !== this.requestFor) {
+      this.requestFor = purchase;
+      this.requestId = newGuid();
+    }
+
+    this.busy.set('payment');
+    try {
+      const order = await this.api.order({
+        requestId: this.requestId,
+        termId: found.term.termId,
+        currency,
+        price: facts.price,
+        ...(code ? { promotionCode: code } : {}),
+        returnUrl: new URL('orders/', this.document.baseURI).href,
+      });
+      const paymentPage = safeUrl(order.paymentUrl, this.document.baseURI);
+      if (order.status === 'AwaitingPayment' && paymentPage) {
+        // the button stays busy while the browser leaves; onPageShow frees it if the customer comes back by Back
+        this.document.location.assign(paymentPage);
+        return;
+      }
+      // answered again for an order that is paid or canceled by now: its own page says which
+      await this.router.navigate(['/orders', order.orderId]);
+    } catch (error) {
+      if (!(error instanceof SignInNeeded)) {
+        const problem = readProblem(error);
+        this.problem.set({ text: refusalText(problem), params: { currency } });
+        // the id was used for another purchase: the next press takes a new one
+        if (problem.code === 'request-id-used') this.requestFor = '';
+        // the new price shows at once, so the next press pays it
+        if (problem.code === 'order-price-changed') void this.ask(found.term.termId, currency, this.promo()?.trim() || null);
+      }
+    }
+    this.busy.set(null);
+  }
+
+  /** Back from the payment or the sign-in page, where the browser kept this page as it was left. */
+  protected onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) this.busy.set(null);
+  }
+
+  private async ask(termId: string, currency: string, code: string | null): Promise<void> {
+    // the last question's answer is the one that counts
+    const ask = ++this.asks;
+    this.quoting.set(true);
+    try {
+      const quote = await this.api.quote({ termId, currency, ...(code ? { promotionCode: code } : {}) });
+      if (ask !== this.asks) return;
+      this.quoted.set({ termId, currency, quote });
+      this.checked.set(code ? { code, result: quote.codeOutcome ?? 'failed' } : null);
+    } catch (error) {
+      if (ask !== this.asks) return;
+      const problem = readProblem(error);
+      if (problem.code === 'term-not-found') this.withdrawn.set(true);
+      else if (problem.code === 'price-not-found') this.problem.set({ text: 'refusal.no_price', params: { currency } });
+      // Without an answer the listed price stays on show. That is safe: an order names its price, and the API
+      // refuses one that is not the price any more.
+      this.checked.set(code ? { code, result: 'failed' } : null);
+    } finally {
+      if (ask === this.asks) this.quoting.set(false);
+    }
+  }
+}

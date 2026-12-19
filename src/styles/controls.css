@@ -1,0 +1,454 @@
+/* The few controls the shop has, written here: buttons, a field, cards, labels, a menu, a switch, messages. */
+
+/* --- buttons ---------------------------------------------------------------------------------------------------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--shop-space-2);
+  min-block-size: var(--shop-control);
+  padding: var(--shop-space-2) var(--shop-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--shop-radius-m);
+  background: transparent;
+  color: var(--shop-text);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.button--primary {
+  border-color: var(--shop-fill-edge);
+  background: var(--shop-fill);
+  color: var(--shop-on-fill);
+}
+
+/* the brand's tint: for the buttons beside a main one */
+.button--tonal {
+  background: var(--shop-soft);
+  color: var(--shop-ink);
+}
+
+.button--outline {
+  border-color: var(--shop-line-strong);
+  background: var(--shop-surface);
+}
+
+/* a button that reads as a link */
+.button--quiet {
+  min-block-size: 40px;
+  padding-inline: var(--shop-space-3);
+  color: var(--shop-ink);
+}
+
+.button--wide {
+  inline-size: 100%;
+}
+
+/* a press is felt: the button gives a little */
+.button:active {
+  transform: translateY(1px);
+}
+
+/*
+ * Hover is for a pointer that can hover: on a phone it would stick to a button after the tap.
+ * The main button gets a soft ring, not another fill: whatever colour a shop has, the words on it read the same.
+ */
+@media (hover: hover) {
+  .button--primary:hover {
+    box-shadow: 0 0 0 3px var(--shop-halo);
+  }
+
+  .button--tonal:hover {
+    border-color: var(--shop-ink);
+  }
+
+  .button--outline:hover {
+    border-color: var(--shop-text);
+  }
+
+  .button--quiet:hover {
+    background: var(--shop-soft);
+  }
+}
+
+.button[disabled],
+.button[aria-disabled='true'] {
+  box-shadow: none;
+  cursor: default;
+  opacity: 0.6;
+  transform: none;
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  inline-size: 1.125em;
+  block-size: 1.125em;
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.link {
+  color: var(--shop-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --- a field ------------------------------------------------------------------------------------------------------ */
+
+.field__label {
+  display: block;
+  margin-block-end: var(--shop-space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--shop-control);
+  padding: 0 var(--shop-space-4);
+  border: 1px solid var(--shop-line-strong);
+  border-radius: var(--shop-radius-m);
+  background: var(--shop-surface);
+  color: var(--shop-text);
+  /* 16px: smaller, and a phone zooms into the field */
+  font-size: 1rem;
+}
+
+.input:focus-visible {
+  border-color: var(--shop-ink);
+  outline-offset: 0;
+}
+
+/* --- cards -------------------------------------------------------------------------------------------------------- */
+
+.card {
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-l);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+.card__part {
+  padding: var(--shop-space-5);
+}
+
+.card__part + .card__part {
+  border-block-start: 1px solid var(--shop-line);
+}
+
+/* --- labels ------------------------------------------------------------------------------------------------------- */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 100%;
+  padding: 4px 10px;
+  border-radius: var(--shop-radius-full);
+  background: var(--shop-soft);
+  color: var(--shop-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pill--solid {
+  background: var(--shop-fill);
+  color: var(--shop-on-fill);
+}
+
+.pill--success {
+  background: var(--shop-success-soft);
+  color: var(--shop-success);
+}
+
+.pill--warning {
+  background: var(--shop-warning-soft);
+  color: var(--shop-warning);
+}
+
+.pill--neutral {
+  background: var(--shop-well);
+  color: var(--shop-muted);
+}
+
+/* --- a menu --------------------------------------------------------------------------------------------------------- */
+
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  padding: 0 var(--shop-space-2);
+  border: 0;
+  border-radius: var(--shop-radius-m);
+  background: transparent;
+  color: var(--shop-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu__trigger[aria-expanded='true'] {
+  background: var(--shop-well);
+}
+
+@media (hover: hover) {
+  .menu__trigger:hover,
+  .menu__item:hover {
+    background: var(--shop-well);
+  }
+}
+
+.menu__panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + var(--shop-space-2));
+  inset-inline-end: 0;
+  min-inline-size: 220px;
+  max-inline-size: min(320px, calc(100vw - 2 * var(--shop-space-4)));
+  /* as long as its entries where the screen has the room, else it scrolls */
+  max-block-size: min(calc(100vh - 96px), 640px);
+  max-block-size: min(calc(100dvh - 96px), 640px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--shop-line);
+  border-radius: 14px;
+  background: var(--shop-surface);
+  box-shadow: 0 16px 48px -12px rgb(0 0 0 / 30%);
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--shop-space-3);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0 var(--shop-space-3);
+  border: 0;
+  border-radius: var(--shop-radius-s);
+  background: transparent;
+  color: var(--shop-text);
+  font-size: 0.9375rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.menu__item:focus-visible {
+  background: var(--shop-well);
+}
+
+.menu__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu__item[aria-checked='true'] {
+  color: var(--shop-ink);
+  font-weight: 600;
+}
+
+.menu__item > .icon:last-child {
+  margin-inline-start: auto;
+}
+
+/* who is signed in, above the menu's entries */
+.menu__head {
+  margin-block-end: 6px;
+  padding: var(--shop-space-2) var(--shop-space-3) var(--shop-space-3);
+  border-block-end: 1px solid var(--shop-line);
+  overflow-wrap: anywhere;
+}
+
+.menu__name {
+  font-weight: 600;
+}
+
+.menu__detail {
+  color: var(--shop-muted);
+  font-size: 0.875rem;
+  /* a mail address reads left to right, and still starts where the name above it starts */
+  text-align: match-parent;
+}
+
+/* --- a switch between a few choices --------------------------------------------------------------------------------- */
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-m);
+  background: var(--shop-well);
+}
+
+.segmented__option {
+  position: relative;
+  display: block;
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented__label {
+  display: grid;
+  place-items: center;
+  min-inline-size: 56px;
+  min-block-size: 36px;
+  padding: 0 var(--shop-space-3);
+  border-radius: 9px;
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.segmented__input:checked + .segmented__label {
+  background: var(--shop-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+  color: var(--shop-text);
+}
+
+.segmented__input:focus-visible + .segmented__label {
+  outline: 2px solid var(--shop-ink);
+  outline-offset: 2px;
+}
+
+.select {
+  min-block-size: 40px;
+  padding: 0 var(--shop-space-3);
+  border: 1px solid var(--shop-line-strong);
+  border-radius: var(--shop-radius-m);
+  background: var(--shop-surface);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* --- a message beside what it is about ------------------------------------------------------------------------------ */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--shop-space-3);
+  padding: var(--shop-space-3) var(--shop-space-4);
+  border-radius: var(--shop-radius-m);
+  background: var(--shop-soft);
+  font-size: 0.9375rem;
+}
+
+.notice > .icon {
+  margin-block-start: 1px;
+  color: var(--shop-ink);
+}
+
+.notice--danger {
+  background: var(--shop-danger-soft);
+}
+
+.notice--danger > .icon {
+  color: var(--shop-danger);
+}
+
+.notice--success {
+  background: var(--shop-success-soft);
+}
+
+.notice--success > .icon {
+  color: var(--shop-success);
+}
+
+.notice--warning {
+  background: var(--shop-warning-soft);
+}
+
+.notice--warning > .icon {
+  color: var(--shop-warning);
+}
+
+/* --- a whole page that is one message -------------------------------------------------------------------------------- */
+
+.status {
+  display: grid;
+  justify-items: center;
+  gap: var(--shop-space-3);
+  max-inline-size: 460px;
+  margin-inline: auto;
+  padding-block: clamp(var(--shop-space-5), 9vh, var(--shop-space-8));
+  text-align: center;
+}
+
+.status__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  margin-block-end: var(--shop-space-2);
+  border-radius: 50%;
+  background: var(--shop-soft);
+  color: var(--shop-ink);
+  font-size: 1.5rem;
+}
+
+.status__icon--success {
+  background: var(--shop-success-soft);
+  color: var(--shop-success);
+}
+
+.status__icon--warning {
+  background: var(--shop-warning-soft);
+  color: var(--shop-warning);
+}
+
+.status__icon--neutral {
+  background: var(--shop-well);
+  color: var(--shop-muted);
+}
+
+.status__title {
+  font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.status__text {
+  color: var(--shop-muted);
+}
+
+.status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-3);
+  margin-block-start: var(--shop-space-3);
+}

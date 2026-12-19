@@ -1,0 +1,6 @@
+/*
+ * Your shop's own rules. They come after every other style, so a rule here wins over the shop's own.
+ * This file stays empty in the original, so an update never touches what you write here.
+ *
+ *   .term--featured { box-shadow: 0 0 0 4px var(--shop-soft); }
+ */

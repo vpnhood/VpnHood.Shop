@@ -1,0 +1,4 @@
+# the build and the tools' caches
+/node_modules/
+/dist/
+/.angular/

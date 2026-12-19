@@ -1,0 +1,2 @@
+# one line ending everywhere, so a fork on Windows shows no changed files
+* text=auto eol=lf

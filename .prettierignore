@@ -1,0 +1,9 @@
+# what is built or fetched
+/dist/
+/.angular/
+/node_modules/
+package-lock.json
+
+# texts that are kept as they were written
+LICENSE
+*.md

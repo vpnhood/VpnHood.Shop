@@ -1,0 +1,152 @@
+@if (shop.shop(); as open) {
+  <div class="plans">
+    <div class="plans__head">
+      <h1 class="plans__title">{{ only()?.name ?? ('plans.title' | t) }}</h1>
+
+      <!-- only a shop with more than one currency has the switch -->
+      @if (open.currencies.length > 1) {
+        <div class="plans__currency">
+          @if (open.currencies.length <= 4) {
+            <div class="segmented" role="radiogroup" [attr.aria-label]="'plans.currency' | t">
+              @for (currency of open.currencies; track currency) {
+                <label class="segmented__option">
+                  <input
+                    class="segmented__input"
+                    type="radio"
+                    name="currency"
+                    [value]="currency"
+                    [checked]="currency === shop.currency()"
+                    (change)="chooseCurrency($event)"
+                  />
+                  <span class="segmented__label">{{ currency }}</span>
+                </label>
+              }
+            </div>
+          } @else {
+            <select class="select" [attr.aria-label]="'plans.currency' | t" (change)="chooseCurrency($event)">
+              @for (currency of open.currencies; track currency) {
+                <option [value]="currency" [selected]="currency === shop.currency()">{{ currency }}</option>
+              }
+            </select>
+          }
+        </div>
+      }
+
+      @if (only()?.description; as about) {
+        <p class="plans__about">{{ about }}</p>
+      }
+    </div>
+
+    @for (product of products(); track product.productId) {
+      <section class="product" [attr.aria-label]="product.name">
+        @if (!only()) {
+          <header class="product__head">
+            <h2 class="product__name">{{ product.name }}</h2>
+            @if (product.description) {
+              <p class="product__about">{{ product.description }}</p>
+            }
+          </header>
+        }
+
+        <ul class="terms" role="list">
+          @for (term of product.terms; track term.termId) {
+            <li class="term" [class.term--featured]="term.featured">
+              @if (term.featured) {
+                <span class="pill pill--solid term__badge">{{ 'plans.best_value' | t }}</span>
+              }
+              <p class="term__name" role="heading" [attr.aria-level]="only() ? 2 : 3" [id]="'term-' + term.termId">{{ term.duration }}</p>
+              <p class="term__price">
+                <span class="price ltr" dir="ltr">{{ term.price }}</span>
+                @if (term.was; as was) {
+                  <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+                  <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+                }
+              </p>
+              <p class="term__monthly">
+                @if (term.monthly; as monthly) {
+                  {{ 'plans.per_month' | t: { price: monthly } }}
+                }
+              </p>
+              <p class="term__promo">
+                @if (term.promotion; as promotion) {
+                  <span class="pill"><shop-icon name="tag" />{{ promotion }}</span>
+                }
+              </p>
+              @if (term.renews) {
+                <p class="term__renews">{{ 'plans.renews' | t: { duration: term.duration } }}</p>
+              }
+              <div class="term__foot">
+                <a
+                  class="button term__action"
+                  [class.button--primary]="term.strong"
+                  [class.button--tonal]="!term.strong"
+                  [routerLink]="['/checkout', term.termId]"
+                  [attr.aria-describedby]="'term-' + term.termId"
+                  >{{ 'plans.choose' | t }}</a
+                >
+              </div>
+            </li>
+          }
+        </ul>
+
+        <!-- said under each product only where the products differ in it -->
+        @if (product.payOnce && !allPayOnce()) {
+          <p class="product__note">{{ 'plans.pay_once' | t }}</p>
+        }
+      </section>
+    } @empty {
+      <p class="plans__empty">
+        @if (open.products.length > 0 && shop.currency(); as currency) {
+          {{ 'plans.empty_currency' | t: { currency } }}
+        } @else {
+          {{ 'plans.empty' | t }}
+        }
+      </p>
+    }
+
+    @if (allPayOnce()) {
+      <p class="product__note">{{ 'plans.pay_once' | t }}</p>
+    }
+  </div>
+} @else {
+  <!-- the plans' own shape while the shop loads, so nothing moves when they come -->
+  <div class="plans" aria-hidden="true">
+    <div class="plans__head">
+      <p class="plans__title"><span class="skeleton skeleton--text plans__title-skeleton"></span></p>
+      @if (!shop.shape.several) {
+        <p class="plans__about"><span class="skeleton skeleton--text plans__about-skeleton"></span></p>
+      }
+    </div>
+    <div class="product">
+      @if (shop.shape.several) {
+        <div class="product__head">
+          <p class="product__name"><span class="skeleton skeleton--text plans__title-skeleton"></span></p>
+          <p class="product__about"><span class="skeleton skeleton--text plans__about-skeleton"></span></p>
+        </div>
+      }
+      <ul class="terms" role="list">
+        @for (card of skeletonCards; track $index) {
+          <li class="term">
+            <p class="term__name"><span class="skeleton skeleton--text term__name-skeleton"></span></p>
+            <p class="term__price">
+              <span class="price"><span class="skeleton skeleton--text term__price-skeleton"></span></span>
+            </p>
+            <p class="term__monthly">
+              @if (card.monthly) {
+                <span class="skeleton skeleton--text term__monthly-skeleton"></span>
+              }
+            </p>
+            <p class="term__promo">
+              @if (card.promotion) {
+                <span class="pill skeleton term__promo-skeleton"></span>
+              }
+            </p>
+            <div class="term__foot"><span class="skeleton skeleton--button"></span></div>
+          </li>
+        }
+      </ul>
+      <p class="product__note"><span class="skeleton skeleton--text product__note-skeleton"></span></p>
+    </div>
+  </div>
+  <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+}

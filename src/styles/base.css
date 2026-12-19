@@ -1,0 +1,183 @@
+/* What every page stands on: the reset, the type, focus, and the few helpers. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* a phone turned sideways keeps the sizes it was given */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--shop-page);
+  color: var(--shop-text);
+  font-family: var(--shop-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-inline-size: 100%;
+}
+
+a {
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Focus shows for the keyboard, in the brand's readable colour, on every control alike */
+:focus-visible {
+  outline: 2px solid var(--shop-ink);
+  outline-offset: 2px;
+}
+
+/* A page's own host element: a block, as its content is */
+.view {
+  display: block;
+}
+
+/* For a screen reader only */
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A price, a code, an id: left to right in every language, as one piece */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: var(--shop-space-2);
+  inset-inline-start: var(--shop-space-2);
+  padding: var(--shop-space-2) var(--shop-space-4);
+  border-radius: var(--shop-radius-s);
+  background: var(--shop-fill);
+  color: var(--shop-on-fill);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* What stands in for content that is on its way: the same box, so nothing moves when the content comes */
+.skeleton {
+  display: block;
+  border-radius: var(--shop-radius-s);
+  background: var(--shop-skeleton);
+  color: transparent;
+  animation: skeleton 1.2s ease-in-out infinite alternate;
+  user-select: none;
+}
+
+/* a skeleton of a line of text: as high as the line it stands for */
+.skeleton--text {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.skeleton--text::before {
+  content: '\00a0';
+}
+
+/* a skeleton of a button: as high as the button it stands for */
+.skeleton--button {
+  min-block-size: var(--shop-control);
+  border-radius: var(--shop-radius-m);
+}
+
+@keyframes skeleton {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  inline-size: 1.25em;
+  block-size: 1.25em;
+}
+
+.icon > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* an arrow points where the reading goes */
+[dir='rtl'] .icon--directional {
+  transform: scaleX(-1);
+}
+
+.noscript {
+  max-inline-size: var(--shop-width-narrow);
+  margin: var(--shop-space-7) auto;
+  padding-inline: var(--shop-space-4);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

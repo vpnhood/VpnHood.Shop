@@ -1,0 +1,652 @@
+/* The pages: the plans, the checkout, an order, the codes. */
+
+.page-title {
+  margin-block-end: var(--shop-space-5);
+  font-size: clamp(1.625rem, 1.4rem + 1vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* a message of the whole app, above the page (the top bar's sign-in could not start) */
+.app-notice {
+  max-inline-size: var(--shop-width-narrow);
+  margin: 0 auto var(--shop-space-5);
+}
+
+/* A price: one size for the number that matters on a page */
+.price {
+  font-size: 2.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+/* the price a reduction is shown against */
+.price-was {
+  color: var(--shop-muted);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  /* no higher than the price beside it: a card with a struck price is as high as one without */
+  line-height: 1.1;
+  text-decoration: line-through;
+}
+
+/* --- the plans ---------------------------------------------------------------------------------------------------- */
+
+/*
+ * The head is one row on a phone: the title, and the currency switch at its end. The row is as high with the switch
+ * as without it, so the cards do not move when the shop turns out to have two currencies.
+ */
+.plans__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* the title's row: as high as the switch, with it or without */
+  grid-template-rows: minmax(44px, auto);
+  align-items: center;
+  gap: var(--shop-space-2) var(--shop-space-3);
+  margin-block-end: var(--shop-space-5);
+}
+
+.plans__title,
+.product__name {
+  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.plans__about,
+.product__about {
+  grid-column: 1 / -1;
+  color: var(--shop-muted);
+  font-size: 1.0625rem;
+}
+
+.product + .product {
+  margin-block-start: var(--shop-space-8);
+}
+
+.product__head {
+  display: grid;
+  gap: var(--shop-space-2);
+  margin-block-end: var(--shop-space-5);
+}
+
+.product__name {
+  font-size: clamp(1.5rem, 1.2rem + 1.3vw, 2rem);
+}
+
+.terms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--shop-space-5) var(--shop-space-4);
+}
+
+.term {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--shop-space-5);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-l);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+/* The featured term is set apart: the brand's line around it, and its label on that line */
+.term--featured {
+  padding: calc(var(--shop-space-5) - 1px);
+  border: 2px solid var(--shop-ink);
+}
+
+.term__badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--shop-space-5);
+  transform: translateY(-50%);
+}
+
+.term__name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.term__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--shop-space-1) var(--shop-space-3);
+  margin-block-start: var(--shop-space-3);
+}
+
+.term__monthly {
+  margin-block-start: var(--shop-space-1);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.term__promo {
+  margin-block-start: var(--shop-space-3);
+}
+
+/* a line a term does not have takes no room */
+.term__monthly:empty,
+.term__promo:empty {
+  display: none;
+}
+
+.term__renews {
+  margin-block-start: var(--shop-space-3);
+  color: var(--shop-muted);
+  font-size: 0.875rem;
+}
+
+/* The button stands at the card's foot: side by side, the cards are one height and their buttons one row. */
+.term__foot {
+  display: grid;
+  margin-block-start: auto;
+  padding-block-start: var(--shop-space-5);
+}
+
+.product__note,
+.plans__empty {
+  margin-block-start: var(--shop-space-5);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.plans__empty {
+  padding-block: var(--shop-space-7);
+  font-size: 1.0625rem;
+}
+
+@media (min-width: 720px) {
+  .terms {
+    grid-template-columns: repeat(auto-fit, minmax(232px, 320px));
+    justify-content: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  /* a wide page reads from its middle; the currency switch stays at the page's end, out of the row */
+  .plans {
+    position: relative;
+  }
+
+  .plans__head,
+  .product__head {
+    display: block;
+    max-inline-size: 560px;
+    margin-inline: auto;
+    margin-block-end: var(--shop-space-6);
+    text-align: center;
+  }
+
+  .plans__about,
+  .product__about {
+    margin-block-start: var(--shop-space-3);
+  }
+
+  .plans__currency {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+}
+
+/* --- the checkout --------------------------------------------------------------------------------------------------- */
+
+.summary__product {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.summary__term {
+  color: var(--shop-muted);
+}
+
+.promo {
+  display: flex;
+  gap: var(--shop-space-2);
+}
+
+.promo > .input {
+  flex: 1;
+}
+
+.promo__outcome:not(:empty) {
+  margin-block-start: var(--shop-space-3);
+}
+
+.promo__words {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.promo__remove {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.totals {
+  display: grid;
+  gap: var(--shop-space-3);
+  transition: opacity 0.15s;
+}
+
+/* while the API prices a new code: the old price stays, a little faded */
+.totals--updating {
+  opacity: 0.55;
+}
+
+.totals__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--shop-space-4);
+}
+
+.totals__label {
+  color: var(--shop-muted);
+}
+
+.totals__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--shop-space-2);
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.totals__row--total .totals__label {
+  color: var(--shop-text);
+  font-weight: 700;
+}
+
+.totals__monthly {
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.pay {
+  display: grid;
+  gap: var(--shop-space-3);
+  margin-block-start: var(--shop-space-5);
+}
+
+/* A wait of a moment (the API confirms the price) is not shown: the button fades only when the wait lasts. */
+.pay__button {
+  transition: opacity 0.1s;
+}
+
+.pay__button[aria-disabled='true'] {
+  transition: opacity 0.15s 0.3s;
+}
+
+.pay__note {
+  color: var(--shop-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.pay__who {
+  overflow-wrap: anywhere;
+}
+
+.pay__back {
+  justify-self: center;
+}
+
+/* --- an order --------------------------------------------------------------------------------------------------------- */
+
+.order {
+  display: grid;
+  gap: var(--shop-space-5);
+}
+
+.order__head {
+  display: grid;
+  justify-items: center;
+  gap: var(--shop-space-2);
+  padding-block: var(--shop-space-3);
+  text-align: center;
+}
+
+.order__head > .status__icon {
+  margin-block-end: var(--shop-space-2);
+}
+
+.order__title {
+  font-size: clamp(1.5rem, 1.3rem + 1vw, 1.875rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.order__text {
+  max-inline-size: 440px;
+  color: var(--shop-muted);
+}
+
+.order__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-3);
+}
+
+.order__actions > .button {
+  flex: 1 1 200px;
+  max-inline-size: 320px;
+}
+
+.order__label {
+  margin-block-end: var(--shop-space-3);
+  color: var(--shop-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.order__gap {
+  margin-block-start: var(--shop-space-3);
+}
+
+.order__life {
+  margin-block-start: var(--shop-space-4);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.order__back {
+  justify-self: center;
+}
+
+/*
+ * The code: large, in fours, left to right in every language. On a phone it stands in two rows of three and two
+ * groups, which is larger and easier to read out than one small row.
+ */
+.code {
+  margin-block-end: var(--shop-space-4);
+  padding: var(--shop-space-5) var(--shop-space-3);
+  border: 1px dashed var(--shop-line-strong);
+  border-radius: var(--shop-radius-m);
+  background: var(--shop-well);
+}
+
+.code__digits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-2) 0.7em;
+  font-family: var(--shop-font-mono);
+  font-size: clamp(1.5rem, 7.4vw, 1.875rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  user-select: all;
+}
+
+.code__break {
+  flex-basis: 100%;
+  block-size: 0;
+}
+
+@media (min-width: 560px) {
+  .code__break {
+    display: none;
+  }
+
+  .code__digits {
+    gap: var(--shop-space-2) 0.6em;
+    font-size: 1.75rem;
+  }
+}
+
+.steps {
+  display: grid;
+  gap: var(--shop-space-3);
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--shop-space-3);
+}
+
+.step__number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--shop-soft);
+  color: var(--shop-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.step > span:last-child {
+  padding-block-start: 2px;
+}
+
+.facts {
+  display: grid;
+  gap: var(--shop-space-3);
+}
+
+.facts__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--shop-space-4);
+}
+
+.facts__name {
+  flex: none;
+  color: var(--shop-muted);
+}
+
+.facts__value {
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.facts__value--id {
+  color: var(--shop-muted);
+  font-family: var(--shop-font-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* --- the codes -------------------------------------------------------------------------------------------------------- */
+
+.order-list {
+  overflow: hidden;
+}
+
+.order-list__item + .order-list__item {
+  border-block-start: 1px solid var(--shop-line);
+}
+
+/* On a phone an order's state stands under its name; where there is room, at the row's end. */
+.order-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main arrow'
+    'state arrow';
+  align-items: center;
+  gap: var(--shop-space-2) var(--shop-space-3);
+  min-block-size: 76px;
+  padding: var(--shop-space-4) var(--shop-space-5);
+  color: inherit;
+  text-decoration: none;
+}
+
+.order-row > .pill {
+  grid-area: state;
+  justify-self: start;
+}
+
+.order-row__arrow {
+  grid-area: arrow;
+  color: var(--shop-muted);
+}
+
+@media (min-width: 560px) {
+  .order-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'main state arrow';
+  }
+}
+
+@media (hover: hover) {
+  a.order-row:hover {
+    background: var(--shop-well);
+  }
+}
+
+a.order-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.order-row__main {
+  display: grid;
+  grid-area: main;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.order-row__title {
+  font-weight: 600;
+}
+
+.order-row__meta {
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.orders__gap {
+  margin-block-start: var(--shop-space-4);
+}
+
+/* --- the shapes that stand in while a page loads ------------------------------------------------------------------------ */
+
+.plans__title-skeleton {
+  inline-size: 180px;
+}
+
+.plans__about-skeleton {
+  inline-size: min(100%, 300px);
+}
+
+.term__name-skeleton {
+  inline-size: 96px;
+}
+
+.term__price-skeleton {
+  inline-size: 132px;
+}
+
+.term__monthly-skeleton {
+  inline-size: 112px;
+}
+
+.term__promo-skeleton {
+  /* a block, as high as a label with its words: an empty label on a line of text would stand lower and make it higher */
+  display: block;
+  inline-size: 132px;
+  block-size: 27px;
+}
+
+.product__note-skeleton {
+  inline-size: min(100%, 320px);
+}
+
+.checkout__title-skeleton {
+  inline-size: 160px;
+}
+
+.checkout__line-skeleton {
+  inline-size: 128px;
+}
+
+.checkout__long-skeleton {
+  inline-size: min(100%, 260px);
+}
+
+.checkout__field-skeleton {
+  block-size: var(--shop-control);
+  border-radius: var(--shop-radius-m);
+}
+
+.checkout__total-skeleton {
+  block-size: 38px;
+}
+
+.order__title-skeleton {
+  inline-size: 220px;
+}
+
+.order__text-skeleton {
+  inline-size: min(100%, 300px);
+}
+
+.order__block-skeleton {
+  block-size: 180px;
+  border-radius: var(--shop-radius-m);
+}
+
+.order__code-skeleton {
+  block-size: 126px;
+  margin-block-end: var(--shop-space-4);
+  border-radius: var(--shop-radius-m);
+}
+
+.orders__title-skeleton {
+  inline-size: 150px;
+}
+
+.orders__line-skeleton {
+  inline-size: 170px;
+}
+
+.orders__meta-skeleton {
+  inline-size: 130px;
+}
+
+/* --- the language menu's button ------------------------------------------------------------------------------------------ */
+
+.language-menu {
+  display: inline-flex;
+}
+
+.language-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* on a phone the globe alone: the bar has no room for a language's name */
+.language-menu__name {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .language-menu__name {
+    display: inline;
+  }
+}
