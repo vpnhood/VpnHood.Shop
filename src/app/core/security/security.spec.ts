@@ -45,35 +45,25 @@ describe('safeReturnPath', () => {
 
 describe('contentSecurityPolicy', () => {
   it("allows the page's own files, and calls to the API and the sign-in only", () => {
-    const policy = contentSecurityPolicy(PAGE, 'https://api.example.com', 'https://id.example.com/', null);
+    const policy = contentSecurityPolicy(PAGE, 'https://api.example.com', 'https://id.example.com/');
     expect(policy).toBe(
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://api.example.com https://id.example.com data:; " +
         "connect-src 'self' https://api.example.com https://id.example.com; base-uri 'self'; form-action 'none'",
     );
     expect(policy).not.toContain('unsafe');
     expect(policy).not.toContain('*');
   });
 
-  it("allows the icon's own site for pictures, and no other", () => {
-    const policy = contentSecurityPolicy(
-      PAGE,
-      'https://api.example.com',
-      'https://id.example.com/',
-      'https://cdn.example.com/falcon/icon.png',
-    );
-    expect(policy).toContain("img-src 'self' https://cdn.example.com data:;");
-  });
-
   it('names a site once, and not the page itself', () => {
-    const policy = contentSecurityPolicy(PAGE, 'https://one.example.com/shop-api', 'https://one.example.com/id', `${PAGE}icon.png`);
+    const policy = contentSecurityPolicy(PAGE, 'https://one.example.com/shop-api', 'https://one.example.com/id');
     expect(policy).toContain("connect-src 'self' https://one.example.com;");
-    expect(policy).toContain("img-src 'self' data:;");
+    expect(policy).toContain("img-src 'self' https://one.example.com data:;");
   });
 
   it('leaves out an address that is no web address', () => {
-    const policy = contentSecurityPolicy(PAGE, 'https://api.example.com', 'javascript:alert(1)', 'data:image/png;base64,AAAA');
+    const policy = contentSecurityPolicy(PAGE, 'https://api.example.com', 'javascript:alert(1)');
     expect(policy).toContain("connect-src 'self' https://api.example.com;");
-    expect(policy).toContain("img-src 'self' data:;");
+    expect(policy).toContain("img-src 'self' https://api.example.com data:;");
   });
 });
 

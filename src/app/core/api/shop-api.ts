@@ -52,6 +52,16 @@ export class ShopApi {
     return this.get<OrderCode>(`/orders/${encodeURIComponent(orderId)}/code`, 'customer');
   }
 
+  /** Stops a code's renewal, or turns it on again. Takes the code's order or one of its renewals, and answers with it. */
+  setRenewal(orderId: string, step: 'cancel' | 'resume'): Promise<Order> {
+    return this.post<Order>(`/orders/${encodeURIComponent(orderId)}/subscription/${step}`, {}, 'customer');
+  }
+
+  /** The payment service's page of the customer's own payment methods, which comes back to `returnUrl`. */
+  paymentMethods(returnUrl: string): Promise<{ readonly url: string }> {
+    return this.post<{ readonly url: string }>('/customer/payment-methods', { returnUrl }, 'customer');
+  }
+
   private get<T>(path: string, caller: Caller, params?: Record<string, string>): Promise<T> {
     return firstValueFrom(
       this.http.get<T>(this.address(path), { params, context: new HttpContext().set(CALLER, caller), timeout: TIMEOUT_MS }),

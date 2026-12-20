@@ -1,6 +1,7 @@
 import { Product } from '../api/models';
 import { localized } from '../i18n/languages';
-import { orderProductName, statusLabel } from './order-texts';
+import { Order, Subscription } from '../api/models';
+import { codeLine, orderProductName, statusLabel } from './order-texts';
 
 const product = (name: string, fa?: string): Product => ({
   productId: name,
@@ -43,5 +44,48 @@ describe('statusLabel', () => {
   it('gives a state it does not know no label', () => {
     expect(statusLabel('Refunded')).toBeNull();
     expect(statusLabel('toString')).toBeNull();
+  });
+});
+
+describe('codeLine', () => {
+  const NOW = Date.parse('2026-12-19T12:00:00Z');
+  const ENDS = '2027-01-10T12:00:00Z';
+  const CHARGES = '2027-01-09T12:00:00Z';
+  const subscription: Subscription = {
+    status: 'Active',
+    months: 1,
+    paidUntilTime: ENDS,
+    isCharging: false,
+    nextChargeTime: CHARGES,
+    nextPrice: 4,
+    currency: 'USD',
+    hasPaymentProblem: false,
+  };
+  const line = (order: Partial<Order>) =>
+    codeLine({ status: 'Delivered', expirationTime: ENDS, openRenewalId: null, subscription: null, ...order }, NOW);
+
+  it('says when a code renews, works until or ended', () => {
+    expect(line({ subscription }).when).toEqual({ text: 'orders.renews_on', time: CHARGES });
+    expect(line({}).when).toEqual({ text: 'orders.works_until', time: ENDS });
+    expect(line({ subscription: { ...subscription, status: 'Canceled', nextChargeTime: null } }).when?.text).toBe('orders.works_until');
+    expect(line({ expirationTime: '2026-12-01T12:00:00Z' })).toEqual({
+      status: { text: 'status.ended', tone: 'neutral' },
+      when: { text: 'orders.ended_on', time: '2026-12-01T12:00:00Z' },
+    });
+  });
+
+  it('says what needs the customer, and what is under way', () => {
+    const refused = line({ subscription: { ...subscription, hasPaymentProblem: true } });
+    expect(refused).toEqual({
+      status: { text: 'status.refused', tone: 'warning' },
+      when: { text: 'orders.works_until', time: ENDS },
+    });
+    expect(line({ subscription: { ...subscription, isCharging: true, nextChargeTime: null } }).status?.text).toBe('status.renewing');
+    expect(line({ openRenewalId: 'renewal' }).status?.text).toBe('status.renewing');
+  });
+
+  it('says no end of a code whose time has not begun, nor of an order without a code', () => {
+    expect(line({ expirationTime: null })).toEqual({ status: statusLabel('Delivered'), when: null });
+    expect(line({ status: 'AwaitingPayment', expirationTime: null })).toEqual({ status: statusLabel('AwaitingPayment'), when: null });
   });
 });

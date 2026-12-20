@@ -23,6 +23,21 @@ describe('refusalText', () => {
     expect(refusalText({ status: 404, code: 'price-not-found' })).toBe('refusal.no_price');
   });
 
+  it("has words of its own for each refusal of a code's renewal", () => {
+    const codes = [
+      'order-renewals-unavailable',
+      'order-code-not-started',
+      'order-paid-ahead',
+      'order-renews-already',
+      'order-code-off',
+      'sale-still-running',
+      'order-not-found',
+    ];
+    const texts = codes.map((code) => refusalText({ status: 409, code }));
+    expect(new Set(texts).size).toBe(codes.length);
+    expect(texts).not.toContain('refusal.other');
+  });
+
   it('tells no answer from an answer it does not know', () => {
     expect(refusalText({ status: 0, code: null })).toBe('refusal.network');
     expect(refusalText({ status: 500, code: null })).toBe('refusal.other');

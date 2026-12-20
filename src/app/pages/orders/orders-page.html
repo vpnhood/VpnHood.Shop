@@ -45,9 +45,13 @@
               <a class="order-row" [routerLink]="['/orders', row.orderId]">
                 <span class="order-row__main">
                   <span class="order-row__title">{{ row.product }} · {{ row.duration }}</span>
-                  <span class="order-row__meta"
-                    >{{ row.date }} · <span class="ltr" dir="ltr">{{ row.price }}</span></span
-                  >
+                  <span class="order-row__meta">
+                    @if (row.when; as when) {
+                      {{ when }}
+                    } @else {
+                      {{ row.date }} · <span class="ltr" dir="ltr">{{ row.price }}</span>
+                    }
+                  </span>
                 </span>
                 @if (row.status; as status) {
                   <span [class]="'pill pill--' + status.tone">{{ status.text | t }}</span>

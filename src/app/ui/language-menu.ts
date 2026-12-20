@@ -14,7 +14,7 @@ import { Menu } from './menu';
   template: `
     <shop-menu [label]="('nav.language' | t) + ': ' + i18n.language().name">
       <span menuTrigger class="language-menu__trigger">
-        <shop-icon name="globe" />
+        <shop-icon name="translate" />
         <bdi class="language-menu__name" [attr.lang]="i18n.language().code">{{ i18n.language().name }}</bdi>
       </span>
       @for (language of languages; track language.code) {

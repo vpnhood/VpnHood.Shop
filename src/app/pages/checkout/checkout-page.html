@@ -4,16 +4,32 @@
       <a class="button button--primary" routerLink="/">{{ 'app.see_plans' | t }}</a>
     </shop-status>
   } @else if (view(); as purchase) {
-    <h1 class="page-title">{{ 'checkout.title' | t }}</h1>
+    <h1 class="page-title">{{ (renew() ? 'checkout.title_renew' : 'checkout.title') | t }}</h1>
 
     <div class="card">
       <div class="card__part">
         <p class="summary__product">{{ purchase.product }}</p>
         <p class="summary__term">
-          {{ purchase.duration }} ·
-          {{ purchase.renews ? ('checkout.renews' | t: { duration: purchase.duration }) : ('checkout.one_payment' | t) }}
+          {{ purchase.duration }}
+          @if (!purchase.hasChoice) {
+            · {{ (purchase.renews ? 'checkout.renews' : 'checkout.one_payment') | t }}
+          }
         </p>
+        @if (renew()) {
+          <p class="summary__term">{{ 'checkout.same_code' | t }}</p>
+        }
       </div>
+
+      @if (purchase.hasChoice) {
+        <label class="card__part switch">
+          <input class="switch__input" type="checkbox" role="switch" [checked]="purchase.renews" (change)="chooseRenewal()" />
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__words">
+            <span class="switch__label">{{ 'plans.auto_renew' | t }}</span>
+            <span class="switch__text">{{ (purchase.renews ? 'plans.auto_renew_on' : 'plans.auto_renew_off') | t }}</span>
+          </span>
+        </label>
+      }
 
       <form class="card__part" (submit)="applyCode($event)">
         <label class="field__label" for="promo">{{ 'checkout.promo_label' | t }}</label>
@@ -78,6 +94,13 @@
     </div>
 
     <div class="pay">
+      @if (purchase.agreement; as agreement) {
+        <div class="agree">
+          <p>{{ agreement.prices }}</p>
+          <p class="agree__more">{{ agreement.next }}</p>
+        </div>
+      }
+
       @if (problem(); as refusal) {
         <p class="notice notice--danger" role="alert">
           <shop-icon name="warning" />
@@ -108,9 +131,9 @@
           {{ 'checkout.sign_in_first' | t }}
         }
       </p>
-      <p class="pay__note">{{ 'checkout.next_step' | t }}</p>
+      <p class="pay__note">{{ (renew() ? 'checkout.next_step_renew' : 'checkout.next_step') | t }}</p>
 
-      <a class="button button--quiet pay__back" routerLink="/">{{ 'checkout.change_plan' | t }}</a>
+      <a class="button button--quiet pay__back" routerLink="/" [queryParams]="plansParams()">{{ 'checkout.change_plan' | t }}</a>
     </div>
   } @else {
     <!-- the checkout's own shape while the shop loads -->

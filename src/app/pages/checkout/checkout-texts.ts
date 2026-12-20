@@ -30,6 +30,13 @@ const REFUSALS: Readonly<Record<string, WordKey>> = {
   'order-too-many': 'refusal.too_many',
   'order-return-url-invalid': 'refusal.not_set_up',
   'price-not-found': 'refusal.no_price',
+  'order-renewals-unavailable': 'refusal.renewals_unavailable',
+  'order-code-not-started': 'refusal.not_started',
+  'order-paid-ahead': 'refusal.paid_ahead',
+  'order-renews-already': 'refusal.renews_already',
+  'order-code-off': 'refusal.code_off',
+  'sale-still-running': 'refusal.renewing',
+  'order-not-found': 'refusal.no_such_code',
 };
 
 /** The page's own words for a refused order or price; never the API's English. */

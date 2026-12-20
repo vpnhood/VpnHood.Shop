@@ -14,15 +14,21 @@
   }
 
   <div class="top-bar__actions">
-    @if (auth.customer(); as customer) {
+    @if (auth.customer()) {
       <a class="top-link" routerLink="/orders" routerLinkActive="is-current" ariaCurrentWhenActive="page">{{ 'nav.my_codes' | t }}</a>
+    }
+    <shop-language-menu />
+    @if (auth.customer(); as customer) {
       <shop-menu [label]="'nav.account' | t">
-        <span menuTrigger class="avatar" aria-hidden="true">{{ initial() }}</span>
+        <shop-avatar menuTrigger [name]="customer.name || customer.email" [picture]="customer.picture" />
         <div class="menu__head" role="none">
-          @if (customer.name) {
-            <p class="menu__name">{{ customer.name }}</p>
-          }
-          <p class="menu__detail ltr" dir="ltr">{{ customer.email }}</p>
+          <shop-avatar [name]="customer.name || customer.email" [picture]="customer.picture" />
+          <div class="menu__who">
+            @if (customer.name) {
+              <p class="menu__name">{{ customer.name }}</p>
+            }
+            <p class="menu__detail ltr" dir="ltr">{{ customer.email }}</p>
+          </div>
         </div>
         <button type="button" role="menuitem" class="menu__item" (click)="signOut()">
           <shop-icon name="sign-out" />
@@ -37,7 +43,6 @@
         {{ 'nav.sign_in' | t }}
       </button>
     }
-    <shop-language-menu />
   </div>
 </div>
 

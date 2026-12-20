@@ -8,12 +8,12 @@ export type IconName =
   | 'code'
   | 'copy'
   | 'forward'
-  | 'globe'
   | 'info'
   | 'offline'
   | 'question'
   | 'sign-out'
   | 'tag'
+  | 'translate'
   | 'warning';
 
 /**
@@ -63,10 +63,6 @@ export type IconName =
         @case ('forward') {
           <path d="M9 6l6 6-6 6" />
         }
-        @case ('globe') {
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.9 2.6 2.9 15.4 0 18M12 3c-2.9 2.6-2.9 15.4 0 18" />
-        }
         @case ('info') {
           <circle cx="12" cy="12" r="9" />
           <path d="M12 11v5.5M12 7.5v.01" />
@@ -86,6 +82,9 @@ export type IconName =
             d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5.4a2 2 0 0 1 1.4.6l7.1 7.1a2 2 0 0 1 0 2.8l-4.9 4.9a2 2 0 0 1-2.8 0L4.6 12.3A2 2 0 0 1 4 10.9z"
           />
           <path d="M8.5 8.5h.01" />
+        }
+        @case ('translate') {
+          <path d="M2.5 5.5h11M8 3v2.5M11.2 5.5c-1 3.6-3.6 6.6-7.7 8.5M4.8 8.5c1.2 2.2 3 4 5.4 5.3M12.5 21l4.5-11 4.5 11M14 17.5h6" />
         }
         @case ('warning') {
           <path d="M12 4.5l8.5 14.5h-17z" />

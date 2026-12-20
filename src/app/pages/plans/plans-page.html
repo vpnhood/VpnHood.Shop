@@ -1,7 +1,7 @@
 @if (shop.shop(); as open) {
   <div class="plans">
     <div class="plans__head">
-      <h1 class="plans__title">{{ only()?.name ?? ('plans.title' | t) }}</h1>
+      <h1 class="plans__title">{{ renew() ? ('plans.renew_title' | t) : (only()?.name ?? ('plans.title' | t)) }}</h1>
 
       <!-- only a shop with more than one currency has the switch -->
       @if (open.currencies.length > 1) {
@@ -32,10 +32,22 @@
         </div>
       }
 
-      @if (only()?.description; as about) {
+      @if (renew() ? ('plans.renew_text' | t) : only()?.description; as about) {
         <p class="plans__about">{{ about }}</p>
       }
     </div>
+
+    <!-- on from the start; what it means is said beside it, and again before anything is paid -->
+    @if (hasChoice()) {
+      <label class="switch plans__choice">
+        <input class="switch__input" type="checkbox" role="switch" [checked]="shop.autoRenew()" (change)="chooseRenewal($event)" />
+        <span class="switch__track" aria-hidden="true"></span>
+        <span class="switch__words">
+          <span class="switch__label">{{ 'plans.auto_renew' | t }}</span>
+          <span class="switch__text">{{ (shop.autoRenew() ? 'plans.auto_renew_on' : 'plans.auto_renew_off') | t }}</span>
+        </span>
+      </label>
+    }
 
     @for (product of products(); track product.productId) {
       <section class="product" [attr.aria-label]="product.name">
@@ -72,8 +84,8 @@
                   <span class="pill"><shop-icon name="tag" />{{ promotion }}</span>
                 }
               </p>
-              @if (term.renews) {
-                <p class="term__renews">{{ 'plans.renews' | t: { duration: term.duration } }}</p>
+              @if (term.after; as after) {
+                <p class="term__after">{{ after }}</p>
               }
               <div class="term__foot">
                 <a
@@ -81,6 +93,7 @@
                   [class.button--primary]="term.strong"
                   [class.button--tonal]="!term.strong"
                   [routerLink]="['/checkout', term.termId]"
+                  [queryParams]="checkoutParams()"
                   [attr.aria-describedby]="'term-' + term.termId"
                   >{{ 'plans.choose' | t }}</a
                 >
@@ -106,6 +119,8 @@
 
     @if (allPayOnce()) {
       <p class="product__note">{{ 'plans.pay_once' | t }}</p>
+    } @else if (anyRenews()) {
+      <p class="product__note">{{ 'plans.renew_note' | t }}</p>
     }
   </div>
 } @else {
@@ -117,6 +132,20 @@
         <p class="plans__about"><span class="skeleton skeleton--text plans__about-skeleton"></span></p>
       }
     </div>
+    @if (shop.shape.choice) {
+      <div class="switch plans__choice">
+        <span class="skeleton switch__track-skeleton"></span>
+        <span class="switch__words">
+          <!-- the switch's own words, unseen: they are known before the shop is, and take the lines they will take -->
+          <span class="switch__label"
+            ><span class="skeleton skeleton--words">{{ 'plans.auto_renew' | t }}</span></span
+          >
+          <span class="switch__text"
+            ><span class="skeleton skeleton--words">{{ 'plans.auto_renew_on' | t }}</span></span
+          >
+        </span>
+      </div>
+    }
     <div class="product">
       @if (shop.shape.several) {
         <div class="product__head">
@@ -141,6 +170,9 @@
                 <span class="pill skeleton term__promo-skeleton"></span>
               }
             </p>
+            @if (shop.shape.renews) {
+              <p class="term__after"><span class="skeleton skeleton--text term__after-skeleton"></span></p>
+            }
             <div class="term__foot"><span class="skeleton skeleton--button"></span></div>
           </li>
         }

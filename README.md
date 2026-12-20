@@ -80,7 +80,7 @@ so your fork takes every update of the shop without conflicts.
 | File | What it holds |
 | --- | --- |
 | `tokens.css` | the design tokens: colours of the light and the dark look, radius, spacing, fonts |
-| `brand-mark.ts` | the brand's mark in the top bar: the shop's icon, else the first letter of its name |
+| `brand-mark.ts` | the brand's mark in the top bar: the shop's icon, on a dark page the one for dark pages, else the first letter of its name |
 | `top-bar.ts`, `top-bar.html` | the top bar |
 | `footer.ts` | the footer |
 | `layout.css` | the look of the frame: the top bar, the page's column, the footer |
@@ -118,6 +118,18 @@ in English.
 - Arabic and Persian run right to left. Styles use logical properties (`margin-inline`, `inset-inline`), while a
   code, a price and an order's id stay left to right.
 
+## What renews
+
+A seller sells each length as one that renews, as one that is paid once, or as both. The page follows:
+
+- With both, the plans have the switch "Renew automatically", on from the start, and so does the checkout. Off, the same
+  lengths are paid once at their own prices.
+- Each card says what is charged later. The checkout says it again above the button that pays: today's price, each later
+  one, the day of the next payment, and how to cancel.
+- A code's own page has its renewal: the next payment and its day, "Payment method" (the payment service's own page) and
+  "Cancel renewal". A refused payment method stands first there, with a way to pay at once.
+- A code that does not renew has "Renew": more time is bought for it, and it stays the same code.
+
 ## Sign-in
 
 The customers sign in at the shop's own sign-in service, which the API names: OpenID Connect, authorization code with
@@ -133,6 +145,9 @@ page the customer was on. After each sign-in the shop is told who signed in, onc
 The sign-in service has to answer the page from the issuer's own origin: its description
 (`/.well-known/openid-configuration`) and its token address. The page's security policy allows calls to that origin
 and to the API's only.
+
+The customer's picture in the top bar is the ID token's `picture`, where the sign-in service serves it from the issuer's
+own origin. Any other address is left out, and the customer's initials show in its place.
 
 ## Host it
 
@@ -205,8 +220,8 @@ server {
 
 - **The page's own policy.** `index.html` carries a Content-Security-Policy: scripts and styles come from the page's
   own files only, and nothing may be inline. Once the page knows its shop, it adds a second policy that allows calls
-  to the API's origin and the sign-in service's origin only, and pictures from the page itself and the shop icon's
-  origin. A browser applies both.
+  to the API's origin and the sign-in service's origin only, and pictures from the page itself and the same two: the
+  shop's icon is the API's, and the customer's picture the sign-in service's. A browser applies both.
 - **The host's headers.** A policy inside a page can't forbid frames, so the host sends:
   - `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`: nobody shows the shop inside a
     frame of theirs, where a pay button could be clicked through a disguise
@@ -239,7 +254,7 @@ once: `npx playwright install chromium`.
 
 The Persian in the pictures is a few test lines, `tools/fixtures`: the real texts are written by hand in
 `src/dictionary`. `npm run walk -- --out pictures` chooses where the pictures go; `--only refused` runs the steps with
-that word in their name; `--no-pictures` runs the checks alone.
+that word in their name; `--no-pictures` runs the checks alone; `--port 4320` serves the built shop on another port.
 
 ## The code
 

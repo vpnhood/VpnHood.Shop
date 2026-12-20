@@ -4,6 +4,8 @@ import { OrderWatch, WATCH_TIMES, WatchState } from './order-watch';
 
 const order = (status: OrderStatus): Order => ({
   orderId: '01a2',
+  productId: 'premium',
+  termId: 'month',
   productName: 'Premium',
   months: 1,
   renews: false,
@@ -13,6 +15,9 @@ const order = (status: OrderStatus): Order => ({
   createdTime: '2026-12-19T01:24:13Z',
   expirationTime: null,
   paymentUrl: status === 'AwaitingPayment' ? 'https://pay.example.com/1' : null,
+  renewedOrderId: null,
+  openRenewalId: null,
+  subscription: null,
 });
 
 const notFound = new HttpErrorResponse({ status: 404, error: { status: 404, code: 'order-not-found' } });

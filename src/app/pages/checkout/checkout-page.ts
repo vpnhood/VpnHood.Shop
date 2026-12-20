@@ -5,6 +5,7 @@ import { readProblem } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthService, SignInNeeded } from '../../core/auth/auth';
 import { strikePrice } from '../../core/format/format';
+import { nextPaymentTime, renewalTerms } from '../../core/format/renewal';
 import { I18n, WordKey, WordParams } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { safeUrl } from '../../core/security/safe-url';
@@ -15,8 +16,9 @@ import { Status } from '../../ui/status';
 import { CodeResult, outcomeText, refusalText } from './checkout-texts';
 
 /**
- * The checkout: what is bought and what it costs, a box for a promotion code, and the button that pays. Anyone may
- * look; paying needs the sign-in, which comes back here with the plan and the code still chosen.
+ * The checkout: what is bought and what it costs, a box for a promotion code, and the button that pays. A term that
+ * renews says beside that button what is charged later, when, and how it is stopped. Anyone may look; paying needs the
+ * sign-in, which comes back here with the plan and the code still chosen.
  */
 @Component({
   selector: 'shop-checkout-page',
@@ -29,6 +31,8 @@ export class CheckoutPage {
   readonly termId = input.required<string>();
   /** A promotion code in the address (`?promo=`), applied as if typed. It is how the code outlasts the sign-in. */
   readonly promo = input<string>();
+  /** The order whose code is to run on (`?renew=`); a new code is bought without it. */
+  readonly renew = input<string>();
 
   protected readonly shop = inject(ShopStore);
   protected readonly auth = inject(AuthService);
@@ -77,6 +81,18 @@ export class CheckoutPage {
     return this.shop.shop()?.currencies.find(has) ?? prices[0]?.currency ?? null;
   });
 
+  /** The same length of the same product in the other kind: what the switch changes to. */
+  private readonly twin = computed<Term | null>(() => {
+    const found = this.found();
+    const currency = this.currency();
+    if (!found) return null;
+    const twin = found.product.terms.find(
+      (term) =>
+        term.months === found.term.months && term.renews !== found.term.renews && term.prices.some((price) => price.currency === currency),
+    );
+    return twin ?? null;
+  });
+
   private readonly facts = computed<PriceFacts | null>(() => {
     const found = this.found();
     const currency = this.currency();
@@ -84,6 +100,12 @@ export class CheckoutPage {
     const quoted = this.quoted();
     if (quoted?.termId === found.term.termId && quoted.currency === currency) return quoted.quote;
     return found.term.prices.find((price) => price.currency === currency) ?? null;
+  });
+
+  /** How long the code works for the first payment: the API's own price says it, with the months an offer adds. */
+  private readonly months = computed(() => {
+    const quote = this.quoted()?.quote;
+    return quote && quote === this.facts() ? quote.months : (this.found()?.term.months ?? 0);
   });
 
   protected readonly gone = computed(() => this.withdrawn() || this.found() === null || (this.found() !== undefined && !this.facts()));
@@ -95,11 +117,14 @@ export class CheckoutPage {
     const facts = this.facts();
     if (!found || !currency || !facts) return null;
     const was = strikePrice(facts);
+    const price = this.i18n.money(facts.price, currency);
     return {
       product: this.i18n.pick(found.product.name, found.product.nameTranslations),
-      duration: this.i18n.months(found.term.months),
+      duration: this.i18n.months(this.months()),
       renews: found.term.renews,
-      price: this.i18n.money(facts.price, currency),
+      hasChoice: this.twin() !== null,
+      agreement: found.term.renews ? this.agreementOf(facts, price, found.term.months) : null,
+      price,
       was: was === null ? null : this.i18n.money(was, currency),
       monthly: found.term.months > 1 ? this.i18n.money(facts.monthlyPrice, currency) : null,
       promotion: facts.promotionLabel ? this.i18n.pick(facts.promotionLabel, facts.promotionLabelTranslations) : null,
@@ -124,6 +149,13 @@ export class CheckoutPage {
    */
   protected readonly waits = computed(() => this.busy() !== null || (this.quoting() && this.auth.customer() !== null));
 
+  /** The way back to the plans: to the ones that renew the same code, where one is renewed. */
+  protected readonly plansParams = computed(() => {
+    const renew = this.renew();
+    const product = this.found()?.product.productId;
+    return renew && product ? { renew, product } : {};
+  });
+
   constructor() {
     // the box shows the code the address carries
     effect(() => this.typed.set(this.promo()?.trim() ?? ''));
@@ -142,6 +174,15 @@ export class CheckoutPage {
     });
   }
 
+  /** The same length, renewing or paid once. The address names the term, so it changes with it. */
+  protected chooseRenewal(): void {
+    const twin = this.twin();
+    if (!twin || this.busy()) return;
+    this.problem.set(null);
+    this.shop.autoRenew.set(twin.renews);
+    void this.router.navigate(['/checkout', twin.termId], { queryParamsHandling: 'preserve', replaceUrl: true });
+  }
+
   protected applyCode(event: Event): void {
     // the form is never sent anywhere: the page asks the API itself
     event.preventDefault();
@@ -151,11 +192,11 @@ export class CheckoutPage {
     if (!code || !termId || !currency || this.quoting()) return;
 
     if (code === (this.promo()?.trim() ?? '')) void this.ask(termId, currency, code);
-    else void this.router.navigate([], { relativeTo: this.route, queryParams: { promo: code }, replaceUrl: true });
+    else this.setPromo(code);
   }
 
   protected removeCode(): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.setPromo(null);
   }
 
   protected async pay(): Promise<void> {
@@ -180,7 +221,9 @@ export class CheckoutPage {
 
     const checked = this.checked();
     const code = checked?.result === 'Applied' ? checked.code : undefined;
-    const purchase = [found.term.termId, currency, facts.price, code ?? ''].join('|');
+    const renew = this.renew();
+    const steps = found.term.renews ? facts.steps : undefined;
+    const purchase = JSON.stringify([found.term.termId, currency, facts.price, this.months(), steps, code, renew]);
     if (purchase !== this.requestFor) {
       this.requestFor = purchase;
       this.requestId = newGuid();
@@ -193,7 +236,11 @@ export class CheckoutPage {
         termId: found.term.termId,
         currency,
         price: facts.price,
+        months: this.months(),
+        // all that the customer agrees to here, so that nothing else can be charged later
+        ...(steps ? { steps } : {}),
         ...(code ? { promotionCode: code } : {}),
+        ...(renew ? { renewedOrderId: renew } : {}),
         returnUrl: new URL('orders/', this.document.baseURI).href,
       });
       const paymentPage = safeUrl(order.paymentUrl, this.document.baseURI);
@@ -220,6 +267,30 @@ export class CheckoutPage {
   /** Back from the payment or the sign-in page, where the browser kept this page as it was left. */
   protected onPageShow(event: PageTransitionEvent): void {
     if (event.persisted) this.busy.set(null);
+  }
+
+  /** What the customer agrees to with a term that renews: each price, the next date, and how to stop it. */
+  private agreementOf(facts: PriceFacts, price: string, months: number): { readonly prices: string; readonly next: string } {
+    const { rate, offered } = renewalTerms(facts, months, this.i18n);
+    const prices =
+      offered === null || offered === 1
+        ? this.i18n.t('checkout.agree', { price, rate })
+        : this.i18n.t('checkout.agree_after', { price, count: this.i18n.number(offered), rate });
+    // the code that is renewed has an end of its own, which the new time is added to
+    if (this.renew()) return { prices, next: this.i18n.t('checkout.agree_next_end') };
+
+    const date = this.i18n.date(nextPaymentTime(this.months()).toISOString());
+    return { prices, next: this.i18n.t('checkout.agree_next', { date }) };
+  }
+
+  /** The code is kept in the address, beside what else is there. */
+  private setPromo(code: string | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { promo: code },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private async ask(termId: string, currency: string, code: string | null): Promise<void> {

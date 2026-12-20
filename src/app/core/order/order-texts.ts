@@ -22,6 +22,34 @@ export function statusLabel(status: string): { readonly text: WordKey; readonly 
   return { text: STATUS_TEXT[known], tone: STATUS_TONE[known] };
 }
 
+/** What a code's row says beside its name: its state, and when it renews or ends. */
+export interface CodeLine {
+  readonly status: { readonly text: WordKey; readonly tone: string } | null;
+  /** Null where the order has no end to tell. */
+  readonly when: { readonly text: WordKey; readonly time: string } | null;
+}
+
+/** A delivered order is a code: what matters of it is how it goes on. Any other order says where it stands. */
+export function codeLine(
+  order: Pick<Order, 'expirationTime' | 'openRenewalId' | 'status' | 'subscription'>,
+  now: number = Date.now(),
+): CodeLine {
+  const status = statusLabel(order.status);
+  if (order.status !== 'Delivered') return { status, when: null };
+
+  const renewal = order.subscription?.status === 'Active' ? order.subscription : null;
+  const when = whenOf(order.expirationTime, renewal?.hasPaymentProblem ? null : (renewal?.nextChargeTime ?? null), now);
+  if (order.openRenewalId || renewal?.isCharging) return { status: { text: 'status.renewing', tone: 'brand' }, when };
+  if (renewal?.hasPaymentProblem) return { status: { text: 'status.refused', tone: 'warning' }, when };
+  return { status: when?.text === 'orders.ended_on' ? { text: 'status.ended', tone: 'neutral' } : status, when };
+}
+
+function whenOf(ends: string | null, renews: string | null, now: number): CodeLine['when'] {
+  if (!ends) return null;
+  if (new Date(ends).getTime() <= now) return { text: 'orders.ended_on', time: ends };
+  return renews ? { text: 'orders.renews_on', time: renews } : { text: 'orders.works_until', time: ends };
+}
+
 /**
  * The name of what an order bought, in the page's language. An order carries the product's name in one language
  * only, so the translation is taken from the shop's product of that name, where the shop still has exactly one.

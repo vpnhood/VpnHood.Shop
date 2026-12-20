@@ -59,18 +59,26 @@
   color: var(--shop-ink);
 }
 
-/* The customer's initial */
+/* The customer's picture, or their initials */
 .avatar {
   display: grid;
+  flex: none;
   place-items: center;
   inline-size: 32px;
   block-size: 32px;
   border-radius: 50%;
   background: var(--shop-soft);
   color: var(--shop-ink);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
+}
+
+.avatar__picture {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
 
 /* A thin moving line under the bar while the shop loads. It takes no room, so nothing moves when it goes. */
@@ -150,11 +158,12 @@
   border-radius: 9px;
 }
 
+/* the seller's own picture as it is: a clear one takes no corners of ours */
 .brand-mark__image {
+  display: block;
   inline-size: 100%;
   block-size: 100%;
-  border-radius: inherit;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 /* the shop's name while it is not known yet */

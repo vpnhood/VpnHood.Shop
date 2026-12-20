@@ -29,10 +29,14 @@ export interface PlansShape {
   readonly terms: number;
   /** Whether a term of the first product has a promotion: its card is then a line higher. */
   readonly promotion: boolean;
+  /** Whether a term of the first product renews: each card then says so. */
+  readonly renews: boolean;
+  /** Whether the customer chooses between paying once and renewing: the switch stands above the cards. */
+  readonly choice: boolean;
 }
 
 // One product with three terms is the common case, and what a first visit is drawn for.
-const USUAL_SHAPE: PlansShape = { several: false, terms: 3, promotion: false };
+const USUAL_SHAPE: PlansShape = { several: false, terms: 3, promotion: false, renews: true, choice: true };
 
 /** The shop the page is for: everything `GET /api/shops/{shopId}` says about it. */
 @Injectable({ providedIn: 'root' })
@@ -60,6 +64,9 @@ export class ShopStore {
     const chosen = this.chosenCurrency();
     return chosen && currencies.includes(chosen) ? chosen : (currencies[0] ?? null);
   });
+
+  /** The customer's word on the plans page: their code renews by itself. On until they turn it off, and for this visit. */
+  readonly autoRenew = signal(true);
 
   /** Asks the API for the shop. Also what "Try again" does. */
   load(): Promise<Shop | null> {
@@ -90,10 +97,7 @@ export class ShopStore {
       if (!looksLikeShop(shop)) throw new Error('The answer is not a shop');
 
       // Before anything of the shop is drawn: from here on the page calls the API and the sign-in only.
-      applyContentSecurityPolicy(
-        this.document,
-        contentSecurityPolicy(this.document.baseURI, this.config.apiUrl, shop.signIn.issuer, shop.iconUrl),
-      );
+      applyContentSecurityPolicy(this.document, contentSecurityPolicy(this.document.baseURI, this.config.apiUrl, shop.signIn.issuer));
       applyBrand(this.document, shop);
       store('local', SHAPE_KEY, JSON.stringify(shapeOf(shop)));
       this.state.set({ kind: 'ready', shop });
@@ -109,8 +113,11 @@ function shapeOf(shop: Shop): PlansShape {
   const terms = shop.products[0]?.terms ?? [];
   return {
     several: shop.products.length > 1,
-    terms: terms.length,
+    // a length that is sold in both kinds is one card
+    terms: new Set(terms.map((term) => term.months)).size,
     promotion: terms.some((term) => term.prices.some((price) => price.promotionLabel)),
+    renews: terms.some((term) => term.renews),
+    choice: shop.products.some((product) => new Set(product.terms.map((term) => term.renews)).size === 2),
   };
 }
 
@@ -119,7 +126,13 @@ function readShape(): PlansShape {
     const kept = JSON.parse(readStored('local', SHAPE_KEY) ?? 'null') as Partial<PlansShape> | null;
     if (typeof kept?.several !== 'boolean' || typeof kept.terms !== 'number') return USUAL_SHAPE;
     // a few cards at most: the shapes are a hint, not a page of their own
-    return { several: kept.several, terms: Math.min(Math.max(Math.round(kept.terms), 1), 6), promotion: kept.promotion === true };
+    return {
+      several: kept.several,
+      terms: Math.min(Math.max(Math.round(kept.terms), 1), 6),
+      promotion: kept.promotion === true,
+      renews: kept.renews === true,
+      choice: kept.choice === true,
+    };
   } catch {
     return USUAL_SHAPE;
   }

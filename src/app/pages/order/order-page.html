@@ -40,7 +40,7 @@
       <div class="order__head" role="status">
         @if (order.stage === 'delivered') {
           <span class="status__icon status__icon--success"><shop-icon name="check" /></span>
-          <h1 class="order__title">{{ 'order.title_delivered' | t }}</h1>
+          <h1 class="order__title">{{ (order.isRenewal ? 'order.title_renewed' : 'order.title_delivered') | t }}</h1>
         } @else if (order.stage === 'canceled') {
           <span class="status__icon status__icon--neutral"><shop-icon name="info" /></span>
           <h1 class="order__title">{{ 'order.title_canceled' | t }}</h1>
@@ -48,11 +48,19 @@
         } @else if (order.gaveUp) {
           <span class="status__icon status__icon--warning"><shop-icon name="clock" /></span>
           <h1 class="order__title">{{ 'order.title_timed_out' | t }}</h1>
-          <p class="order__text">{{ (order.stage === 'awaiting' ? 'order.timed_out_waiting' : 'order.timed_out_processing') | t }}</p>
+          <p class="order__text">
+            @if (order.stage === 'awaiting') {
+              {{ 'order.timed_out_waiting' | t }}
+            } @else {
+              {{ (order.isRenewal ? 'order.timed_out_renewal' : 'order.timed_out_processing') | t }}
+            }
+          </p>
         } @else if (order.stage === 'processing') {
           <span class="status__icon"><span class="spinner"></span></span>
           <h1 class="order__title">{{ 'order.title_processing' | t }}</h1>
-          <p class="order__text">{{ 'order.processing_text' | t: { interval: interval() } }}</p>
+          <p class="order__text">
+            {{ (order.isRenewal ? 'order.processing_renewal' : 'order.processing_text') | t: { interval: interval() } }}
+          </p>
         } @else {
           <span class="status__icon"><span class="spinner"></span></span>
           <h1 class="order__title">{{ 'order.title_waiting' | t }}</h1>
@@ -75,6 +83,11 @@
             }}</a>
           }
         </div>
+      }
+
+      <!-- a payment method that was refused needs the customer: it stands above the code then, and below it otherwise -->
+      @if (needsCustomer()) {
+        <shop-renewal-card [order]="order.order" [ends]="ends()" (changed)="onChanged($event)" />
       }
 
       @if (order.stage === 'delivered') {
@@ -153,6 +166,11 @@
             </ol>
           </section>
         </div>
+      }
+
+      <!-- once the code is read, as it says itself when it ends -->
+      @if (order.stage === 'delivered' && code().kind !== 'loading' && !needsCustomer()) {
+        <shop-renewal-card [order]="order.order" [ends]="ends()" (changed)="onChanged($event)" />
       }
 
       <section class="card" aria-labelledby="details-label">

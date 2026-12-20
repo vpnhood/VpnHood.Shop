@@ -7,7 +7,10 @@ export interface Shop {
   readonly shopId: string;
   readonly name: string;
   readonly color: string | null;
+  /** The shop's own icon, a square picture at the API's origin. */
   readonly iconUrl: string | null;
+  /** Another one for dark pages; null where the first is for both. */
+  readonly darkIconUrl: string | null;
   /** The first is the one to show a new visitor. */
   readonly currencies: readonly string[];
   readonly signIn: SignIn;
@@ -54,11 +57,19 @@ export interface PriceFacts {
   /** What the customer pays. */
   readonly price: number;
   readonly monthlyPrice: number;
+  /** Every payment, in order: what a renewal costs once an offer is over. */
+  readonly steps: readonly PriceStep[];
   /** The promotion's own words; null without one. */
   readonly promotionLabel: string | null;
   readonly promotionLabelTranslations: Translations | null;
   /** Set for a reduction announced to everyone: the lowest price of the 30 days before it. */
   readonly priorPrice: number | null;
+}
+
+export interface PriceStep {
+  readonly price: number;
+  /** How many payments are at this price; null for every one from then on. */
+  readonly termCount: number | null;
 }
 
 export type TermPrice = PriceFacts;
@@ -76,7 +87,6 @@ export type CodeOutcome =
 export interface Quote extends PriceFacts {
   readonly months: number;
   readonly renews: boolean;
-  readonly steps: readonly { readonly price: number; readonly termCount: number | null }[];
   readonly promotionId: string | null;
   /** Null when no code was sent. */
   readonly codeOutcome: CodeOutcome | null;
@@ -95,7 +105,13 @@ export interface OrderRequest {
   readonly currency: string;
   /** The price the customer was shown. */
   readonly price: number;
+  /** How long the code works for that price, as the customer was shown it. */
+  readonly months?: number;
+  /** For a term that renews: every payment as the customer was shown them. */
+  readonly steps?: readonly PriceStep[];
   readonly promotionCode?: string;
+  /** The order whose code is to run on with this purchase; left out, a new code is bought. */
+  readonly renewedOrderId?: string;
   /** Where the payment page sends the customer back to; the order's id is appended to it. */
   readonly returnUrl: string;
 }
@@ -104,6 +120,9 @@ export type OrderStatus = 'AwaitingPayment' | 'Processing' | 'Delivered' | 'Canc
 
 export interface Order {
   readonly orderId: string;
+  /** Only a term of the same product renews the order's code. */
+  readonly productId: string;
+  readonly termId: string;
   readonly productName: string;
   readonly months: number;
   readonly renews: boolean;
@@ -115,6 +134,29 @@ export interface Order {
   readonly expirationTime: string | null;
   /** The payment page; null once the order is paid or canceled. */
   readonly paymentUrl: string | null;
+  /** The order that the code came with, for an order that renews it; null for an order of a new code. */
+  readonly renewedOrderId: string | null;
+  /** An order by hand that renews this order's code, and still waits for its payment or for the code to run on. */
+  readonly openRenewalId: string | null;
+  /** How the code renews by itself; null for one that doesn't. */
+  readonly subscription: Subscription | null;
+}
+
+export type SubscriptionStatus = 'Active' | 'Canceled' | 'Ended';
+
+export interface Subscription {
+  readonly status: SubscriptionStatus;
+  readonly months: number;
+  readonly paidUntilTime: string;
+  /** The next payment waits for the customer's bank. */
+  readonly isCharging: boolean;
+  /** Null while that is under way, and where nothing is charged any more. */
+  readonly nextChargeTime: string | null;
+  /** The price the customer agreed to. */
+  readonly nextPrice: number;
+  readonly currency: string;
+  /** The payment method was refused, or none is kept any more: it is tried again at `nextChargeTime`. */
+  readonly hasPaymentProblem: boolean;
 }
 
 export interface OrderCode {

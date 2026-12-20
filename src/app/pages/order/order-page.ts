@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { OrderCode } from '../../core/api/models';
+import { Order, OrderCode } from '../../core/api/models';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthService, SignInNeeded } from '../../core/auth/auth';
 import { codeGroups } from '../../core/format/format';
@@ -25,6 +25,7 @@ import { safeUrl } from '../../core/security/safe-url';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
+import { RenewalCard } from './renewal-card';
 
 type CodeState = { readonly kind: 'loading' } | { readonly kind: 'ready'; readonly code: OrderCode } | { readonly kind: 'failed' };
 
@@ -36,12 +37,12 @@ const COPIED_MS = 2500;
 
 /**
  * An order: where the payment page sends the customer back to. It waits for the payment and the delivery, then
- * shows the premium code, large, with the steps to use it.
+ * shows the premium code, large, with the steps to use it and how it goes on.
  */
 @Component({
   selector: 'shop-order-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, Icon, Status],
+  imports: [RouterLink, TranslatePipe, Icon, Status, RenewalCard],
   host: { class: 'view', '(document:visibilitychange)': 'onVisibilityChange()' },
   templateUrl: './order-page.html',
 })
@@ -86,7 +87,9 @@ export class OrderPage {
 
     return {
       kind: 'order' as const,
+      order,
       stage,
+      isRenewal: order.renewedOrderId !== null,
       gaveUp: state.kind === 'gave-up',
       paidBefore: this.sawPaid(),
       payUrl: stage === 'awaiting' ? safeUrl(order.paymentUrl, this.document.baseURI) : null,
@@ -104,6 +107,19 @@ export class OrderPage {
   protected readonly order = computed(() => {
     const view = this.view();
     return view.kind === 'order' ? view : null;
+  });
+
+  /** When the code ends, as the code itself says: its time may have begun, or been moved, since the order. */
+  protected readonly ends = computed(() => {
+    const code = this.code();
+    return (code.kind === 'ready' ? code.code.expirationTime : null) ?? this.order()?.expirationTime ?? null;
+  });
+
+  /** The next payment of the code was refused: the one thing on the page that asks something of the customer. */
+  protected readonly needsCustomer = computed(() => {
+    const order = this.order();
+    const subscription = order?.stage === 'delivered' ? order.order.subscription : null;
+    return subscription?.status === 'Active' && subscription.hasPaymentProblem && !subscription.isCharging;
   });
 
   /** The code in fours, and digit by digit for a screen reader, which would read a group as one number. */
@@ -128,7 +144,7 @@ export class OrderPage {
     const view = this.view();
     const code = this.code();
     if (view.kind !== 'order' || code.kind !== 'ready') return '';
-    const ends = code.code.expirationTime ?? view.expirationTime;
+    const ends = this.ends();
     if (!ends) return this.i18n.t('order.works_first_use', { duration: view.duration });
     const date = this.i18n.date(ends);
     return this.i18n.t(new Date(ends).getTime() < Date.now() ? 'order.ended_on' : 'order.works_until', { date });
@@ -164,6 +180,11 @@ export class OrderPage {
 
   protected signIn(): void {
     void this.auth.signIn().catch(() => undefined);
+  }
+
+  /** The order as a step of its renewal left it. */
+  protected onChanged(order: Order): void {
+    if (order.orderId === this.orderId()) this.state.set({ kind: 'done', order });
   }
 
   protected loadCode(): void {

@@ -5,7 +5,7 @@ import { Customer } from '../api/models';
 import { readProblem } from '../api/problem';
 import { ShopApi } from '../api/shop-api';
 import { I18n } from '../i18n/i18n';
-import { safeReturnPath } from '../security/safe-url';
+import { safeReturnPath, safeUrl } from '../security/safe-url';
 import { ShopStore } from '../shop/shop-store';
 import { readStored, store } from '../util/storage';
 
@@ -18,6 +18,11 @@ const CUSTOMER_KEY = 'shop.customer';
 
 /** A token that ends sooner than this is renewed before a call uses it. */
 const RENEW_BEFORE_SECONDS = 30;
+
+/** The signed-in customer, as the shop knows them, with the picture of their account at the sign-in service. */
+export interface SignedIn extends Customer {
+  readonly picture: string | null;
+}
 
 /** A call needed the customer, and the visitor came back from the sign-in page without signing in. */
 export class SignInNeeded extends Error {
@@ -44,7 +49,7 @@ export class AuthService {
   private renewing: Promise<string | null> | null = null;
 
   /** The signed-in customer; null for a visitor. */
-  readonly customer = signal<Customer | null>(readCustomer());
+  readonly customer = signal<SignedIn | null>(readCustomer());
 
   /**
    * Finishes what an earlier page of this tab began: a sign-in that was made but not yet told to the shop.
@@ -93,11 +98,12 @@ export class AuthService {
    * sign-in; with no answer at all it is kept, so the step can be tried again.
    */
   async tellShop(): Promise<void> {
-    const manager = await this.manager();
+    const [manager, shop] = await Promise.all([this.manager(), this.shop.ready()]);
     const user = await manager.getUser();
     if (!user?.id_token) throw new SignInNeeded();
     try {
-      this.setCustomer(await this.api.tellSignIn(user.id_token));
+      const customer = await this.api.tellSignIn(user.id_token);
+      this.setCustomer({ ...customer, picture: ownPicture(user.profile.picture, shop.signIn.issuer) });
     } catch (error) {
       if (readProblem(error).status !== 0) await this.drop();
       throw error;
@@ -168,7 +174,7 @@ export class AuthService {
     }
   }
 
-  private setCustomer(customer: Customer | null): void {
+  private setCustomer(customer: SignedIn | null): void {
     this.customer.set(customer);
     store('session', CUSTOMER_KEY, customer ? JSON.stringify(customer) : null);
   }
@@ -209,13 +215,24 @@ export class AuthService {
   }
 }
 
-function readCustomer(): Customer | null {
+/** The account's picture, where the sign-in service serves it itself: the page's security policy lets in no other host's. */
+export function ownPicture(address: unknown, issuer: string): string | null {
+  const safe = typeof address === 'string' ? safeUrl(address, issuer) : null;
+  return safe !== null && new URL(safe).origin === new URL(issuer).origin ? safe : null;
+}
+
+function readCustomer(): SignedIn | null {
   try {
     const value: unknown = JSON.parse(readStored('session', CUSTOMER_KEY) ?? 'null');
     if (typeof value !== 'object' || value === null) return null;
-    const { customerId, email, name } = value as Record<string, unknown>;
+    const { customerId, email, name, picture } = value as Record<string, unknown>;
     if (typeof customerId !== 'string' || typeof email !== 'string') return null;
-    return { customerId, email, name: typeof name === 'string' ? name : null };
+    return {
+      customerId,
+      email,
+      name: typeof name === 'string' ? name : null,
+      picture: typeof picture === 'string' ? picture : null,
+    };
   } catch {
     return null;
   }

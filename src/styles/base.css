@@ -132,6 +132,12 @@ a {
   content: '\00a0';
 }
 
+/* a skeleton of words that are known already: it takes their own lines, each a bar of its own */
+.skeleton--words {
+  display: inline;
+  box-decoration-break: clone;
+}
+
 /* a skeleton of a button: as high as the button it stands for */
 .skeleton--button {
   min-block-size: var(--shop-control);

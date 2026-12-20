@@ -3,7 +3,7 @@ import { safeUrl } from '../security/safe-url';
 import { DEFAULT_BRAND, Rgb, Surfaces, brandPalette, brandProperties, defaultSurfaces, parseHexColor, toHex } from './brand-color';
 
 /** Gives the page the shop's brand: its colour through the whole look, and its mark on the browser's tab. */
-export function applyBrand(document: Document, shop: Pick<Shop, 'name' | 'color' | 'iconUrl'>): void {
+export function applyBrand(document: Document, shop: Pick<Shop, 'name' | 'color' | 'iconUrl' | 'darkIconUrl'>): void {
   const root = document.documentElement;
 
   // The colour itself first: the surfaces measured next are mixed from it. A shop without one takes the theme's.
@@ -18,13 +18,34 @@ export function applyBrand(document: Document, shop: Pick<Shop, 'name' | 'color'
   // the browser's own bars take the page's colour, in both looks
   setThemeColor(document, 'light', toHex(surfaces.light.page));
   setThemeColor(document, 'dark', toHex(surfaces.dark.page));
-  setTabIcon(
-    document,
-    safeUrl(shop.iconUrl, document.baseURI) ?? letterIcon(initialOf(shop.name), palette.light.fill, palette.light.onFill),
-  );
+
+  const icon = iconAddress(document, shop.iconUrl, true);
+  const darkIcon = iconAddress(document, shop.darkIconUrl, true);
+  const letter = letterIcon(initialOf(shop.name), palette.light.fill, palette.light.onFill);
+  watchDarkLook(document, (isDark) => setLink(document, 'icon', (isDark ? darkIcon : null) ?? icon ?? letter));
+
+  // for a phone's home screen, which asks for a large one
+  const large = iconAddress(document, shop.iconUrl, false);
+  if (large) setLink(document, 'apple-touch-icon', large);
 }
 
-/** The first letter of a name, as a brand's mark or a customer's: one whole character, also where it is an emoji or has accents. */
+/** Where the page gets an icon of the shop's: the whole one, or the small copy for a bar or a tab. Null for a shop without one. */
+export function iconAddress(document: Document, address: string | null | undefined, isSmall: boolean): string | null {
+  const safe = safeUrl(address, document.baseURI);
+  if (safe === null || !isSmall) return safe;
+  const small = new URL(safe);
+  small.searchParams.set('size', '128');
+  return small.href;
+}
+
+/** A person's initials: the first letters of their name's first two words, or of their email address. */
+export function initialsOf(name: string): string {
+  const own = name.includes('@') ? name.slice(0, name.indexOf('@')) : name;
+  const words = own.split(/[\s._-]+/).filter((word) => word !== '');
+  return words.slice(0, 2).map(initialOf).join('');
+}
+
+/** The first letter of a name, as a brand's mark: one whole character, also where it is an emoji or has accents. */
 export function initialOf(name: string | null | undefined): string {
   const text = name?.trim() ?? '';
   if (!text) return '';
@@ -100,14 +121,21 @@ function setThemeColor(document: Document, look: 'light' | 'dark', color: string
   meta.content = color;
 }
 
-function setTabIcon(document: Document, address: string): void {
-  let link = document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');
+function setLink(document: Document, rel: 'icon' | 'apple-touch-icon', address: string): void {
+  let link = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
   if (!link) {
     link = document.createElement('link');
-    link.rel = 'icon';
+    link.rel = rel;
     document.head.append(link);
   }
   link.href = address;
+}
+
+/** Tells whether the visitor's system is dark, now and each time that changes. */
+function watchDarkLook(document: Document, tell: (isDark: boolean) => void): void {
+  const query = document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
+  tell(query?.matches ?? false);
+  query?.addEventListener('change', (event) => tell(event.matches));
 }
 
 /** The mark of a shop without an icon, for the browser's tab: its first letter on its colour. */

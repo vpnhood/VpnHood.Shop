@@ -1,0 +1,60 @@
+@if (stage(); as stage) {
+  <section class="card" aria-labelledby="renewal-label">
+    <div class="card__part renewal">
+      <div>
+        <h2 id="renewal-label" class="order__label">{{ 'renewal.title' | t }}</h2>
+        @if (asking()) {
+          <p role="status">{{ question() }}</p>
+        } @else if (stage === 'problem') {
+          <p class="notice notice--warning" role="alert">
+            <shop-icon name="warning" />
+            <span>{{ words() }}</span>
+          </p>
+        } @else {
+          <p role="status">{{ words() }}</p>
+        }
+      </div>
+
+      @if (problem(); as said) {
+        <p class="notice notice--danger" role="alert">
+          <shop-icon name="warning" />
+          <span>{{ said | t }}</span>
+        </p>
+      }
+
+      <div class="renewal__actions">
+        @if (asking()) {
+          <button type="button" class="button button--outline" [attr.aria-disabled]="busy() !== null" (click)="set('cancel')">
+            @if (busy() === 'cancel') {
+              <span class="spinner"></span>
+            }
+            {{ 'renewal.cancel' | t }}
+          </button>
+          <button type="button" class="button button--outline" (click)="keep()">{{ 'renewal.keep' | t }}</button>
+        } @else if (stage === 'active' || stage === 'charging' || stage === 'problem') {
+          @if (stage === 'problem' && renewParams(); as params) {
+            <a class="button button--primary" routerLink="/" [queryParams]="params">{{ 'renewal.pay_now' | t }}</a>
+          }
+          <button type="button" class="button button--outline" [attr.aria-disabled]="busy() !== null" (click)="openMethods()">
+            @if (busy() === 'methods') {
+              <span class="spinner"></span>
+            }
+            {{ 'renewal.payment_method' | t }}
+          </button>
+          <button type="button" class="button button--outline" (click)="ask()">{{ 'renewal.cancel' | t }}</button>
+        } @else if (stage === 'canceled') {
+          <button type="button" class="button button--outline" [attr.aria-disabled]="busy() !== null" (click)="set('resume')">
+            @if (busy() === 'resume') {
+              <span class="spinner"></span>
+            }
+            {{ 'renewal.turn_on' | t }}
+          </button>
+        } @else if (stage === 'waiting') {
+          <a class="button button--outline" [routerLink]="['/orders', order().openRenewalId]">{{ 'renewal.open' | t }}</a>
+        } @else if (stage === 'by-hand') {
+          <a class="button button--outline" routerLink="/" [queryParams]="renewParams()">{{ 'renewal.renew' | t }}</a>
+        }
+      </div>
+    </div>
+  </section>
+}

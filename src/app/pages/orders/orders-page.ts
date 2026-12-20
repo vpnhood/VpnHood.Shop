@@ -5,7 +5,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { AuthService, SignInNeeded } from '../../core/auth/auth';
 import { I18n } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { orderProductName, statusLabel } from '../../core/order/order-texts';
+import { codeLine, orderProductName } from '../../core/order/order-texts';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
@@ -13,7 +13,7 @@ import { Status } from '../../ui/status';
 /** How many orders one question asks for; the API gives 50 at most. */
 const PAGE_SIZE = 20;
 
-/** My codes: the customer's orders, the newest first, each opening its own page. */
+/** My codes: the customer's codes, the newest first, each opening its own page. */
 @Component({
   selector: 'shop-orders-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,14 +35,18 @@ export class OrdersPage {
   protected readonly moreFailed = signal(false);
 
   protected readonly rows = computed(() =>
-    this.orders().map((order) => ({
-      orderId: order.orderId,
-      product: orderProductName(order, this.shop.shop(), (text, translations) => this.i18n.pick(text, translations)),
-      duration: this.i18n.months(order.months),
-      date: this.i18n.date(order.createdTime, 'medium'),
-      price: this.i18n.money(order.price, order.currency),
-      status: statusLabel(order.status),
-    })),
+    this.orders().map((order) => {
+      const line = codeLine(order);
+      return {
+        orderId: order.orderId,
+        product: orderProductName(order, this.shop.shop(), (text, translations) => this.i18n.pick(text, translations)),
+        duration: this.i18n.months(order.months),
+        when: line.when ? this.i18n.t(line.when.text, { date: this.i18n.date(line.when.time, 'medium') }) : null,
+        date: this.i18n.date(order.createdTime, 'medium'),
+        price: this.i18n.money(order.price, order.currency),
+        status: line.status,
+      };
+    }),
   );
 
   protected readonly skeletonRows = [1, 2, 3];
