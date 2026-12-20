@@ -2,7 +2,7 @@
   @if (shop.shop(); as open) {
     <a class="brand" routerLink="/">
       <shop-brand-mark />
-      <span class="brand__name">{{ open.name }}</span>
+      <bdi class="brand__name">{{ open.name }}</bdi>
     </a>
   } @else {
     <span class="brand">
@@ -25,7 +25,9 @@
           <shop-avatar [name]="customer.name || customer.email" [picture]="customer.picture" />
           <div class="menu__who">
             @if (customer.name) {
-              <p class="menu__name">{{ customer.name }}</p>
+              <p class="menu__name">
+                <bdi>{{ customer.name }}</bdi>
+              </p>
             }
             <p class="menu__detail ltr" dir="ltr">{{ customer.email }}</p>
           </div>

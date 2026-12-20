@@ -61,5 +61,5 @@ export function orderProductName(
 ): string {
   const same = shop?.products.filter((product) => product.name === order.productName) ?? [];
   const product = same.length === 1 ? same[0] : undefined;
-  return product ? pick(product.name, product.nameTranslations) : order.productName;
+  return product ? pick(product.name, product.nameTranslations) : pick(order.productName, null);
 }
