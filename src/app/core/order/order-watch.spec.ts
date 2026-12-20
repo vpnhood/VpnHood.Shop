@@ -13,6 +13,8 @@ const order = (status: OrderStatus): Order => ({
   currency: 'USD',
   status,
   createdTime: '2026-12-19T01:24:13Z',
+  paidTime: null,
+  invoice: null,
   expirationTime: null,
   paymentUrl: status === 'AwaitingPayment' ? 'https://pay.example.com/1' : null,
   renewedOrderId: null,

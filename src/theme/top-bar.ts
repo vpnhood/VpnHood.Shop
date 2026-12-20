@@ -12,7 +12,7 @@ import { BrandMark } from './brand-mark';
 
 /**
  * The top bar: the brand at its start; then "My codes", the language menu and, at the bar's end, the customer's picture
- * with Sign out, or "Sign in". Its look is in layout.css, its parts in top-bar.html.
+ * with their invoices and Sign out, or "Sign in". Its look is in layout.css, its parts in top-bar.html.
  */
 @Component({
   selector: 'shop-top-bar',

@@ -130,6 +130,10 @@ export interface Order {
   readonly currency: string;
   readonly status: OrderStatus;
   readonly createdTime: string;
+  /** When the order was paid; null before. */
+  readonly paidTime: string | null;
+  /** Its invoice, from when it was paid; null before, and for an order that cost nothing. */
+  readonly invoice: Invoice | null;
   /** When the code ends; null before it is delivered, and for a code whose time starts at its first use. */
   readonly expirationTime: string | null;
   /** The payment page; null once the order is paid or canceled. */
@@ -140,6 +144,19 @@ export interface Order {
   readonly openRenewalId: string | null;
   /** How the code renews by itself; null for one that doesn't. */
   readonly subscription: Subscription | null;
+}
+
+/** An order's invoice: who bought and who sold, as they were when it was made. */
+export interface Invoice {
+  /** As it is printed: "37" in the shop's own series, or "K7Q4MX-0003" in its customer's. */
+  readonly number: string;
+  /** When it was made: as the order was paid. */
+  readonly issuedTime: string;
+  readonly customerEmail: string;
+  readonly customerName: string | null;
+  readonly sellerName: string;
+  /** What the seller wrote for its invoices, a few lines: its legal name, address and tax number. */
+  readonly sellerDetails: string | null;
 }
 
 export type SubscriptionStatus = 'Active' | 'Canceled' | 'Ended';

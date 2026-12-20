@@ -32,6 +32,10 @@
             <p class="menu__detail ltr" dir="ltr">{{ customer.email }}</p>
           </div>
         </div>
+        <a role="menuitem" class="menu__item" routerLink="/invoices">
+          <shop-icon name="receipt" />
+          <span>{{ 'nav.invoices' | t }}</span>
+        </a>
         <button type="button" role="menuitem" class="menu__item" (click)="signOut()">
           <shop-icon name="sign-out" />
           <span>{{ 'nav.sign_out' | t }}</span>

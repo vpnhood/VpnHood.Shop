@@ -10,7 +10,9 @@ export type IconName =
   | 'forward'
   | 'info'
   | 'offline'
+  | 'print'
   | 'question'
+  | 'receipt'
   | 'sign-out'
   | 'tag'
   | 'translate'
@@ -70,9 +72,18 @@ export type IconName =
         @case ('offline') {
           <path d="M5.5 9.5a10 10 0 0 1 13 0M8.5 13a6 6 0 0 1 7 0M12 17v.01M4 4l16 16" />
         }
+        @case ('print') {
+          <path d="M7 9V4h10v5" />
+          <rect x="4" y="9" width="16" height="8" rx="2" />
+          <path d="M7 14h10v6H7z" />
+        }
         @case ('question') {
           <circle cx="12" cy="12" r="9" />
           <path d="M9.6 9.4a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 1.9M12 16.6v.01" />
+        }
+        @case ('receipt') {
+          <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" />
+          <path d="M9 8h6M9 12h6" />
         }
         @case ('sign-out') {
           <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H10" />

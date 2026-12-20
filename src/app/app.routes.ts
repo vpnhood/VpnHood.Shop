@@ -27,6 +27,17 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/order/order-page').then((m) => m.OrderPage),
   },
   {
+    path: 'invoices',
+    title: pageTitle('title.invoices'),
+    loadComponent: () => import('./pages/invoices/invoices-page').then((m) => m.InvoicesPage),
+  },
+  {
+    // an invoice is its order's: the address names the order
+    path: 'invoices/:orderId',
+    title: pageTitle('title.invoice'),
+    loadComponent: () => import('./pages/invoice/invoice-page').then((m) => m.InvoicePage),
+  },
+  {
     path: SIGN_IN_CALLBACK,
     title: pageTitle('title.signing_in'),
     loadComponent: () => import('./pages/auth/sign-in-callback-page').then((m) => m.SignInCallbackPage),

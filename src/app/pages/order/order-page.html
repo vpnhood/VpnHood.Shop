@@ -193,6 +193,14 @@
               <dt class="facts__name">{{ 'order.number' | t }}</dt>
               <dd class="facts__value facts__value--id ltr" dir="ltr">{{ order.orderId }}</dd>
             </div>
+            @if (order.invoice; as invoice) {
+              <div class="facts__row">
+                <dt class="facts__name">{{ 'order.invoice' | t }}</dt>
+                <dd class="facts__value">
+                  <a class="link" [routerLink]="['/invoices', order.orderId]">{{ invoice }}</a>
+                </dd>
+              </div>
+            }
           </dl>
         </div>
       </section>

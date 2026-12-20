@@ -175,6 +175,8 @@ The answer is the order, waiting for its payment, with the address of the paymen
   "currency": "USD",
   "status": "AwaitingPayment",
   "createdTime": "2026-12-19T01:24:13Z",
+  "paidTime": null,
+  "invoice": null,
   "expirationTime": null,
   "paymentUrl": "https://pay.example.com/...",
   "renewedOrderId": null,
@@ -192,6 +194,9 @@ The answer is the order, waiting for its payment, with the address of the paymen
 | `Delivered` | the code is there |
 | `Canceled` | not paid in time, or the money went back before a code was made |
 
+- `paidTime` is when the order was paid; null before.
+- `invoice` is the order's invoice, from when it was paid: null before, and for an order that cost nothing (Invoices,
+  below).
 - `expirationTime` is when the code ends; null before it is delivered, and for a code whose time starts at its first use.
 - `paymentUrl` is null once the order is paid or canceled.
 - `renewedOrderId` is set for an order that renews a code: the order that the code came with. `openRenewalId` is such an
@@ -224,6 +229,38 @@ seconds until the status is `Delivered` or `Canceled`. `404 order-not-found`.
 The code is 20 digits, typed into the app as a premium code; a page shows it in groups of four. `isEnabled` is false
 for a code the shop has switched off: it does not work until the shop switches it on again. A renewal's code is the one it
 renewed. `409 order-no-code`: the order is not delivered.
+
+## Invoices
+
+Every order that is paid has its invoice, made as it is paid, an order that gave a code more time too; an order that cost
+nothing has none. A shop numbers its invoices in one of two ways, which its seller chooses:
+
+- **one series for the shop:** `1`, `2`, `3`, in the order the orders are paid;
+- **a series for each customer:** a prefix of the customer's own, made by chance, and their invoices one after the other,
+  `K7Q4MX-0001`, `K7Q4MX-0002`: no number tells a customer how much the shop sells.
+
+```json
+{
+  "number": "K7Q4MX-0003",
+  "issuedTime": "2026-12-20T09:15:02Z",
+  "customerEmail": "sara@example.com",
+  "customerName": "Sara",
+  "sellerName": "Falcon VPN",
+  "sellerDetails": "Falcon VPN Ltd\n1 Sky Road, Dublin\nVAT IE1234567X"
+}
+```
+
+- `number` is the invoice's number as it is printed: text, never a number to count with.
+- `issuedTime` is when it was made: as the order was paid.
+- `customerEmail`, `customerName`, `sellerName` and `sellerDetails` are who bought and who sold as they were then, whatever
+  the shop or its customer change later. `sellerDetails` is what the seller wrote for its invoices, a few lines parted by
+  `\n`: its legal name, address and tax number; null where it wrote nothing. `customerName` is null where the sign-in gave
+  none.
+- What was sold, its price and the day it was paid are the order's own: `productName`, `months`, `price`, `currency`,
+  `paidTime`.
+
+`GET /api/shops/{shopId}/invoices?beforeOrderId=&count=` (the customer): their orders that have an invoice, a code's later
+terms too, the newest first, 50 at a time at most. `beforeOrderId` asks for the ones made before that order's.
 
 ## A code that renews by itself
 

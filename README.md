@@ -15,6 +15,8 @@ It is made to be forked. A seller changes the colours, the logo, the words and t
 - **An order** (`/orders/<order>`): where the payment page sends the customer back. It waits for the payment, then shows
   the code with the three steps to use it.
 - **My codes** (`/orders`): the customer's orders, the newest first.
+- **Invoices** (`/invoices`, and `/invoices/<order>`): every order the customer paid has its invoice, to read, print or
+  save as a PDF: who sold, in the seller's own words, who bought, and the price paid. An order's page leads to it.
 
 13 languages, right to left for Arabic and Persian, light and dark as the visitor's system is, a phone first.
 
@@ -248,7 +250,7 @@ npm run build && npm run walk
 The walk (`tools/walk.mjs`) drives the built shop in a real browser over the mock. It needs Playwright's own Chromium
 once: `npx playwright install chromium`.
 
-- It buys a code as a customer does: the plans, the code `WELCOME`, sign in, pay, the code shown, My codes, sign out.
+- It buys a code as a customer does: the plans, the code `WELCOME`, sign in, pay, the code shown, My codes, its invoice, sign out.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.

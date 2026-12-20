@@ -258,6 +258,8 @@
   color: var(--shop-text);
   font-size: 0.9375rem;
   text-align: start;
+  /* an entry that is a link, as the customer's invoices, reads as the buttons beside it */
+  text-decoration: none;
   cursor: pointer;
 }
 

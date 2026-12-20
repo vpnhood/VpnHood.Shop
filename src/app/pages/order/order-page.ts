@@ -99,6 +99,8 @@ export class OrderPage {
       price: this.i18n.money(order.price, order.currency),
       date: this.i18n.date(order.createdTime),
       orderId: order.orderId,
+      // the link to its invoice, once it is paid for
+      invoice: order.invoice ? this.i18n.t('order.view_invoice', { number: order.invoice.number }) : null,
       months: order.months,
       expirationTime: order.expirationTime,
     };

@@ -44,6 +44,13 @@ export class ShopApi {
     return this.get<Order[]>('/orders', 'customer', params);
   }
 
+  /** The customer's paid orders with their invoices, the newest first; `beforeOrderId` asks for the ones before it. */
+  invoices(count: number, beforeOrderId?: string): Promise<Order[]> {
+    const params: Record<string, string> = { count: String(count) };
+    if (beforeOrderId) params['beforeOrderId'] = beforeOrderId;
+    return this.get<Order[]>('/invoices', 'customer', params);
+  }
+
   orderById(orderId: string): Promise<Order> {
     return this.get<Order>(`/orders/${encodeURIComponent(orderId)}`, 'customer');
   }

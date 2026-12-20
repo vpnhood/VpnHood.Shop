@@ -225,6 +225,7 @@ export async function startMock(options = {}) {
     customers: new Map(), // sub → customer
     forgotten: new Map(), // sub → a customer the shop has to be told about again
     orders: [], // the newest first
+    invoiceCount: 0, // the last number of the shop's one series of invoices
     requests: new Map(), // requestId → { fingerprint, order }
     grants: new Map(), // authorization code → what it was given for
     refreshTokens: new Map(), // refresh token → its sign-in
@@ -419,6 +420,23 @@ export async function startMock(options = {}) {
 
   // --- orders ----------------------------------------------------------------------------------------------------
 
+  /**
+   * Makes an order's invoice as the shop knows of its payment, numbered as a new shop numbers them: the next number of its
+   * one series, with who bought and who sold as they are then. An order that cost nothing has none.
+   */
+  const issueInvoice = (order) => {
+    if (order.invoice || order.price === 0) return;
+    const customer = [...memory.customers.values()].find((c) => c.customerId === order.customerId);
+    order.invoice = {
+      number: String(++memory.invoiceCount),
+      issuedTime: new Date().toISOString(),
+      customerEmail: customer?.email ?? SARA.email,
+      customerName: customer?.name ?? null,
+      sellerName: shop.name,
+      sellerDetails: 'Falcon VPN Ltd\n1 Sky Road, Dublin\nVAT IE1234567X',
+    };
+  };
+
   /** Moves a paid order on as time passes: AwaitingPayment, then Processing, then Delivered or Canceled. */
   function settle(order) {
     if (order.paidAt === null || order.status === 'Delivered' || order.status === 'Canceled') return order;
@@ -426,6 +444,7 @@ export async function startMock(options = {}) {
     if (Date.now() < processingAt) return order;
     order.status = 'Processing';
     order.paymentUrl = null;
+    issueInvoice(order);
     if (Date.now() < processingAt + switches.delivery) return order;
     if (switches.payment === 'cancel') {
       order.status = 'Canceled';
@@ -504,6 +523,8 @@ export async function startMock(options = {}) {
       currency: order.currency,
       status: order.status,
       createdTime: order.createdTime,
+      paidTime: order.paidAt === null || order.status === 'AwaitingPayment' ? null : new Date(order.paidAt).toISOString(),
+      invoice: order.invoice ?? null,
       expirationTime: order.expirationTime,
       paymentUrl: order.paymentUrl,
       renewedOrderId: order.renewedOrderId,
@@ -545,6 +566,7 @@ export async function startMock(options = {}) {
         memory.forgotten.clear();
         memory.customers.clear();
         memory.orders.length = 0;
+        memory.invoiceCount = 0;
         memory.requests.clear();
         memory.grants.clear();
         memory.refreshTokens.clear();
@@ -787,6 +809,19 @@ ${body}
       if (parts[6] !== 'cancel' && parts[6] !== 'resume') return problem(res, 404, 'address-not-found', 'No such address.');
       subscription.status = parts[6] === 'cancel' ? 'Canceled' : 'Active';
       return json(res, 200, orderAnswer(order));
+    }
+
+    // the customer's paid orders with their invoices, a code's later terms too, the newest first
+    if (route === 'GET /invoices') {
+      const before = url.searchParams.get('beforeOrderId');
+      const asked = Number.parseInt(url.searchParams.get('count') ?? '', 10);
+      const count = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 50) : 50;
+      const invoiced = mine
+        .map((order) => settle(order))
+        .filter((order) => order.invoice)
+        .sort((a, b) => b.invoice.issuedTime.localeCompare(a.invoice.issuedTime) || Number(b.invoice.number) - Number(a.invoice.number));
+      const start = before ? invoiced.findIndex((order) => order.orderId === before) + 1 : 0;
+      return json(res, 200, invoiced.slice(start, start + count).map(orderAnswer));
     }
 
     if (route === 'GET /orders') {
