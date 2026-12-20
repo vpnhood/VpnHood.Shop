@@ -22,6 +22,7 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { orderProductName } from '../../core/order/order-texts';
 import { OrderWatch, WATCH_TIMES, WatchState } from '../../core/order/order-watch';
 import { safeUrl } from '../../core/security/safe-url';
+import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
@@ -92,7 +93,7 @@ export class OrderPage {
       isRenewal: order.renewedOrderId !== null,
       gaveUp: state.kind === 'gave-up',
       paidBefore: this.sawPaid(),
-      payUrl: stage === 'awaiting' ? safeUrl(order.paymentUrl, this.document.baseURI) : null,
+      payUrl: stage === 'awaiting' ? paymentPage(order.paymentUrl, this.document.baseURI, this.i18n.language().code) : null,
       product: orderProductName(order, this.shop.shop(), (text, translations) => this.i18n.pick(text, translations)),
       duration: this.i18n.months(order.months),
       price: this.i18n.money(order.price, order.currency),

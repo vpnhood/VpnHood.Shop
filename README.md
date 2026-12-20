@@ -130,6 +130,9 @@ A seller sells each length as one that renews, as one that is paid once, or as b
   "Cancel renewal". A refused payment method stands first there, with a way to pay at once.
 - A code that does not renew has "Renew": more time is bought for it, and it stays the same code.
 
+The payment service's pages, where an order is paid and a payment method changed, open in the shop's language: their link
+takes it as `lang` (`core/order/payment-page.ts`). Their look follows the customer's device, as the shop's does.
+
 ## Sign-in
 
 The customers sign in at the shop's own sign-in service, which the API names: OpenID Connect, authorization code with

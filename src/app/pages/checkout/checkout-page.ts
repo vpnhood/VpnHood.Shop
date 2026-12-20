@@ -8,7 +8,7 @@ import { strikePrice } from '../../core/format/format';
 import { nextPaymentTime, renewalTerms } from '../../core/format/renewal';
 import { I18n, WordKey, WordParams } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { safeUrl } from '../../core/security/safe-url';
+import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
 import { newGuid } from '../../core/util/guid';
 import { Icon } from '../../ui/icon';
@@ -243,10 +243,10 @@ export class CheckoutPage {
         ...(renew ? { renewedOrderId: renew } : {}),
         returnUrl: new URL('orders/', this.document.baseURI).href,
       });
-      const paymentPage = safeUrl(order.paymentUrl, this.document.baseURI);
-      if (order.status === 'AwaitingPayment' && paymentPage) {
+      const page = paymentPage(order.paymentUrl, this.document.baseURI, this.i18n.language().code);
+      if (order.status === 'AwaitingPayment' && page) {
         // the button stays busy while the browser leaves; onPageShow frees it if the customer comes back by Back
-        this.document.location.assign(paymentPage);
+        this.document.location.assign(page);
         return;
       }
       // answered again for an order that is paid or canceled by now: its own page says which

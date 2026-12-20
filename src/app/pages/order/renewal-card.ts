@@ -6,7 +6,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { SignInNeeded } from '../../core/auth/auth';
 import { I18n, WordKey } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { safeUrl } from '../../core/security/safe-url';
+import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { renewalStage } from './renewal-view';
@@ -110,7 +110,7 @@ export class RenewalCard {
     this.problem.set(null);
     try {
       const { url } = await this.api.paymentMethods(new URL(`orders/${this.order().orderId}`, this.document.baseURI).href);
-      const page = safeUrl(url, this.document.baseURI);
+      const page = paymentPage(url, this.document.baseURI, this.i18n.language().code);
       if (page) {
         // busy while the browser leaves; onPageShow frees it if the customer comes back by Back
         this.document.location.assign(page);
