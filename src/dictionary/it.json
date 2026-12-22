@@ -85,6 +85,7 @@
   "refusal.not_offered": "Questo piano non è più in vendita. Scegli un altro piano.",
   "refusal.not_available": "Al momento il negozio non può consegnare il codice. Non ti è stato addebitato nulla. Riprova tra qualche minuto.",
   "refusal.too_many": "Troppi ordini in poco tempo. Paga uno di quelli in attesa nella pagina I miei codici, oppure riprova tra qualche minuto.",
+  "refusal.payment_off": "Questo negozio non accetta pagamenti online dal tuo account. Non ti è stato addebitato nulla. Chiedi al supporto del negozio come puoi pagare.",
   "refusal.not_set_up": "Questo negozio non può ancora accettare pagamenti a questo indirizzo. Non ti è stato addebitato nulla. Contatta il supporto del negozio.",
   "refusal.no_price": "Questo piano non ha un prezzo in {currency}. Scegli un altro piano.",
   "refusal.renewals_unavailable": "Al momento questo piano non si può rinnovare automaticamente, e non ti è stato addebitato nulla. Scegli di pagare una sola volta, oppure riprova più tardi.",

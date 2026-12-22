@@ -85,6 +85,7 @@
   "refusal.not_offered": "Dieser Tarif wird nicht mehr verkauft. Wählen Sie einen anderen Tarif.",
   "refusal.not_available": "Der Shop kann im Moment nicht liefern. Ihnen wurde nichts berechnet. Versuchen Sie es in ein paar Minuten erneut.",
   "refusal.too_many": "Zu viele Bestellungen in kurzer Zeit. Bezahlen Sie eine, die unter „Meine Codes“ wartet, oder versuchen Sie es in ein paar Minuten erneut.",
+  "refusal.payment_off": "Dieser Shop nimmt von Ihrem Konto keine Online-Zahlungen an. Ihnen wurde nichts berechnet. Fragen Sie den Support des Shops, wie Sie bezahlen können.",
   "refusal.not_set_up": "Dieser Shop kann unter dieser Adresse noch keine Zahlungen annehmen. Ihnen wurde nichts berechnet. Wenden Sie sich an den Support des Shops.",
   "refusal.no_price": "Dieser Tarif hat keinen Preis in {currency}. Wählen Sie einen anderen Tarif.",
   "refusal.renewals_unavailable": "Dieser Tarif kann im Moment nicht automatisch verlängert werden, und Ihnen wurde nichts berechnet. Zahlen Sie stattdessen einmalig oder versuchen Sie es später erneut.",

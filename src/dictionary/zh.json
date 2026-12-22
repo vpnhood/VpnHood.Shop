@@ -85,6 +85,7 @@
   "refusal.not_offered": "此套餐已停售。请选择其他套餐。",
   "refusal.not_available": "商店目前无法交付。未向您收取任何费用。请过几分钟再试。",
   "refusal.too_many": "短时间内订单过多。请在“我的代码”中支付一个待付款的订单，或过几分钟再试。",
+  "refusal.payment_off": "此商店不接受您的账户在线付款。未向您收取任何费用。请向商店客服询问付款方式。",
   "refusal.not_set_up": "此商店暂时无法在此地址收款。未向您收取任何费用。请联系商店客服。",
   "refusal.no_price": "此套餐没有 {currency} 价格。请选择其他套餐。",
   "refusal.renewals_unavailable": "此套餐目前无法自动续费。未向您收取任何费用。请改为一次性付款，或稍后重试。",

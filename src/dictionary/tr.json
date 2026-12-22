@@ -85,6 +85,7 @@
   "refusal.not_offered": "Bu plan artık satılmıyor. Başka bir plan seçin.",
   "refusal.not_available": "Mağaza şu anda kod teslim edemiyor. Sizden ücret alınmadı. Birkaç dakika sonra tekrar deneyin.",
   "refusal.too_many": "Kısa sürede çok fazla sipariş verildi. Kodlarım sayfasında bekleyen bir siparişi ödeyin veya birkaç dakika sonra tekrar deneyin.",
+  "refusal.payment_off": "Bu mağaza hesabınızdan çevrimiçi ödeme kabul etmiyor. Sizden ücret alınmadı. Nasıl ödeyebileceğinizi mağazanın desteğine sorun.",
   "refusal.not_set_up": "Bu mağaza bu adreste henüz ödeme alamıyor. Sizden ücret alınmadı. Mağazanın desteğine başvurun.",
   "refusal.no_price": "Bu planın {currency} cinsinden fiyatı yok. Başka bir plan seçin.",
   "refusal.renewals_unavailable": "Bu plan şu anda otomatik olarak yenilenemiyor. Sizden ücret alınmadı. Bunun yerine tek seferlik ödeme yapın veya daha sonra tekrar deneyin.",

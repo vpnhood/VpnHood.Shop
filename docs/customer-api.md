@@ -207,7 +207,8 @@ Refusals: `409 order-price-changed`, `409 order-not-offered` (the term is not so
 another product), `409 request-id-used` (the id was used for another purchase), `503 order-not-available` (the shop can't
 deliver now: nothing was charged), `503 order-renewals-unavailable` (the shop can keep no payment method now, so nothing
 that renews is sold: offer a term that is bought once), `409 order-too-many` (more new orders in a few minutes than a person
-places: one that waits can still be paid), `400 order-return-url-invalid` (`returnUrl` is not under the shop's address).
+places: one that waits can still be paid), `409 customer-payment-off` (the shop takes no online payment from this customer:
+its support says how they can pay), `400 order-return-url-invalid` (`returnUrl` is not under the shop's address).
 
 Refusals of a renewal, nothing charged: `409 order-code-not-started` (the code has no end yet: its time starts at its first
 use), `409 order-paid-ahead` (more than the term's length is left already), `409 order-renews-already` (it renews by

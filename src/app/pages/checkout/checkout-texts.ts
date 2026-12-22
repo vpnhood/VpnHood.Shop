@@ -28,6 +28,7 @@ const REFUSALS: Readonly<Record<string, WordKey>> = {
   'term-not-found': 'refusal.not_offered',
   'order-not-available': 'refusal.not_available',
   'order-too-many': 'refusal.too_many',
+  'customer-payment-off': 'refusal.payment_off',
   'order-return-url-invalid': 'refusal.not_set_up',
   'price-not-found': 'refusal.no_price',
   'order-renewals-unavailable': 'refusal.renewals_unavailable',

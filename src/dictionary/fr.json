@@ -85,6 +85,7 @@
   "refusal.not_offered": "Cette offre n'est plus en vente. Choisissez-en une autre.",
   "refusal.not_available": "La boutique ne peut pas livrer pour le moment. Rien n'a été débité. Réessayez dans quelques minutes.",
   "refusal.too_many": "Trop de commandes en peu de temps. Payez une commande en attente dans « Mes codes », ou réessayez dans quelques minutes.",
+  "refusal.payment_off": "Cette boutique n'accepte pas de paiement en ligne depuis votre compte. Rien n'a été débité. Demandez au support de la boutique comment payer.",
   "refusal.not_set_up": "Cette boutique ne peut pas encore accepter de paiements à cette adresse. Rien n'a été débité. Contactez le support de la boutique.",
   "refusal.no_price": "Cette offre n'a pas de prix en {currency}. Choisissez une autre offre.",
   "refusal.renewals_unavailable": "Cette offre ne peut pas se renouveler automatiquement pour le moment, et rien n'a été débité. Payez plutôt une seule fois, ou réessayez plus tard.",

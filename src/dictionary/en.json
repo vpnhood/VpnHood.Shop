@@ -85,6 +85,7 @@
   "refusal.not_offered": "This plan is not sold any more. Choose another plan.",
   "refusal.not_available": "The shop can't deliver right now. Nothing was charged. Try again in a few minutes.",
   "refusal.too_many": "Too many orders in a short time. Pay one that waits in My codes, or try again in a few minutes.",
+  "refusal.payment_off": "This shop takes no online payment from your account. Nothing was charged. Ask the shop's support how to pay.",
   "refusal.not_set_up": "This shop can't take payments at this address yet. Nothing was charged. Ask the shop's support.",
   "refusal.no_price": "This plan has no price in {currency}. Choose another plan.",
   "refusal.renewals_unavailable": "This plan can't renew automatically right now, and nothing was charged. Pay once instead, or try again later.",

@@ -85,6 +85,7 @@
   "refusal.not_offered": "Este plano já não está à venda. Escolha outro plano.",
   "refusal.not_available": "De momento, a loja não consegue fazer a entrega. Nada foi cobrado. Tente novamente dentro de alguns minutos.",
   "refusal.too_many": "Demasiadas encomendas em pouco tempo. Pague uma que esteja à espera em «Os meus códigos» ou tente novamente dentro de alguns minutos.",
+  "refusal.payment_off": "Esta loja não aceita pagamentos online da sua conta. Nada foi cobrado. Pergunte ao suporte da loja como pode pagar.",
   "refusal.not_set_up": "Esta loja ainda não pode aceitar pagamentos neste endereço. Nada foi cobrado. Contacte o suporte da loja.",
   "refusal.no_price": "Este plano não tem preço em {currency}. Escolha outro plano.",
   "refusal.renewals_unavailable": "De momento, a renovação automática deste plano não está disponível, e nada foi cobrado. Opte por pagar uma só vez ou tente novamente mais tarde.",
