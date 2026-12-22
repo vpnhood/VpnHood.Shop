@@ -50,6 +50,7 @@
   "checkout.renews": "自动续费",
   "checkout.title_renew": "为您的代码续费",
   "checkout.same_code": "您的代码保持不变，并会继续有效。",
+  "checkout.sold_by": "卖家：{shop}",
   "checkout.agree": "您今天支付 {price}，之后{rate}，直到您取消。",
   "checkout.agree_after": "前 {count} 次付款，您每次支付 {price}，之后{rate}，直到您取消。",
   "checkout.agree_next": "下次付款日期为 {date}，将从您此次付款所用的支付方式扣款。您可以随时在“我的代码”中更换支付方式或取消自动续费。",

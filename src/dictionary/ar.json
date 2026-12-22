@@ -50,6 +50,7 @@
   "checkout.renews": "تجديد تلقائي",
   "checkout.title_renew": "جدّد رمزك",
   "checkout.same_code": "يبقى رمزك كما هو، ويستمر في العمل.",
+  "checkout.sold_by": "البائع: {shop}",
   "checkout.agree": "تدفع اليوم {price}، ثم {rate} حتى تلغي التجديد.",
   "checkout.agree_after": "تدفع {price} في كل مرة لأول {count} من الدفعات، ثم {rate} حتى تلغي التجديد.",
   "checkout.agree_next": "الدفعة التالية في {date}، من طريقة الدفع التي تدفع بها الآن. يمكنك تغيير طريقة الدفع أو إلغاء التجديد في أي وقت من «رموزي».",

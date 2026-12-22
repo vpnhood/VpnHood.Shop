@@ -434,6 +434,7 @@ async function happyPath() {
   await page.waitForURL(/\/checkout\//);
   await page.locator('.pay__button').waitFor();
   check((await text(page, '.summary__product')) === 'Premium', 'The checkout names the product');
+  check((await page.getByText('Sold by Falcon VPN', { exact: true }).count()) === 1, 'and says who sells it');
   check((await text(page, '.totals__row--total .price')) === '$5.00', 'The checkout shows the price');
   check((await text(page, '.pay__button')) === 'Sign in to pay', 'A visitor is told to sign in');
   await page.locator('#promo').fill('WELCOME');

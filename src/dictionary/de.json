@@ -50,6 +50,7 @@
   "checkout.renews": "Verlängert sich automatisch",
   "checkout.title_renew": "Verlängern Sie Ihren Code",
   "checkout.same_code": "Sie behalten denselben Code, und er läuft weiter.",
+  "checkout.sold_by": "Verkauft von {shop}",
   "checkout.agree": "Sie zahlen heute {price}, danach {rate}, bis Sie kündigen.",
   "checkout.agree_after": "Die ersten {count} Zahlungen betragen jeweils {price}, danach zahlen Sie {rate}, bis Sie kündigen.",
   "checkout.agree_next": "Die nächste Zahlung erfolgt am {date} über die Zahlungsart, mit der Sie jetzt bezahlen. Unter „Meine Codes“ können Sie jederzeit kündigen oder die Zahlungsart ändern.",

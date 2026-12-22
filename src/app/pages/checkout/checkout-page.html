@@ -18,6 +18,7 @@
         @if (renew()) {
           <p class="summary__term">{{ 'checkout.same_code' | t }}</p>
         }
+        <p class="summary__term">{{ 'checkout.sold_by' | t: { shop: purchase.seller } }}</p>
       </div>
 
       @if (purchase.hasChoice) {

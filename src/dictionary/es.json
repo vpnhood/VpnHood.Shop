@@ -50,6 +50,7 @@
   "checkout.renews": "Se renueva automáticamente",
   "checkout.title_renew": "Renueva tu código",
   "checkout.same_code": "Conservas el mismo código, que sigue funcionando.",
+  "checkout.sold_by": "Vendido por {shop}",
   "checkout.agree": "Hoy pagas {price}; después, {rate} hasta que canceles.",
   "checkout.agree_after": "Pagas {price} en cada uno de los primeros {count} pagos; después, {rate} hasta que canceles.",
   "checkout.agree_next": "El próximo pago será el {date}, con el método de pago que uses ahora. Puedes cambiar de método o cancelar en cualquier momento en Mis códigos.",

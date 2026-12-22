@@ -119,6 +119,8 @@ export class CheckoutPage {
     const was = strikePrice(facts);
     const price = this.i18n.money(facts.price, currency);
     return {
+      // whom the customer buys from: neither who made this page nor who takes the payment
+      seller: this.shop.shop()?.name ?? '',
       product: this.i18n.pick(found.product.name, found.product.nameTranslations),
       duration: this.i18n.months(this.months()),
       renews: found.term.renews,

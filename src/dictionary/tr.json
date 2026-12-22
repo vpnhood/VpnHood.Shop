@@ -50,6 +50,7 @@
   "checkout.renews": "Otomatik yenilenir",
   "checkout.title_renew": "Kodunuzu yenileyin",
   "checkout.same_code": "Kodunuz aynı kalır ve çalışmaya devam eder.",
+  "checkout.sold_by": "Satıcı: {shop}",
   "checkout.agree": "Bugün {price} ödersiniz. Sonraki ödemeler, siz iptal edene kadar: {rate}.",
   "checkout.agree_after": "İlk {count} ödemenin her birinde {price} ödersiniz. Sonraki ödemeler, siz iptal edene kadar: {rate}.",
   "checkout.agree_next": "Sonraki ödeme, {date} tarihinde, şu anda kullandığınız ödeme yönteminden alınır. Kodlarım sayfasından istediğiniz zaman ödeme yönteminizi değiştirebilir veya yenilemeyi iptal edebilirsiniz.",
