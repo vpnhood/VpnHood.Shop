@@ -133,7 +133,7 @@ export interface Order {
   /** When the order was paid; null before. */
   readonly paidTime: string | null;
   /** Its invoice, from when it was paid; null before, and for an order that cost nothing. */
-  readonly invoice: Invoice | null;
+  readonly invoice: OrderInvoice | null;
   /** When the code ends; null before it is delivered, and for a code whose time starts at its first use. */
   readonly expirationTime: string | null;
   /** The payment page; null once the order is paid or canceled. */
@@ -146,17 +146,27 @@ export interface Order {
   readonly subscription: Subscription | null;
 }
 
-/** An order's invoice: who bought and who sold, as they were when it was made. */
-export interface Invoice {
+/** An order's invoice, which the payment service made as the order was paid. */
+export interface OrderInvoice {
   /** As it is printed: "37" in the shop's own series, or "K7Q4MX-0003" in its customer's. */
   readonly number: string;
-  /** When it was made: as the order was paid. */
+  /** Its page there, to read, print or save: whoever has the address can read it. */
+  readonly url: string;
+}
+
+/** An invoice of the customer's, or a credit note for money that went back; a receipt is of credit, which no shop sells its customers. */
+export interface Invoice extends OrderInvoice {
+  readonly kind: 'Invoice' | 'CreditNote' | 'Receipt';
   readonly issuedTime: string;
-  readonly customerEmail: string;
-  readonly customerName: string | null;
-  readonly sellerName: string;
-  /** What the seller wrote for its invoices, a few lines: its legal name, address and tax number. */
-  readonly sellerDetails: string | null;
+  /** Below zero on a credit note. */
+  readonly amount: number;
+  readonly currency: string;
+}
+
+export interface InvoicePage {
+  readonly invoices: readonly Invoice[];
+  /** What the older ones are asked for by; null at the end. */
+  readonly nextPageToken: string | null;
 }
 
 export type SubscriptionStatus = 'Active' | 'Canceled' | 'Ended';

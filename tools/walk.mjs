@@ -503,17 +503,13 @@ async function happyPath() {
   await page.locator('.code').waitFor();
   check((await page.locator('.code__group').allInnerTexts()).join('') === groups.join(''), 'The order opens with the same code');
 
-  // the order's invoice, one link from its details: who sold, who bought, and the price paid, to read and print
+  // the order's invoice, one link from its details: the payment service's page, beside the shop and in its language
   check((await text(page, '.facts a.link')) === 'View invoice 1', 'A paid order leads to its invoice');
-  await page.locator('.facts a.link').click();
-  await page.locator('.invoice__title').waitFor();
-  check(new URL(page.url()).pathname.startsWith('/invoices/'), 'The link opens the invoice');
-  check((await text(page, '.invoice__title')) === 'Invoice 1', "The order's invoice is the shop's first");
-  check((await text(page, '.invoice__seller')).includes('Falcon VPN Ltd'), 'The invoice names who sold, with their own lines');
-  check((await text(page, '.invoice .facts')).includes('sara@example.com'), 'The invoice names who bought');
-  check((await text(page, '.invoice__line--total')).includes('$4.50'), 'The invoice has the price paid as its total');
-  check((await page.locator('.invoice__actions .button--primary').innerText()).trim() === 'Print', 'The invoice can be printed');
-  await look(visit);
+  const [invoicePage] = await Promise.all([page.context().waitForEvent('page'), page.locator('.facts a.link').click()]);
+  await invoicePage.waitForLoadState();
+  check((await text(invoicePage, 'h1')) === 'Invoice 1', "The link opens the order's invoice");
+  check((await text(invoicePage, '.tag')).endsWith(', en'), "The invoice opens in the shop's language");
+  await invoicePage.close();
 
   // Invoices, in the customer's menu, lists it by its number
   await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
@@ -521,6 +517,11 @@ async function happyPath() {
   await page.locator('a.order-row').first().waitFor();
   check(new URL(page.url()).pathname === '/invoices', 'The menu leads to the invoices');
   check((await text(page, '.order-row__title')) === 'Invoice 1', 'Invoices lists the invoice by its number');
+  check((await text(page, '.order-row__meta')).includes('$4.50'), 'Invoices says what was paid');
+  check(
+    (await page.locator('a.order-row').first().getAttribute('href')).includes('/pay/invoices/1?lang=en'),
+    'An invoice opens at the payment service',
+  );
   await look(visit);
 
   // sign out

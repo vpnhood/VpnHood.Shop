@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SHOP_CONFIG } from '../config';
-import { Customer, Order, OrderCode, OrderRequest, Quote, QuoteRequest, Shop } from './models';
+import { Customer, InvoicePage, Order, OrderCode, OrderRequest, Quote, QuoteRequest, Shop } from './models';
 
 /**
  * Whose call it is. `customer` needs the sign-in; `visitor` is open to anyone and takes the customer's token when there
@@ -44,11 +44,11 @@ export class ShopApi {
     return this.get<Order[]>('/orders', 'customer', params);
   }
 
-  /** The customer's paid orders with their invoices, the newest first; `beforeOrderId` asks for the ones before it. */
-  invoices(count: number, beforeOrderId?: string): Promise<Order[]> {
+  /** The customer's invoices and credit notes, the newest first; `pageToken` is an earlier answer's, for the ones older than its. */
+  invoices(count: number, pageToken?: string): Promise<InvoicePage> {
     const params: Record<string, string> = { count: String(count) };
-    if (beforeOrderId) params['beforeOrderId'] = beforeOrderId;
-    return this.get<Order[]>('/invoices', 'customer', params);
+    if (pageToken) params['pageToken'] = pageToken;
+    return this.get<InvoicePage>('/invoices', 'customer', params);
   }
 
   orderById(orderId: string): Promise<Order> {

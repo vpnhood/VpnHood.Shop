@@ -40,13 +40,13 @@
       } @else {
         <h1 class="page-title">{{ 'invoices.title' | t }}</h1>
         <ul class="card order-list" role="list">
-          @for (row of rows(); track row.orderId) {
+          @for (row of rows(); track row.number) {
             <li class="order-list__item">
-              <a class="order-row" [routerLink]="['/invoices', row.orderId]">
+              <a class="order-row" [href]="row.url" target="_blank" rel="noopener">
                 <span class="order-row__main">
-                  <span class="order-row__title ltr" dir="ltr">{{ row.title }}</span>
+                  <span class="order-row__title">{{ row.title }}</span>
                   <span class="order-row__meta">
-                    {{ row.product }} · {{ row.duration }} · {{ row.date }} · <span class="ltr" dir="ltr">{{ row.price }}</span>
+                    {{ row.date }} · <span class="ltr" dir="ltr">{{ row.amount }}</span>
                   </span>
                 </span>
                 <shop-icon name="forward" class="order-row__arrow" />
@@ -61,7 +61,7 @@
             <span>{{ 'refusal.network' | t }}</span>
           </p>
         }
-        @if (mayHaveMore()) {
+        @if (nextPageToken()) {
           <button
             type="button"
             class="button button--outline button--wide orders__gap"

@@ -15,8 +15,8 @@ It is made to be forked. A seller changes the colours, the logo, the words and t
 - **An order** (`/orders/<order>`): where the payment page sends the customer back. It waits for the payment, then shows
   the code with the three steps to use it.
 - **My codes** (`/orders`): the customer's orders, the newest first.
-- **Invoices** (`/invoices`, and `/invoices/<order>`): every order the customer paid has its invoice, to read, print or
-  save as a PDF: who sold, in the seller's own words, who bought, and the price paid. An order's page leads to it.
+- **Invoices** (`/invoices`): an invoice of each order the customer paid, and a credit note where money went back. Each opens on the
+  payment service's page, in the shop's language, to read, print or save as a PDF; an order's page leads to its own.
 
 13 languages, right to left for Arabic and Persian, light and dark as the visitor's system is, a phone first.
 

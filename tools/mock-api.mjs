@@ -225,7 +225,7 @@ export async function startMock(options = {}) {
     customers: new Map(), // sub → customer
     forgotten: new Map(), // sub → a customer the shop has to be told about again
     orders: [], // the newest first
-    invoiceCount: 0, // the last number of the shop's one series of invoices
+    invoices: [], // the invoices and credit notes that the mock payment service made, the newest first
     requests: new Map(), // requestId → { fingerprint, order }
     grants: new Map(), // authorization code → what it was given for
     refreshTokens: new Map(), // refresh token → its sign-in
@@ -420,21 +420,23 @@ export async function startMock(options = {}) {
 
   // --- orders ----------------------------------------------------------------------------------------------------
 
+  const addInvoice = (order, kind, number, amount) => {
+    const url = `${publicUrl}/pay/invoices/${number}`;
+    memory.invoices.unshift({
+      customerId: order.customerId,
+      shown: { kind, number, issuedTime: new Date().toISOString(), amount, currency: order.currency, periodStartTime: null, url },
+    });
+    return { number, url };
+  };
+
   /**
-   * Makes an order's invoice as the shop knows of its payment, numbered as a new shop numbers them: the next number of its
-   * one series, with who bought and who sold as they are then. An order that cost nothing has none.
+   * An order's invoice, which the payment service makes as it is paid, numbered as a new shop's are: the next number of its one
+   * series. An order that cost nothing has none.
    */
   const issueInvoice = (order) => {
     if (order.invoice || order.price === 0) return;
-    const customer = [...memory.customers.values()].find((c) => c.customerId === order.customerId);
-    order.invoice = {
-      number: String(++memory.invoiceCount),
-      issuedTime: new Date().toISOString(),
-      customerEmail: customer?.email ?? SARA.email,
-      customerName: customer?.name ?? null,
-      sellerName: shop.name,
-      sellerDetails: 'Falcon VPN Ltd\n1 Sky Road, Dublin\nVAT IE1234567X',
-    };
+    const count = memory.invoices.filter((x) => x.shown.kind === 'Invoice').length;
+    order.invoice = addInvoice(order, 'Invoice', String(count + 1), order.price);
   };
 
   /** Moves a paid order on as time passes: AwaitingPayment, then Processing, then Delivered or Canceled. */
@@ -447,7 +449,9 @@ export async function startMock(options = {}) {
     issueInvoice(order);
     if (Date.now() < processingAt + switches.delivery) return order;
     if (switches.payment === 'cancel') {
+      // its money went back
       order.status = 'Canceled';
+      if (order.invoice) addInvoice(order, 'CreditNote', `${order.invoice.number}-CN-1`, -order.price);
       return order;
     }
     order.status = 'Delivered';
@@ -566,7 +570,7 @@ export async function startMock(options = {}) {
         memory.forgotten.clear();
         memory.customers.clear();
         memory.orders.length = 0;
-        memory.invoiceCount = 0;
+        memory.invoices.length = 0;
         memory.requests.clear();
         memory.grants.clear();
         memory.refreshTokens.clear();
@@ -811,17 +815,15 @@ ${body}
       return json(res, 200, orderAnswer(order));
     }
 
-    // the customer's paid orders with their invoices, a code's later terms too, the newest first
+    // the customer's invoices and credit notes, the newest first: the page token is how many came before
     if (route === 'GET /invoices') {
-      const before = url.searchParams.get('beforeOrderId');
+      for (const order of mine) settle(order);
       const asked = Number.parseInt(url.searchParams.get('count') ?? '', 10);
       const count = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 50) : 50;
-      const invoiced = mine
-        .map((order) => settle(order))
-        .filter((order) => order.invoice)
-        .sort((a, b) => b.invoice.issuedTime.localeCompare(a.invoice.issuedTime) || Number(b.invoice.number) - Number(a.invoice.number));
-      const start = before ? invoiced.findIndex((order) => order.orderId === before) + 1 : 0;
-      return json(res, 200, invoiced.slice(start, start + count).map(orderAnswer));
+      const start = Number.parseInt(url.searchParams.get('pageToken') ?? '0', 10);
+      const invoices = memory.invoices.filter((x) => x.customerId === customer.customerId).map((x) => x.shown);
+      const nextPageToken = start + count < invoices.length ? String(start + count) : null;
+      return json(res, 200, { invoices: invoices.slice(start, start + count), nextPageToken });
     }
 
     if (route === 'GET /orders') {
@@ -995,6 +997,18 @@ ${body}
         `<main><p class="tag">Mock payment page</p><h1>Your payment methods</h1><p>Visa ending in 4242</p>${
           isWebAddress(back) ? `<p><a href="${escapeHtml(back)}">Back to the shop</a></p>` : ''
         }</main>`,
+      );
+    }
+    // an invoice's page, for whoever has its address, in the shop's language there
+    if (parts[1] === 'invoices') {
+      const invoice = memory.invoices.find((x) => x.shown.number === parts[2])?.shown;
+      return page(
+        res,
+        invoice ? 200 : 404,
+        'Invoice (mock)',
+        `<main><p class="tag">Mock payment page, ${escapeHtml(url.searchParams.get('lang') ?? 'no language')}</p><h1>${
+          invoice ? `${escapeHtml(invoice.kind)} ${escapeHtml(invoice.number)}` : 'No such invoice'
+        }</h1></main>`,
       );
     }
     const order = memory.orders.find((o) => o.orderId === parts[1]);

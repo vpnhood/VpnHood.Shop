@@ -197,7 +197,7 @@
               <div class="facts__row">
                 <dt class="facts__name">{{ 'order.invoice' | t }}</dt>
                 <dd class="facts__value">
-                  <a class="link" [routerLink]="['/invoices', order.orderId]">{{ invoice }}</a>
+                  <a class="link" [href]="invoice.url" target="_blank" rel="noopener">{{ invoice.text }}</a>
                 </dd>
               </div>
             }

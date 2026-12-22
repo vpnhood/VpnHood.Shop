@@ -99,8 +99,8 @@ export class OrderPage {
       price: this.i18n.money(order.price, order.currency),
       date: this.i18n.date(order.createdTime),
       orderId: order.orderId,
-      // the link to its invoice, once it is paid for
-      invoice: order.invoice ? this.i18n.t('order.view_invoice', { number: order.invoice.number }) : null,
+      // the payment service's page of its invoice, once it is paid for
+      invoice: this.invoiceOf(order),
       months: order.months,
       expirationTime: order.expirationTime,
     };
@@ -111,6 +111,15 @@ export class OrderPage {
     const view = this.view();
     return view.kind === 'order' ? view : null;
   });
+
+  private invoiceOf(order: Order): { readonly text: string; readonly url: string | null } | null {
+    return order.invoice
+      ? {
+          text: this.i18n.t('order.view_invoice', { number: order.invoice.number }),
+          url: paymentPage(order.invoice.url, this.document.baseURI, this.i18n.language().code),
+        }
+      : null;
+  }
 
   /** When the code ends, as the code itself says: its time may have begun, or been moved, since the order. */
   protected readonly ends = computed(() => {

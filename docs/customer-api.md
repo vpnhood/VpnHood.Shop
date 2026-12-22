@@ -233,35 +233,45 @@ renewed. `409 order-no-code`: the order is not delivered.
 
 ## Invoices
 
-Every order that is paid has its invoice, made as it is paid, an order that gave a code more time too; an order that cost
-nothing has none. A shop numbers its invoices in one of two ways, which its seller chooses:
-
-- **one series for the shop:** `1`, `2`, `3`, in the order the orders are paid;
-- **a series for each customer:** a prefix of the customer's own, made by chance, and their invoices one after the other,
-  `K7Q4MX-0001`, `K7Q4MX-0002`: no number tells a customer how much the shop sells.
+Every order that is paid has its invoice, an order that gave a code more time too; an order that cost nothing has none. The
+payment service makes it as the order is paid, and a credit note where money of it goes back, and shows each on a page of its
+own, to read, print or save. An order names its invoice:
 
 ```json
 {
   "number": "K7Q4MX-0003",
-  "issuedTime": "2026-12-20T09:15:02Z",
-  "customerEmail": "sara@example.com",
-  "customerName": "Sara",
-  "sellerName": "Falcon VPN",
-  "sellerDetails": "Falcon VPN Ltd\n1 Sky Road, Dublin\nVAT IE1234567X"
+  "url": "https://pay.example.com/api/invoices/..."
 }
 ```
 
-- `number` is the invoice's number as it is printed: text, never a number to count with.
-- `issuedTime` is when it was made: as the order was paid.
-- `customerEmail`, `customerName`, `sellerName` and `sellerDetails` are who bought and who sold as they were then, whatever
-  the shop or its customer change later. `sellerDetails` is what the seller wrote for its invoices, a few lines parted by
-  `\n`: its legal name, address and tax number; null where it wrote nothing. `customerName` is null where the sign-in gave
-  none.
-- What was sold, its price and the day it was paid are the order's own: `productName`, `months`, `price`, `currency`,
-  `paidTime`.
+- `number` is the invoice's number as it is printed: text, never a number to count with. Its seller chooses one series for the
+  shop (`1`, `2`, `3`) or one for each customer, after a prefix made by chance (`K7Q4MX-0001`).
+- `url` is its page: whoever has the address can read it, and it never ends. Add `lang`, a language tag as `de` or `pt-BR`, for a page
+  in your shop's language, and `theme`, `light` or `dark`, for its look.
 
-`GET /api/shops/{shopId}/invoices?beforeOrderId=&count=` (the customer): their orders that have an invoice, a code's later
-terms too, the newest first, 50 at a time at most. `beforeOrderId` asks for the ones made before that order's.
+`GET /api/shops/{shopId}/invoices?pageToken=&count=` (the customer): what they were given in writing for their money, the newest
+first, 50 at a time at most.
+
+```json
+{
+  "invoices": [
+    {
+      "kind": "Invoice",
+      "number": "K7Q4MX-0003",
+      "issuedTime": "2026-12-20T09:15:02Z",
+      "amount": 29.99,
+      "currency": "USD",
+      "periodStartTime": null,
+      "url": "https://pay.example.com/api/invoices/..."
+    }
+  ],
+  "nextPageToken": null
+}
+```
+
+- `kind`: `Invoice`; `CreditNote` for money that went back, whose `amount` is below zero.
+- `nextPageToken` asks for the older ones, as `pageToken`; null at the end.
+- `503 shop-payment-unreachable`: the payment service doesn't answer now. An order still names its invoice.
 
 ## A code that renews by itself
 
