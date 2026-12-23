@@ -1160,6 +1160,29 @@ async function signInRefused() {
   await close(visit, { expect: [refusal(403)] });
 }
 
+/** The address the sign-in service sends a customer to whose sign-in ended away from the shop's tab. */
+async function signInStartedByTheService() {
+  const visit = await open();
+  const { page } = visit;
+
+  // no answer from the sign-in service: the page says so, and tries again on a press
+  await page.route('**/id/.well-known/**', (route) => route.abort());
+  await page.goto(`${shopUrl}/auth/sign-in?iss=https%3A%2F%2Felsewhere.example%2F`);
+  await page.locator('.status .button').waitFor();
+  check((await text(page, '.status__title')) !== 'Signing you in', 'A sign-in service that is away is said');
+  await page.unroute('**/id/.well-known/**');
+  await page.locator('.status .button').click();
+  await page.waitForURL(/\/id\/authorize/);
+
+  // nothing to press on the shop's side, and only its own sign-in service is asked, whatever issuer the address names
+  await page.goto(`${shopUrl}/auth/sign-in?iss=https%3A%2F%2Felsewhere.example%2F`);
+  await continueAsSara(page);
+  await plans(page);
+  await page.locator('.avatar').waitFor();
+  check(new URL(page.url()).pathname === '/', 'The customer is at the plans, signed in');
+  await close(visit, { expect: [/ERR_FAILED/] });
+}
+
 async function addressesThatLeadNowhere() {
   const visit = await open();
   const { page } = visit;
@@ -1556,6 +1579,7 @@ try {
   await step('sign-in: back to the page, a quiet renewal, a 401 leads to sign in again', signInAgain);
   await step('the picture of a customer: their initials where there is none, or it does not load', customersPicture);
   await step('sign-in refused: an email address that is not verified, a used answer', signInRefused);
+  await step('sign-in started by the sign-in service, as after a link in a mail', signInStartedByTheService);
   await step('addresses that lead nowhere: a page, a plan, an order', addressesThatLeadNowhere);
   await step('the currency switch and the language menu; Persian right to left', currencyAndLanguage);
   await step("the shop's own icon: in the bar and on the tab, another one where the system is dark", shopsIcon);

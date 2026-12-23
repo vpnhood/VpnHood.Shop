@@ -9,9 +9,12 @@ import { safeReturnPath, safeUrl } from '../security/safe-url';
 import { ShopStore } from '../shop/shop-store';
 import { readStored, store } from '../util/storage';
 
-/** The addresses the sign-in service sends the browser back to. A shop registers both there. */
+/** The addresses the sign-in service sends the browser back to. A shop registers them there. */
 export const SIGN_IN_CALLBACK = 'auth/callback';
 export const SIGNED_OUT = 'auth/signed-out';
+
+/** The address that starts a sign-in by itself, registered there too. */
+export const SIGN_IN_START = 'auth/sign-in';
 
 /** Who is signed in, for the top bar. Kept with the tokens: in the tab. */
 const CUSTOMER_KEY = 'shop.customer';

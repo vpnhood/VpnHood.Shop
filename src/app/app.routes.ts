@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { SIGNED_OUT, SIGN_IN_CALLBACK } from './core/auth/auth';
+import { SIGNED_OUT, SIGN_IN_CALLBACK, SIGN_IN_START } from './core/auth/auth';
 import { pageTitle } from './core/title';
 import { NotFoundPage } from './pages/not-found/not-found-page';
 import { PlansPage } from './pages/plans/plans-page';
@@ -35,6 +35,11 @@ export const routes: Routes = [
     path: SIGN_IN_CALLBACK,
     title: pageTitle('title.signing_in'),
     loadComponent: () => import('./pages/auth/sign-in-callback-page').then((m) => m.SignInCallbackPage),
+  },
+  {
+    path: SIGN_IN_START,
+    title: pageTitle('title.signing_in'),
+    loadComponent: () => import('./pages/auth/sign-in-start-page').then((m) => m.SignInStartPage),
   },
   {
     path: SIGNED_OUT,

@@ -138,10 +138,12 @@ takes it as `lang` (`core/order/payment-page.ts`). Their look follows the custom
 ## Sign-in
 
 The customers sign in at the shop's own sign-in service, which the API names: OpenID Connect, authorization code with
-PKCE, with the library `oidc-client-ts`. Register these two addresses for the shop's client there:
+PKCE, with the library `oidc-client-ts`. Register these addresses for the shop's client there:
 
 - `https://shop.example.com/auth/callback`: where the sign-in comes back to
 - `https://shop.example.com/auth/signed-out`: where a sign-out comes back to
+- `https://shop.example.com/auth/sign-in`: starts a sign-in by itself (`initiate_login_uri`). The service sends a customer
+  there whose sign-in ended away from the shop's tab, as by a link in a mail opened on a phone
 
 The tokens are kept in `sessionStorage`, so they go with the tab. The access token goes with the customer's calls; when
 it runs out, it is renewed quietly by the refresh token. A 401 from the API leads to the sign-in page and back to the
