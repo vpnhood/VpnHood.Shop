@@ -35,6 +35,13 @@ describe('nextPaymentTime', () => {
     ['2027-01-31', 1, '2027-02-27'],
     ['2027-03-01', 1, '2027-03-31'],
   ])('is a day before %s and %i months end', (now, months, next) => {
-    expect(nextPaymentTime(months, day(now)).toDateString()).toBe(day(next).toDateString());
+    expect(nextPaymentTime(months, null, day(now)).toDateString()).toBe(day(next).toDateString());
+  });
+
+  it.each([
+    ['2026-12-27', '2027-12-26'],
+    ['2026-12-01', '2027-12-18'],
+  ])('counts more time for a code from its end on %s, or from now where that has passed', (codeEnds, next) => {
+    expect(nextPaymentTime(12, day(codeEnds).toISOString(), day('2026-12-19')).toDateString()).toBe(day(next).toDateString());
   });
 });

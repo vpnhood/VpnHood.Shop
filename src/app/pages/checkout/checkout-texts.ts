@@ -31,7 +31,6 @@ const REFUSALS: Readonly<Record<string, WordKey>> = {
   'customer-payment-off': 'refusal.payment_off',
   'order-return-url-invalid': 'refusal.not_set_up',
   'price-not-found': 'refusal.no_price',
-  'order-renewals-unavailable': 'refusal.renewals_unavailable',
   'order-code-not-started': 'refusal.not_started',
   'order-paid-ahead': 'refusal.paid_ahead',
   'order-renews-already': 'refusal.renews_already',

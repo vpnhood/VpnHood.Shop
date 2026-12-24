@@ -8,7 +8,7 @@ const order = (status: OrderStatus): Order => ({
   termId: 'month',
   productName: 'Premium',
   months: 1,
-  renews: false,
+  renews: null,
   price: 4,
   currency: 'USD',
   status,
@@ -19,6 +19,7 @@ const order = (status: OrderStatus): Order => ({
   paymentUrl: status === 'AwaitingPayment' ? 'https://pay.example.com/1' : null,
   renewedOrderId: null,
   openRenewalId: null,
+  lastTermId: null,
   subscription: null,
 });
 

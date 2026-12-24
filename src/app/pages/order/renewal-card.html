@@ -5,8 +5,8 @@
         <h2 id="renewal-label" class="order__label">{{ 'renewal.title' | t }}</h2>
         @if (asking()) {
           <p role="status">{{ question() }}</p>
-        } @else if (stage === 'problem') {
-          <p class="notice notice--warning" role="alert">
+        } @else if (stage === 'problem' || stage === 'due') {
+          <p class="notice notice--warning" [attr.role]="stage === 'problem' ? 'alert' : 'status'">
             <shop-icon name="warning" />
             <span>{{ words() }}</span>
           </p>
@@ -32,8 +32,8 @@
           </button>
           <button type="button" class="button button--outline" (click)="keep()">{{ 'renewal.keep' | t }}</button>
         } @else if (stage === 'active' || stage === 'charging' || stage === 'problem') {
-          @if (stage === 'problem' && renewParams(); as params) {
-            <a class="button button--primary" routerLink="/" [queryParams]="params">{{ 'renewal.pay_now' | t }}</a>
+          @if (stage === 'problem' && renewLink(); as link) {
+            <a class="button button--primary" [routerLink]="link.path" [queryParams]="link.params">{{ 'renewal.pay_now' | t }}</a>
           }
           <button type="button" class="button button--outline" [attr.aria-disabled]="busy() !== null" (click)="openMethods()">
             @if (busy() === 'methods') {
@@ -51,8 +51,15 @@
           </button>
         } @else if (stage === 'waiting') {
           <a class="button button--outline" [routerLink]="['/orders', order().openRenewalId]">{{ 'renewal.open' | t }}</a>
-        } @else if (stage === 'by-hand') {
-          <a class="button button--outline" routerLink="/" [queryParams]="renewParams()">{{ 'renewal.renew' | t }}</a>
+        } @else if (renewLink(); as link) {
+          <a
+            class="button"
+            [class.button--primary]="stage === 'due'"
+            [class.button--outline]="stage !== 'due'"
+            [routerLink]="link.path"
+            [queryParams]="link.params"
+            >{{ 'renewal.renew' | t }}</a
+          >
         }
       </div>
     </div>

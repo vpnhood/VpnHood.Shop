@@ -29,14 +29,12 @@ export interface PlansShape {
   readonly terms: number;
   /** Whether a term of the first product has a promotion: its card is then a line higher. */
   readonly promotion: boolean;
-  /** Whether a term of the first product renews: each card then says so. */
-  readonly renews: boolean;
-  /** Whether the customer chooses between paying once and renewing: the switch stands above the cards. */
-  readonly choice: boolean;
+  /** Whether that promotion is over at some payment: its card then says what follows, in one line more. */
+  readonly later: boolean;
 }
 
 // One product with three terms is the common case, and what a first visit is drawn for.
-const USUAL_SHAPE: PlansShape = { several: false, terms: 3, promotion: false, renews: true, choice: true };
+const USUAL_SHAPE: PlansShape = { several: false, terms: 3, promotion: false, later: false };
 
 /** The shop the page is for: everything `GET /api/shops/{shopId}` says about it. */
 @Injectable({ providedIn: 'root' })
@@ -64,9 +62,6 @@ export class ShopStore {
     const chosen = this.chosenCurrency();
     return chosen && currencies.includes(chosen) ? chosen : (currencies[0] ?? null);
   });
-
-  /** The customer's word on the plans page: their code renews by itself. On until they turn it off, and for this visit. */
-  readonly autoRenew = signal(true);
 
   /** Asks the API for the shop. Also what "Try again" does. */
   load(): Promise<Shop | null> {
@@ -110,14 +105,13 @@ export class ShopStore {
 }
 
 function shapeOf(shop: Shop): PlansShape {
-  const terms = shop.products[0]?.terms ?? [];
+  const first = shop.products[0];
+  const prices = first?.terms.flatMap((term) => term.prices) ?? [];
   return {
     several: shop.products.length > 1,
-    // a length that is sold in both kinds is one card
-    terms: new Set(terms.map((term) => term.months)).size,
-    promotion: terms.some((term) => term.prices.some((price) => price.promotionLabel)),
-    renews: terms.some((term) => term.renews),
-    choice: shop.products.some((product) => new Set(product.terms.map((term) => term.renews)).size === 2),
+    terms: first?.terms.length ?? 0,
+    promotion: prices.some((price) => price.promotionLabel),
+    later: first?.canAutoRenew === true && prices.some((price) => price.steps.length > 1),
   };
 }
 
@@ -130,8 +124,7 @@ function readShape(): PlansShape {
       several: kept.several,
       terms: Math.min(Math.max(Math.round(kept.terms), 1), 6),
       promotion: kept.promotion === true,
-      renews: kept.renews === true,
-      choice: kept.choice === true,
+      later: kept.later === true,
     };
   } catch {
     return USUAL_SHAPE;

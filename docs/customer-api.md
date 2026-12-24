@@ -36,11 +36,11 @@ whatever SHOP does, a shop's own pages can do too.
       "nameTranslations": { "fa": "ویژه" },
       "description": "Every server, on up to 5 devices.",
       "descriptionTranslations": {},
+      "canAutoRenew": true,
       "terms": [
         {
           "termId": "01a2...",
           "months": 1,
-          "renews": false,
           "isFeatured": false,
           "prices": [
             {
@@ -48,7 +48,7 @@ whatever SHOP does, a shop's own pages can do too.
               "listPrice": 5.00,
               "price": 4.00,
               "monthlyPrice": 4.00,
-              "steps": [ { "price": 4.00, "termCount": 1 } ],
+              "steps": [ { "price": 4.00, "termCount": 1 }, { "price": 5.00, "termCount": null } ],
               "promotionLabel": "Launch: 20% off",
               "promotionLabelTranslations": {},
               "priorPrice": 5.00
@@ -77,8 +77,11 @@ whatever SHOP does, a shop's own pages can do too.
   `price` is what a new customer pays without a code; `listPrice` the price before a promotion; `promotionLabel` the
   promotion's own words, null without one; `priorPrice` is set when the price is a reduction announced to everyone: the
   lowest price of the 30 days before it, which the reduction is shown against.
-- `months`: how long the code works. `renews`: charged again at its end until the customer cancels; a term without it is
-  bought once. A product may have the same length in both kinds, each with its own price.
+- `months`: how long the code works. A product is sold for each length once.
+- `canAutoRenew`: whether a code of the product may renew by itself. The shop's page doesn't ask for it: the customer chooses
+  on the payment page. "Recurring Payment" charges them again before each term ends, until they cancel; "One-Time Payment"
+  is paid once, and the code ends with its term. Where no payment method can be kept, the payment page has the one payment
+  alone. False: every payment is a single one.
 - `steps`: what each payment is, as in "A price" below. A page shows what a renewal costs once an offer is over.
 
 `404 shop-not-found`: no such shop, or it is not open.
@@ -88,12 +91,12 @@ whatever SHOP does, a shop's own pages can do too.
 `POST /api/shops/{shopId}/quote` (anyone; with a customer's token the answer is that customer's own price)
 
 ```json
-{ "termId": "01a2...", "currency": "USD", "promotionCode": "NEWS-7ACR" }
+{ "termId": "01a2...", "currency": "USD", "promotionCode": "NEWS-7ACR", "renewedOrderId": null }
 ```
 
 ```json
 {
-  "currency": "USD", "listPrice": 5.00, "price": 4.00, "months": 1, "monthlyPrice": 4.00, "renews": true,
+  "currency": "USD", "listPrice": 5.00, "price": 4.00, "months": 1, "monthlyPrice": 4.00, "canAutoRenew": true,
   "steps": [ { "price": 4.00, "termCount": 1 }, { "price": 5.00, "termCount": null } ],
   "promotionId": "01a2...", "promotionLabel": "Launch: 20% off", "promotionLabelTranslations": {},
   "codeOutcome": "Applied", "priorPrice": null
@@ -106,10 +109,15 @@ whatever SHOP does, a shop's own pages can do too.
 `NotForThisPurchase`, `NotForThisBuyer`, `NotBetter`. A code that is not applied changes nothing else in the answer. A
 promotion code is taken in capital or small letters alike.
 
-`steps` are the prices term after term, for a term that renews: `termCount` terms at `price`, and null for every term
-from then on. A term that is bought once has one step.
+`steps` are the prices term after term, where the code can renew by itself: `termCount` terms at `price`, and null for every
+term from then on. Who pays once agrees to the first alone. Where the code can't renew by itself there is one step.
 
-Refusals: `404 term-not-found`, `400 currency-not-chosen`, `404 price-not-found`.
+`renewedOrderId` is the customer's order whose code is to run on with the purchase, as in an order below; left out, the
+price is a new code's. An offer gives a code as many terms as it says, whether the customer starts each payment or it is
+charged by itself, so the quote counts the ones this code has had.
+
+Refusals: `404 term-not-found`, `400 currency-not-chosen`, `404 price-not-found`, `404 order-not-found` (the order to renew
+is not this customer's, or nobody is signed in).
 
 ## The customer
 
@@ -148,15 +156,17 @@ Refusals of the sign-in: `400 sign-in-invalid` (the token is not the shop's, or 
 - `price`: the price the customer was shown. Another one by now is refused, and nothing is ordered.
 - `months`: how long the code works for that price, as the quote gave it, with the months an offer adds. Another length by
   now is refused as another price is. It may be left out.
-- `steps`: for a term that renews, every payment the customer was shown, as the quote (or the window) gave them. Others by
-  now are refused as another price is: nobody is charged later what they did not agree to. Left out for a term that is
-  bought once.
-- A term that renews is an agreement to be charged again: the page says so beside the button that pays, with each price
-  and how to cancel. The payment page keeps the method the customer pays with, and asks them nothing more.
+- `steps`: where `canAutoRenew` is true, every payment the customer was shown, as the quote (or the window) gave them,
+  however they will pay. Others by now are refused as another price is: nobody is charged later what they did not agree to.
+  Left out where it is false; a page that sends them then, or leaves them out where it is true, shows another offer than
+  the shop's, and is refused as well.
+- Before it leads to the payment page, a page says what each choice there means: charged again, with each price and how to
+  cancel, or paid once, with the day the code ends. The payment page keeps the method of a customer who chooses to be
+  charged again, and asks them nothing more.
 - `renewedOrderId`: the customer's order whose code is to run on with this purchase, for "Renew"; left out, a new code is
-  bought. Its term is one of the same product, in either kind: one that renews begins to renew the code by itself, and
-  one that is bought once ends a renewal that went on before. A code has one open renewal at a time: a new one closes the
-  payment page of an earlier one that was left unpaid.
+  bought. Its term is one of the same product. What the customer chooses on the payment page holds for the code from then
+  on: to be charged again begins its renewal by itself, and to pay once ends one that went on before. A code has one open
+  renewal at a time: a new one closes the payment page of an earlier one that was left unpaid.
 - `returnUrl`: where the payment page sends the customer back to; the order's id is appended to it. It is a page under
   the shop's own address, which the seller sets in VpnHood! SELLER (Shop, "Shop address"), without a question mark or a
   hash. A page on your own machine (`http://localhost:...`) is taken too, for building a shop's pages.
@@ -172,7 +182,7 @@ The answer is the order, waiting for its payment, with the address of the paymen
   "termId": "01a2...",
   "productName": "Premium",
   "months": 1,
-  "renews": true,
+  "renews": null,
   "price": 4.00,
   "currency": "USD",
   "status": "AwaitingPayment",
@@ -183,6 +193,7 @@ The answer is the order, waiting for its payment, with the address of the paymen
   "paymentUrl": "https://pay.example.com/...",
   "renewedOrderId": null,
   "openRenewalId": null,
+  "lastTermId": null,
   "subscription": null
 }
 ```
@@ -196,21 +207,23 @@ The answer is the order, waiting for its payment, with the address of the paymen
 | `Delivered` | the code is there |
 | `Canceled` | not paid in time, or the money went back before a code was made |
 
-- `paidTime` is when the order was paid; null before.
+- `paidTime` is when the order was paid; null before. `renews` is what its customer chose as they paid: true to be charged
+  again, false for once; null before, and false for an order that cost nothing, which has no payment page to choose on.
 - `invoice` is the order's invoice, from when it was paid: null before, and for an order that cost nothing (Invoices,
   below).
 - `expirationTime` is when the code ends; null before it is delivered, and for a code whose time starts at its first use.
 - `paymentUrl` is null once the order is paid or canceled.
 - `renewedOrderId` is set for an order that renews a code: the order that the code came with. `openRenewalId` is such an
   order by hand that still waits for its payment or for the code to run on, told with the code it renews.
+- `lastTermId` is the term that was last paid for the order's code, by hand or by itself: the one to offer for its next
+  payment. Null before the first one.
 - `subscription` says how the code is renewed by itself (below), and is null for a code that isn't.
 
 Refusals: `409 order-price-changed`, `409 order-not-offered` (the term is not sold any more, or, for a renewal, is one of
 another product), `409 request-id-used` (the id was used for another purchase), `503 order-not-available` (the shop can't
-deliver now: nothing was charged), `503 order-renewals-unavailable` (the shop can keep no payment method now, so nothing
-that renews is sold: offer a term that is bought once), `409 order-too-many` (more new orders in a few minutes than a person
-places: one that waits can still be paid), `409 customer-payment-off` (the shop takes no online payment from this customer:
-its support says how they can pay), `400 order-return-url-invalid` (`returnUrl` is not under the shop's address).
+deliver now: nothing was charged), `409 order-too-many` (more new orders in a few minutes than a person places: one that
+waits can still be paid), `409 customer-payment-off` (the shop takes no online payment from this customer: its support says
+how they can pay), `400 order-return-url-invalid` (`returnUrl` is not under the shop's address).
 
 Refusals of a renewal, nothing charged: `409 order-code-not-started` (the code has no end yet: its time starts at its first
 use), `409 order-paid-ahead` (more than the term's length is left already), `409 order-renews-already` (it renews by
@@ -275,9 +288,16 @@ first, 50 at a time at most.
 - `nextPageToken` asks for the older ones, as `pageToken`; null at the end.
 - `503 shop-payment-unreachable`: the payment service doesn't answer now. An order still names its invoice.
 
+## A code that was paid once
+
+It works until `expirationTime`, and nothing is charged by itself. No order waits for its next term: a page tells the
+customer that it is due, as VpnHood! SHOP does in the code's last 7 days, and leads to the checkout of `lastTermId`. There
+they see that day's price, and place an order with `renewedOrderId`. The same code runs on from the day it would have ended,
+or from the payment where it has ended before.
+
 ## A code that renews by itself
 
-An order of a term that renews has its `subscription` once its code is delivered:
+An order whose customer chose to be charged again has its `subscription` once its code is delivered:
 
 ```json
 {
@@ -304,7 +324,7 @@ An order of a term that renews has its `subscription` once its code is delivered
   the payment service's page (below).
 - `hasPaymentProblem`: the payment method was refused, or the customer keeps none any more. It is tried again at
   `nextChargeTime`, four times in all. The customer can change their method, or pay by hand: an order with
-  `renewedOrderId`, which begins the renewal anew.
+  `renewedOrderId`, whose payment page asks anew whether to charge them again.
 
 `POST /api/shops/{shopId}/orders/{orderId}/subscription/cancel` (the customer): nothing more is charged. A payment that is
 under way is the last.

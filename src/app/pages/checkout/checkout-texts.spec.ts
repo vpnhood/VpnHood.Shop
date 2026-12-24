@@ -25,7 +25,6 @@ describe('refusalText', () => {
 
   it("has words of its own for each refusal of a code's renewal", () => {
     const codes = [
-      'order-renewals-unavailable',
       'order-code-not-started',
       'order-paid-ahead',
       'order-renews-already',

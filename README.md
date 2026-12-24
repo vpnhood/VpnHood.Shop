@@ -36,7 +36,7 @@ npm start        # the shop on http://localhost:4310
 ```
 
 Open <http://localhost:4310>. The mock plays the whole API in memory, with a sign-in page ("Continue as Sara") and a
-payment page ("Pay" and "Cancel") of its own. The code `WELCOME` gives 10% off.
+payment page ("Recurring Payment", "One-Time Payment" and "Cancel") of its own. The code `WELCOME` gives 10% off.
 
 <http://localhost:4311/mock> has the mock's switches for the unhappy paths: a price that changes, an order that is
 canceled, a shop that is not there, a slow answer, and more. The same switches can be set as it starts, as
@@ -122,15 +122,19 @@ in English.
 
 ## What renews
 
-A seller sells each length as one that renews, as one that is paid once, or as both. The page follows:
+A seller says of each product whether its codes may renew by themselves. The shop never asks the customer: they choose on
+the payment page, where they see which ways to pay can be kept.
 
-- With both, the plans have the switch "Renew automatically", on from the start, and so does the checkout. Off, the same
-  lengths are paid once at their own prices.
-- Each card says what is charged later. The checkout says it again above the button that pays: today's price, each later
-  one, the day of the next payment, and how to cancel.
+- The plans say that it is chosen there, and a card under an offer says what a later term costs.
+- The checkout says what each of the payment page's two buttons does, right above its own: Recurring Payment, with today's
+  price, each later one, the day of the next payment and how to cancel, and One-Time Payment, with nothing charged later. A
+  payment page that can keep no payment method has one payment alone, and the checkout says that it may be so.
 - A code's own page has its renewal: the next payment and its day, "Payment method" (the payment service's own page) and
   "Cancel renewal". A refused payment method stands first there, with a way to pay at once.
-- A code that does not renew has "Renew": more time is bought for it, and it stays the same code.
+- A code that does not renew by itself has "Renew": more time is bought for it, and it stays the same code. In its last 7
+  days (`core/order/renewal-due.ts`) its page and My codes say that it ends soon. "Renew" leads to the length that was
+  last paid.
+- Where a product's codes may not renew, the checkout says that it is one payment.
 
 The payment service's pages, where an order is paid and a payment method changed, open in the shop's language: their link
 takes it as `lang` (`core/order/payment-page.ts`). Their look follows the customer's device, as the shop's does.
@@ -254,6 +258,8 @@ The walk (`tools/walk.mjs`) drives the built shop in a real browser over the moc
 once: `npx playwright install chromium`.
 
 - It buys a code as a customer does: the plans, the code `WELCOME`, sign in, pay, the code shown, My codes, its invoice, sign out.
+- It has a code renew by itself, as is chosen on the payment page, and stops it; and it pays once for another, and renews that
+  one by hand in its last days.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.
@@ -262,7 +268,8 @@ once: `npx playwright install chromium`.
 
 The Persian in the pictures is a few test lines, `tools/fixtures`: the real texts are written by hand in
 `src/dictionary`. `npm run walk -- --out pictures` chooses where the pictures go; `--only refused` runs the steps with
-that word in their name; `--no-pictures` runs the checks alone; `--port 4320` serves the built shop on another port.
+that word in their name; `--no-pictures` runs the checks alone; `--port 4320` serves the built shop on another port, and
+`--mock-port 4321` the mock.
 
 ## The code
 

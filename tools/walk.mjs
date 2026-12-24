@@ -7,13 +7,15 @@
  *   npm run walk -- --only refused                only the steps whose name has the word
  *   npm run walk -- --no-pictures                 the checks alone
  *   npm run walk -- --port 4320                   the built shop on another port than 4310
+ *   npm run walk -- --mock-port 4321              the mock on another port than 4311
  *   npm run walk -- --dev                         over a running "npm start" instead of the build (stop "npm run mock" first)
  *
  * It buys a code as a customer does (plans, the code WELCOME, sign in, pay, the code shown, My codes), has one renew by
- * itself and stops it, renews one by hand, goes down the unhappy paths, and takes a picture of every page: light and dark, a phone's width and a desktop's, English and
- * Persian (a few test lines, tools/fixtures). Every look at a page also checks that the page is no wider than the
- * screen, that its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log
- * that a step did not ask for fails the walk.
+ * itself, as is chosen on the payment page, and stops it, pays once for another and renews it by hand, goes down the
+ * unhappy paths, and takes a picture of every page: light and dark, a phone's width and a desktop's, English and Persian
+ * (a few test lines, tools/fixtures). Every look at a page also checks that the page is no wider than the screen, that
+ * its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log that a step did
+ * not ask for fails the walk.
  *
  * It needs Playwright's own Chromium once: npx playwright install chromium
  */
@@ -31,6 +33,7 @@ const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : u
 const only = option('--only');
 const withPictures = !args.includes('--no-pictures');
 const overDevServer = args.includes('--dev');
+const mockPort = option('--mock-port') ? Number(option('--mock-port')) : undefined;
 const out = resolve(option('--out') ?? join(tmpdir(), 'vpnhood-shop-walk'));
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -105,14 +108,12 @@ function translateSample() {
   for (const [code, label] of Object.entries(PERSIAN_SHOP.codes)) mock.codes[code].labelTranslations = { fa: label };
 }
 
-const termOf = (productName, months, renews = false) =>
-  mock.shop.products
-    .find((product) => product.name === productName)
-    .terms.find((term) => term.months === months && (term.renews === true) === renews).termId;
+const termOf = (productName, months) =>
+  mock.shop.products.find((product) => product.name === productName).terms.find((term) => term.months === months).termId;
 
-/** A day so many months from now, less some days, as the shop's pages write it. */
-function dayIn(months, daysBefore = 0) {
-  const day = new Date();
+/** A day so many months from now, or from another time, less some days, as the shop's pages write it. */
+function dayIn(months, daysBefore = 0, from = Date.now()) {
+  const day = new Date(from);
   day.setUTCMonth(day.getUTCMonth() + months);
   day.setUTCDate(day.getUTCDate() - daysBefore);
   return day.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
@@ -158,6 +159,7 @@ async function open({ size = PHONE, scheme = 'light', language = 'en', folder = 
       }
     }, language);
   }
+  await leadToTheMock(context);
   // the test lines stand in for the dictionary's Persian
   await context.route('**/dictionary/fa.json', (route) => route.fulfill({ contentType: 'application/json', body: PERSIAN_WORDS }));
 
@@ -173,6 +175,13 @@ async function open({ size = PHONE, scheme = 'light', language = 'en', folder = 
     if (/^https?:/.test(url) && !origins.includes(new URL(url).origin)) visit.elsewhere.add(url);
   });
   return visit;
+}
+
+/** The build's own settings name the mock's usual port: a mock on another one is named to the browser instead. */
+async function leadToTheMock(context) {
+  if (!mockPort) return;
+  const settings = { apiUrl: mock.url, shopId: mock.shop.shopId };
+  await context.route('**/shop.config.json', (route) => route.fulfill({ json: settings }));
 }
 
 /** Ends a visit. The browser's log may hold only the errors the step asked for. */
@@ -375,10 +384,11 @@ async function pictureLoads(picture) {
   check(drawn, 'The picture is drawn');
 }
 
-/** On the mock's payment page: pays or cancels, and comes back to the order's page. */
+/** On the mock's payment page: 'pay' by its one button, 'recurring' or 'once' where it has two, or 'cancel'. Back is the order's page. */
 async function atPaymentPage(page, action) {
   await page.waitForURL(/\/pay\//);
-  await page.locator(action === 'pay' ? 'form[action$="/pay"] button' : 'form[action$="/cancel"] button').click();
+  const button = { pay: 'form[action$="/pay"] button', cancel: 'form[action$="/cancel"] button' }[action];
+  await page.locator(button ?? `form[action$="/pay"] button[value="${action}"]`).click();
   await page.waitForURL((url) => onShop(url) && url.pathname.startsWith('/orders/'));
 }
 
@@ -544,71 +554,61 @@ async function happyPath() {
   await close(visit);
 }
 
-/** A code that renews by itself: chosen, agreed to with its prices, shown with its next payment, stopped and begun again. */
+/** A code that renews by itself: said before with its prices, chosen on the payment page, shown with its next payment, stopped and begun again. */
 async function renewsByItself() {
-  mock.set('terms', 'both');
+  mock.set('autoRenew', 'choice');
   mock.set('delivery', 0);
   const visit = await open({ folder: 'renewal' });
   const { page } = visit;
   const after = () => page.locator('.product').first().locator('.term__after').allInnerTexts();
+  const choices = () => page.locator('.agree__choices > div').allInnerTexts();
 
-  // the plans: on from the start, with what it costs later on each card
+  // the plans: one card for a length, with what it costs once an offer is over, and where renewing is chosen
   await page.goto(shopUrl);
   await plans(page);
-  const choice = page.locator('.plans__choice .switch__input');
-  check(await choice.isChecked(), 'Renewing is chosen from the start');
-  check((await text(page, '.term .price')) === '$4.00', 'The first card has the price of the length that renews');
+  check((await page.locator('input[type="checkbox"]').count()) === 0, 'The shop itself asks nothing about renewing');
   check(
-    (await after()).join(' | ') ===
-      'Renews at $4.00 a month until you cancel. | Renews at $11.00 every 3 months until you cancel. | Then $36.00 every 12 months until you cancel.',
-    `Each card says what is paid later: ${(await after()).join(' | ')}`,
+    (await after()).join(' | ') === 'Then $42.00 every 12 months.',
+    `The card of the offer says what follows: ${(await after()).join(' | ')}`,
   );
-  check((await text(page, '.term--featured .price')) === '$28.80', 'The best pick stays the same length, at its own price');
-  check((await text(page, '.product__note')).startsWith('We charge you again at the end of each term'), 'What renewing means is said');
+  check((await text(page, '.product__note')).startsWith('You choose on the payment page:'), 'Where it is chosen is said');
   await look(visit, 'plans');
 
-  // turned off, the same lengths are paid once
-  await choice.click();
-  await page.locator('.term .price', { hasText: '$5.00' }).waitFor();
-  check((await after()).length === 0, 'A length that is paid once says nothing of later');
-  check((await text(page, '.product__note')) === 'You pay once. Nothing renews by itself.', 'and the page says so once');
-  await look(visit, 'plans-once');
-  await choice.click();
-
-  // the checkout: what is agreed to stands right above the button that pays, and can still be changed
+  // the checkout: what each choice on the payment page charges stands right above the button that leads there
   await page.locator('a.term__action').first().click();
   await page.locator('.agree').waitFor();
-  check((await text(page, '.agree')).startsWith('You pay $4.00 today, then $4.00 a month until you cancel.'), 'The prices are agreed to');
-  check((await text(page, '.agree__more')).includes(`The next payment is on ${dayIn(1, 1)},`), 'and the day of the next payment');
-  check((await text(page, '.agree__more')).includes('You can change it or cancel at any time in My codes.'), 'and how it is stopped');
-  const atCheckout = page.locator('.card .switch__input');
-  await atCheckout.click();
-  await page.locator('.totals__row--total .price', { hasText: '$5.00' }).waitFor();
-  check((await page.locator('.agree').count()) === 0, 'What is paid once is no agreement');
-  check(page.url().endsWith(termOf('Premium', 1)), 'The address names the length that is chosen');
-  await atCheckout.click();
-  await page.locator('.totals__row--total .price', { hasText: '$4.00' }).waitFor();
+  const [recurring, once] = await choices();
+  check(recurring.startsWith('Recurring Payment\n'), `The first choice is named as its button is: ${recurring}`);
+  check(recurring.includes('You pay $5.00 today, then $5.00 a month until you cancel.'), 'It says every price');
+  check(recurring.includes(`If you pay today, the next payment is on ${dayIn(1, 1)},`), 'and the day of the next payment');
+  check(recurring.includes('You can change it or cancel at any time in My codes.'), 'and how it is stopped');
+  check(once.startsWith('One-Time Payment\n'), `The second one too: ${once}`);
+  check(once.includes('You pay $5.00 today, and nothing is charged later.'), 'It says that nothing follows');
+  check(
+    (await text(page, '.agree > .agree__more')).startsWith('Not every payment method can renew'),
+    'and why the first may be missing there',
+  );
   await look(visit, 'checkout');
 
-  // an offer is for the first payment: the agreement has both prices
-  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12, true)}`);
+  // an offer is for the first payment: both prices are said
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
   await page.locator('.agree').waitFor();
   check(
-    (await text(page, '.agree')).startsWith('You pay $28.80 today, then $36.00 every 12 months until you cancel.'),
+    (await choices())[0].includes('You pay $33.60 today, then $42.00 every 12 months until you cancel.'),
     'A lower first price does not hide the next one',
   );
 
-  // the sign-in comes back to the length that was chosen
-  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1, true)}`);
+  // the sign-in comes back to the length that was chosen, and the payment page has the two buttons
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
   await payButton(page).click();
   await continueAsSara(page);
   await page.locator('.pay__who').waitFor();
   await toPaymentPage(page);
-  await atPaymentPage(page, 'pay');
+  await atPaymentPage(page, 'recurring');
   await page.locator('.renewal').waitFor();
-  check((await text(page, '.order__life')) === `It works until ${dayIn(1)}.`, 'A code that renews has an end from the start');
+  check((await text(page, '.order__life')) === `It works until ${dayIn(1)}.`, 'A code that can renew has an end from the start');
   const words = () => text(page, '.renewal p');
-  check((await words()) === `It renews automatically. The next payment is $4.00 on ${dayIn(1, 1)}.`, `The page says: ${await words()}`);
+  check((await words()) === `It renews automatically. The next payment is $5.00 on ${dayIn(1, 1)}.`, `The page says: ${await words()}`);
   await look(visit, 'code');
 
   // the payment method is the payment service's to show
@@ -637,7 +637,7 @@ async function renewsByItself() {
   await page.locator('.order-row__meta', { hasText: 'Renews on' }).waitFor();
   await look(visit, 'my-codes');
 
-  // the payment method is refused: the page says so, and the next term is paid by hand with another one
+  // the payment method is refused: the page says so, and leads to the checkout of the same length, to pay by hand with another one
   mock.set('renewal', 'refused');
   await page.reload();
   await page.locator('a.order-row .pill', { hasText: 'Payment refused' }).waitFor();
@@ -647,47 +647,51 @@ async function renewsByItself() {
   await look(visit, 'refused');
   const digits = (await page.locator('.code__group').allInnerTexts()).join('');
   await action('Pay now').click();
-  await plans(page);
-  await page.locator('a.term__action').first().click();
   await page.locator('.pay__who').waitFor();
-  check((await text(page, '.agree__more')).startsWith("The next payment is when your code's time ends"), 'The new time follows the old');
+  check(page.url().includes(`/checkout/${termOf('Premium', 1)}?renew=`), `Paying by hand begins with the same length: ${page.url()}`);
+  // the new time follows the old one
+  await page.locator('.agree', { hasText: `If you pay today, the next payment is on ${dayIn(2, 1)},` }).waitFor();
   await toPaymentPage(page);
   mock.set('renewal', 'ok');
-  await atPaymentPage(page, 'pay');
+  await atPaymentPage(page, 'recurring');
   await page.locator('h1.order__title', { hasText: 'Your code runs on' }).waitFor();
   await page.locator('.code__group').first().waitFor();
   check((await page.locator('.code__group').allInnerTexts()).join('') === digits, 'It is the same code');
   check((await text(page, '.order__life')) === `It works until ${dayIn(2)}.`, 'and it runs a month longer');
 
-  // the bank takes its time, and the shop can keep no method for a while
+  // the bank takes its time
   mock.set('renewal', 'charging');
   await page.reload();
   await page.locator('.renewal p', { hasText: 'The next payment is under way.' }).waitFor();
-  mock.set('order', 'no-renewals');
-  await page.goto(`${shopUrl}/checkout/${termOf('Family', 1, true)}`);
-  await page.locator('.pay__who').waitFor();
-  await payButton(page).click();
-  await page.locator('.pay .notice--danger', { hasText: "This plan can't renew automatically right now" }).waitFor();
 
   // what is paid later changes while the customer reads, and today's price stays: nothing is ordered, and the page says it anew
-  mock.set('order', 'ok');
-  const yearly = mock.shop.products[0].terms.find((term) => term.renews && term.months === 12);
+  const yearly = mock.shop.products[0].terms.find((term) => term.months === 12);
   await page.goto(`${shopUrl}/checkout/${yearly.termId}`);
   await page.locator('.pay__who').waitFor();
   await page.locator('.totals[aria-busy="false"]').waitFor();
   const before = mock.orders.length;
-  yearly.list.USD = 48;
+  yearly.list.USD = 56;
   mock.shop.launch.off = 0.4;
   await payButton(page).click();
   await page.locator('.pay .notice--danger', { hasText: 'The price has changed.' }).waitFor();
-  await page.locator('.agree', { hasText: 'You pay $28.80 today, then $48.00 every 12 months until you cancel.' }).waitFor();
-  check(mock.orders.length === before, 'Nothing was ordered at payments that were not agreed to');
-  await close(visit, { expect: [refusal(503), refusal(409)] });
+  await page.locator('.agree', { hasText: 'You pay $33.60 today, then $56.00 every 12 months until you cancel.' }).waitFor();
+  check(mock.orders.length === before, 'Nothing was ordered at payments that were not shown');
+
+  // a term that an offer gives away has no payment page: nothing to choose, nothing charged, and the code is there at once
+  mock.shop.launch.off = 1;
+  await page.goto(`${shopUrl}/checkout/${yearly.termId}`);
+  await page.locator('.agree', { hasText: 'You pay nothing today, and nothing is charged later.' }).waitFor();
+  check((await page.locator('.agree__choices').count()) === 0, 'There is no choice to make');
+  await look(visit, 'checkout-free');
+  await payButton(page).click();
+  await page.waitForURL((url) => onShop(url) && url.pathname.startsWith('/orders/'));
+  await page.locator('.renewal p', { hasText: 'It does not renew by itself.' }).waitFor();
+  await close(visit, { expect: [refusal(409)] });
 }
 
-/** A code that was bought once: more time is bought for it, and it stays the same code. */
+/** A code that was paid for once: its next term is its customer's to pay, by hand, and it stays the same code. */
 async function renewedByHand() {
-  mock.set('terms', 'both');
+  mock.set('autoRenew', 'off');
   mock.set('delivery', 0);
   const visit = await open({ folder: 'renewal' });
   const { page } = visit;
@@ -695,40 +699,61 @@ async function renewedByHand() {
   await page.goto(shopUrl);
   await plans(page);
   await signIn(page);
-  const buyOnce = async () => {
-    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  const buy = async (months, how) => {
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', months)}`);
     await page.locator('.pay__who').waitFor();
     await toPaymentPage(page);
-    await atPaymentPage(page, 'pay');
+    await atPaymentPage(page, how);
     await page.locator('.code').waitFor();
     return new URL(page.url()).pathname.split('/').at(-1);
   };
 
-  // a code whose time has not begun has nothing to renew, and an address that asks for it is answered in words
-  const unused = await buyOnce();
+  // of a product that can't renew, a code's time begins at its first use: it has nothing to renew before, and an address that asks for it
+  // is answered in words
+  const unused = await buy(1, 'pay');
   check((await page.locator('.renewal').count()) === 0, 'A code that was not used yet offers no renewal');
   await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}?renew=${unused}`);
   await page.locator('.pay__who').waitFor();
+  check((await page.locator('.agree').count()) === 0, 'Where nothing can renew by itself, no choice is told');
   await payButton(page).click();
   await page.locator('.pay .notice--danger', { hasText: 'This code has no end yet' }).waitFor();
 
-  // one with an end: the plans of its own product alone
-  mock.set('expiry', 'dated');
-  const bought = await buyOnce();
+  // of one that can, whoever pays once has an end too; the payment page of a shop that can keep no payment method has one button
+  mock.set('autoRenew', 'no-methods');
+  const bought = await buy(12, 'pay');
   const digits = (await page.locator('.code__group').allInnerTexts()).join('');
+  check((await text(page, '.order__life')) === `It works until ${dayIn(12)}.`, 'It has an end from the start');
   await page.locator('.renewal p', { hasText: 'It does not renew by itself.' }).waitFor();
   await look(visit, 'by-hand');
+
+  // in its last days its next term is due: said in the list, and on its page with the way to pay it
+  mock.set('autoRenew', 'choice');
+  mock.act('near-codes');
+  await page.locator('.top-link').click();
+  await page.locator('a.order-row .pill', { hasText: 'Ends soon' }).first().waitFor();
+  await look(visit, 'my-codes-due');
+  await page.goto(`${shopUrl}/orders/${bought}`);
+  await page.locator('.renewal .notice--warning', { hasText: 'Your code ends on' }).waitFor();
+  await look(visit, 'due');
   await action('Renew').click();
+  await page.locator('.pay__who').waitFor();
+  await page.locator('.totals[aria-busy="false"]').waitFor();
+  check(page.url().includes(`/checkout/${termOf('Premium', 12)}?renew=${bought}`), 'Renewing begins with the length that was paid last');
+  check((await text(page, 'h1')) === 'Renew your code', 'The checkout is for the code');
+  check((await page.locator('.pay__note').last().innerText()) === 'You pay on the payment page. Then your code runs on.', 'and says so');
+  check((await text(page, '.totals__row--total .price')) === '$42.00', 'An offer for the first term is not for the second');
+  const ends = mock.orders.find((order) => order.orderId === bought).expirationTime;
+  await page.locator('.agree', { hasText: `the next payment is on ${dayIn(12, 1, ends)},` }).waitFor();
+  await look(visit, 'renew-checkout');
+
+  // another length: the plans of its own product alone
+  await page.locator('.pay__back').click();
   await plans(page);
   check((await text(page, '.plans__title')) === 'Renew your code', 'The plans are for the code');
   check((await page.locator('.product').count()) === 1, 'and of its product alone');
   await look(visit, 'renew-plans');
-  await page.locator('.plans__choice .switch__input').click();
   await page.locator('a.term__action').first().click();
   await page.locator('.pay__who').waitFor();
-  check((await text(page, 'h1')) === 'Renew your code', 'The checkout is for the code too');
-  check((await page.locator('.pay__note').last().innerText()) === 'You pay on the payment page. Then your code runs on.', 'and says so');
-  await look(visit, 'renew-checkout');
 
   // left unpaid, it waits with the code
   await toPaymentPage(page);
@@ -740,20 +765,21 @@ async function renewedByHand() {
   await page.locator('a.order-row').first().click();
   await action('Continue').click();
   await page.locator('.order__actions .button', { hasText: 'Pay now' }).click();
-  await atPaymentPage(page, 'pay');
+  await atPaymentPage(page, 'once');
   await page.locator('h1.order__title', { hasText: 'Your code runs on' }).waitFor();
   await page.locator('.code__group').first().waitFor();
   check((await page.locator('.code__group').allInnerTexts()).join('') === digits, 'It is the same code');
-  check((await text(page, '.order__life')) === `It works until ${dayIn(2)}.`, 'It runs on from its old end');
+  await page.locator('.renewal p', { hasText: 'It does not renew by itself.' }).waitFor();
   await look(visit, 'renewed');
 
-  // once it has ended it is renewed all the same
+  // once it has ended it is renewed all the same, and begins with the month that was paid last
   mock.act('end-codes');
   await page.goto(`${shopUrl}/orders`);
   await page.locator('a.order-row .pill', { hasText: 'Ended' }).first().waitFor();
   await look(visit, 'ended');
   await page.goto(`${shopUrl}/orders/${bought}`);
-  await action('Renew').waitFor();
+  await action('Renew').click();
+  await page.waitForURL((url) => url.pathname.endsWith(`/checkout/${termOf('Premium', 1)}`));
   await close(visit, { expect: [refusal(409)] });
 }
 
@@ -1019,8 +1045,8 @@ async function slowAnswer() {
     return { shapes, before, after: await firstCardTop(page) };
   };
 
-  // the common case, one product in both kinds, on a first visit: the plans come where their shapes stood
-  mock.set('terms', 'both');
+  // the common case, one product whose codes can renew, on a first visit: the plans come where their shapes stood
+  mock.set('autoRenew', 'choice');
   mock.set('delay', 1500);
   mock.shop.products = mock.shop.products.slice(0, 1);
   const first = await open();
@@ -1432,6 +1458,7 @@ async function rightLookFromTheFirstFrame() {
   for (const scheme of ['dark', 'light']) {
     for (const path of ['/', `/checkout/${termOf('Premium', 12)}`]) {
       const context = await browser.newContext({ viewport: PHONE, colorScheme: scheme });
+      await leadToTheMock(context);
       const page = await context.newPage();
       // The style sheet and the scripts come late, as on a slow line: the page's start stands long enough to be seen.
       await page.route(/\.css($|\?)/, async (route) => {
@@ -1463,7 +1490,7 @@ async function rightLookFromTheFirstFrame() {
 
 /** Every page, as one kind of visitor sees it: a picture of each. */
 async function pictures(variant) {
-  mock.set('terms', 'both');
+  mock.set('autoRenew', 'choice');
   if (variant.language === 'fa') translateSample();
   const visit = await open(variant);
   const { page } = visit;
@@ -1493,7 +1520,7 @@ async function pictures(variant) {
 
   mock.set('delivery', 3_600_000);
   await page.locator('.order__actions .button').click();
-  await atPaymentPage(page, 'pay');
+  await atPaymentPage(page, 'once');
   await page.locator('.order__head .spinner').waitFor();
   await page.locator('.order__actions').waitFor({ state: 'detached' });
   await shot('07-order-processing');
@@ -1501,12 +1528,12 @@ async function pictures(variant) {
   await page.locator('.code').waitFor();
   await shot('08-order-code');
 
-  // a code that renews by itself: the agreement, and how it is shown after
-  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12, true)}`);
+  // a code that renews by itself: what is said of it before, and how it is shown after
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
   await page.locator('.pay__who').waitFor();
   await shot('08-checkout-renewing');
   await toPaymentPage(page);
-  await atPaymentPage(page, 'pay');
+  await atPaymentPage(page, 'recurring');
   await page.locator('.renewal').waitFor();
   await shot('08-order-renewing');
 
@@ -1577,8 +1604,8 @@ async function pictures(variant) {
 
 let shop;
 try {
-  // the steps on renewals turn to both kinds themselves
-  mock = await startMock({ log: false, switches: { terms: 'once' } });
+  // the steps on renewals turn on themselves that a code can renew
+  mock = await startMock({ port: mockPort, log: false, switches: { autoRenew: 'off' } });
   if (overDevServer) shopUrl = 'http://localhost:4310';
   else {
     const newer = newerThanTheBuild();
@@ -1591,8 +1618,14 @@ try {
   console.log(`The shop is on ${shopUrl}, the mock on ${mock.url}${withPictures ? `, the pictures go to ${out}` : ''}\n`);
 
   await step('the plans, the code WELCOME, sign in, pay, the code shown, My codes, sign out', happyPath);
-  await step('a code that renews by itself: the choice, the agreement, its next payment, canceled and begun again', renewsByItself);
-  await step('a code renewed by hand: the same code runs on, an unpaid renewal waits with it', renewedByHand);
+  await step(
+    'a code that renews by itself: what is said before, the choice on the payment page, its next payment, canceled and begun again',
+    renewsByItself,
+  );
+  await step(
+    'a code that was paid once: its next term is due in its last days, the same code runs on, an unpaid renewal waits with it',
+    renewedByHand,
+  );
   await step("promotion codes: every outcome in the page's own words", promotionCodes);
   await step('a refused price: said beside the button, and the button works again', refusedPrice);
   await step("refused orders: the shop can't deliver, the plan is not sold; a double click orders once", refusedOrders);
@@ -1629,7 +1662,7 @@ try {
   failures.push('the start');
   console.error(
     error.code === 'EADDRINUSE'
-      ? 'Port 4310 or 4311 is in use. Stop "npm start" and "npm run mock" first; or keep "npm start" and run the walk with --dev.'
+      ? `Port ${error.port} is in use. Stop "npm start" and "npm run mock" first, or name other ports with --port and --mock-port; or keep "npm start" and run the walk with --dev.`
       : error.message,
   );
 } finally {

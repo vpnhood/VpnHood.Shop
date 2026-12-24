@@ -1,4 +1,5 @@
 import { Order } from '../../core/api/models';
+import { isRenewalDue } from '../../core/order/renewal-due';
 
 /** Where a code's renewal stands, as its page shows it. */
 export type RenewalStage =
@@ -14,6 +15,8 @@ export type RenewalStage =
   | 'last'
   /** It does not renew by itself: more time is bought by hand. */
   | 'by-hand'
+  /** The same, and it ends in a few days: its next term is to be paid now. */
+  | 'due'
   /** More time was asked for by hand, and is not here yet. */
   | 'waiting';
 
@@ -37,5 +40,6 @@ export function renewalStage(
     if (subscription.isCharging) return 'last';
     if (new Date(subscription.paidUntilTime).getTime() > now) return 'canceled';
   }
-  return ends ? 'by-hand' : null;
+  if (!ends) return null;
+  return isRenewalDue(ends, now) ? 'due' : 'by-hand';
 }

@@ -7,7 +7,7 @@
  *
  * Beside the API it plays the two services a real shop has around it:
  *   /id    a sign-in service (OpenID Connect, authorization code with PKCE) with one customer, Sara
- *   /pay   a payment page with "Pay" and "Cancel"
+ *   /pay   a payment page with "Recurring Payment" and "One-Time Payment", or "Pay" alone, and "Cancel"
  *
  * The switches for the unhappy paths are set on the /mock page, by MOCK_<NAME> in the environment
  * (MOCK_DELAY=1500, MOCK_SHOP=closed), or in code through what startMock() returns.
@@ -34,14 +34,15 @@ export const SWITCHES = [
     about: 'off: the Launch promotion has ended, so a price shown before it is refused (409 order-price-changed)',
   },
   {
-    name: 'terms',
-    values: ['both', 'once', 'renewing'],
-    about: 'how the plans are sold. both: each length renews or is bought once, as the customer chooses; else in the one kind alone',
+    name: 'autoRenew',
+    values: ['choice', 'no-methods', 'off'],
+    about:
+      "whether a code can renew by itself. choice: whoever pays chooses on the payment page; no-methods: the same, but the page can keep no payment method, as a shop's that takes crypto alone, and has one button; off: no product of the shop can",
   },
   {
     name: 'order',
-    values: ['ok', 'not-offered', 'not-available', 'no-renewals'],
-    about: 'what a new order answers (409 order-not-offered, 503 order-not-available, 503 order-renewals-unavailable for one that renews)',
+    values: ['ok', 'not-offered', 'not-available'],
+    about: 'what a new order answers (409 order-not-offered, 503 order-not-available)',
   },
   { name: 'payment', values: ['ok', 'cancel'], about: 'cancel: a paid order is canceled, as when no code could be made' },
   { name: 'confirm', usual: 0, about: 'how long a paid order still says AwaitingPayment (ms)' },
@@ -49,7 +50,7 @@ export const SWITCHES = [
   {
     name: 'expiry',
     values: ['first-use', 'dated'],
-    about: 'dated: the time of a code that is bought once starts at its delivery, so it has an end date, as one that renews has',
+    about: 'dated: the time of a code that can never renew by itself starts at its delivery, so it has an end date, as one that can has',
   },
   {
     name: 'renewal',
@@ -75,6 +76,7 @@ export const ACTIONS = [
   { name: 'expire-tokens', about: 'every access token given so far stops working (401); the page renews it quietly' },
   { name: 'end-sign-ins', about: 'access and refresh tokens stop working: the customer has to sign in again' },
   { name: 'cancel-unpaid', about: 'every order that waits for its payment is canceled, as when it was not paid in time' },
+  { name: 'near-codes', about: 'every code ends in three days: the next term of one that does not renew by itself is due' },
   { name: 'end-codes', about: 'the time of every code ended three days ago, and so did every renewal' },
   { name: 'forget-customers', about: 'the shop does not know who signed in any more (404 customer-not-found); the page tells it again' },
   { name: 'reset', about: 'forget the orders, the customers and the sign-ins, and set every switch back' },
@@ -111,13 +113,13 @@ function sampleShop(issuer) {
     privacyPolicyUrl: 'https://example.com/privacy',
     supportUrl: 'https://example.com/support',
     appUrl: 'https://example.com/app',
-    /** The promotion everyone gets: it lowers the terms it names, and for one that renews its first payment. */
+    /** The promotion everyone gets: it lowers the first term of a code in the lengths it names, once for each code. */
     launch: {
       promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b01',
       label: 'Launch: 20% off',
       labelTranslations: {},
       off: 0.2,
-      termIds: ['01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d13', '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e13'],
+      termIds: ['01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d13'],
     },
     products: [
       {
@@ -130,9 +132,6 @@ function sampleShop(issuer) {
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d11', months: 1, isFeatured: false, list: { USD: 5, EUR: 4.6 } },
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d12', months: 3, isFeatured: false, list: { USD: 13.5, EUR: 12.3 } },
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d13', months: 12, isFeatured: true, list: { USD: 42, EUR: 38.4 } },
-          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e11', months: 1, renews: true, isFeatured: false, list: { USD: 4, EUR: 3.7 } },
-          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e12', months: 3, renews: true, isFeatured: false, list: { USD: 11, EUR: 10 } },
-          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e13', months: 12, renews: true, isFeatured: false, list: { USD: 36, EUR: 33 } },
         ],
       },
       {
@@ -144,8 +143,6 @@ function sampleShop(issuer) {
         terms: [
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d21', months: 1, isFeatured: false, list: { USD: 9, EUR: 8.2 } },
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d22', months: 12, isFeatured: true, list: { USD: 84, EUR: 76.8 } },
-          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e21', months: 1, renews: true, isFeatured: false, list: { USD: 8, EUR: 7.3 } },
-          { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4e22', months: 12, renews: true, isFeatured: false, list: { USD: 72, EUR: 66 } },
         ],
       },
     ],
@@ -292,27 +289,30 @@ export async function startMock(options = {}) {
 
   // --- prices ----------------------------------------------------------------------------------------------------
 
-  /** The terms the shop sells now, in the kinds the switch says. */
-  const sold = (product) =>
-    product.terms.filter((term) => switches.terms === 'both' || (term.renews === true) === (switches.terms === 'renewing'));
+  /** Whether the shop's codes can renew by themselves: whoever pays then chooses. */
+  const canAutoRenew = () => switches.autoRenew !== 'off';
 
   function findTerm(termId) {
     for (const product of shop.products) {
-      const term = sold(product).find((t) => t.termId === termId);
+      const term = product.terms.find((t) => t.termId === termId);
       if (term) return { product, term };
     }
     return null;
   }
 
-  /** What a term costs now in a currency, with a promotion code or without; null where it has no price. */
-  function priceOf(product, term, currency, code) {
+  /**
+   * What a term costs now in a currency, with a promotion code or without; null where it has no price. `root` is the order whose code is
+   * to run on: a promotion is for a code's first term, so one that the code had is over for it.
+   */
+  function priceOf(product, term, currency, code, root = null) {
     const listPrice = term.list[currency];
     if (listPrice === undefined) return null;
 
+    const had = root ? memory.orders.filter((o) => o.paidAt !== null && rootOf(o) === root).map((o) => o.promotionId) : [];
     let price = listPrice;
     let promotion = null;
     let priorPrice = null;
-    if (switches.promotion === 'on' && shop.launch.termIds.includes(term.termId)) {
+    if (switches.promotion === 'on' && shop.launch.termIds.includes(term.termId) && !had.includes(shop.launch.promotionId)) {
       price = money(listPrice * (1 - shop.launch.off));
       promotion = shop.launch;
       // the lowest price of the 30 days before the reduction: here the list price
@@ -326,6 +326,7 @@ export async function startMock(options = {}) {
       if (!found) codeOutcome = 'Unknown';
       else if (found.outcome) codeOutcome = found.outcome;
       else if (found.product && found.product !== product.name) codeOutcome = 'NotForThisPurchase';
+      else if (had.includes(found.promotionId)) codeOutcome = 'UsedUp';
       else if (money(listPrice * (1 - found.off)) >= price) codeOutcome = 'NotBetter';
       else {
         codeOutcome = 'Applied';
@@ -336,14 +337,14 @@ export async function startMock(options = {}) {
       }
     }
 
-    // an offer is for the first payment of a term that renews
+    // every payment of a code that renews by itself: an offer is for the first
     const steps =
-      term.renews && price !== listPrice
+      canAutoRenew() && price !== listPrice
         ? [
             { price, termCount: 1 },
             { price: listPrice, termCount: null },
           ]
-        : [{ price, termCount: term.renews ? null : 1 }];
+        : [{ price, termCount: canAutoRenew() ? null : 1 }];
 
     return {
       currency,
@@ -351,7 +352,7 @@ export async function startMock(options = {}) {
       price,
       months: term.months,
       monthlyPrice: money(price / term.months),
-      renews: term.renews === true,
+      canAutoRenew: canAutoRenew(),
       steps,
       promotionId: promotion?.promotionId ?? null,
       promotionLabel: promotion?.label ?? null,
@@ -384,10 +385,10 @@ export async function startMock(options = {}) {
         nameTranslations: product.nameTranslations,
         description: product.description,
         descriptionTranslations: product.descriptionTranslations,
-        terms: sold(product).map((term) => ({
+        canAutoRenew: canAutoRenew(),
+        terms: product.terms.map((term) => ({
           termId: term.termId,
           months: term.months,
-          renews: term.renews === true,
           isFeatured: term.isFeatured,
           prices: shop.currencies
             .map((currency) => priceOf(product, term, currency, null))
@@ -447,7 +448,7 @@ export async function startMock(options = {}) {
     if (order.renewedOrderId) renew(order);
     else {
       order.accessCode = Array.from({ length: 20 }, () => randomInt(10)).join('');
-      if (order.renews || switches.expiry === 'dated') order.expirationTime = addMonths(new Date(), order.months).toISOString();
+      if (order.canAutoRenew || switches.expiry === 'dated') order.expirationTime = addMonths(new Date(), order.months).toISOString();
       if (order.renews) order.subscription = subscriptionOf(order, order);
     }
     return order;
@@ -511,7 +512,7 @@ export async function startMock(options = {}) {
       termId: order.termId,
       productName: order.productName,
       months: order.months,
-      renews: order.renews,
+      renews: order.paidAt === null || order.status === 'AwaitingPayment' ? null : order.renews,
       price: order.price,
       currency: order.currency,
       status: order.status,
@@ -522,6 +523,7 @@ export async function startMock(options = {}) {
       paymentUrl: order.paymentUrl,
       renewedOrderId: order.renewedOrderId,
       openRenewalId: open?.orderId ?? null,
+      lastTermId: memory.orders.find((o) => o.paidAt !== null && o.status !== 'Canceled' && rootOf(o) === rootOf(order))?.termId ?? null,
       subscription: subscriptionAnswer(rootOf(order).subscription),
     };
   };
@@ -541,6 +543,13 @@ export async function startMock(options = {}) {
             order.status = 'Canceled';
             order.paymentUrl = null;
           }
+        }
+        break;
+      case 'near-codes':
+        for (const order of memory.orders) {
+          if (settle(order).status !== 'Delivered') continue;
+          order.expirationTime = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+          if (order.subscription) order.subscription = { ...order.subscription, paidUntilTime: order.expirationTime };
         }
         break;
       case 'end-codes':
@@ -674,7 +683,11 @@ ${body}
       if (typeof body.currency !== 'string' || body.currency === '') {
         return problem(res, 400, 'currency-not-chosen', 'The request names no currency.');
       }
-      const quote = priceOf(found.product, found.term, body.currency, body.promotionCode);
+      // the price of more time for a code is told to its customer alone
+      const asking = body.renewedOrderId ? memory.customers.get(bearer(req)) : undefined;
+      const named = memory.orders.find((o) => o.orderId === body.renewedOrderId && o.customerId === asking?.customerId);
+      if (body.renewedOrderId && !named) return problem(res, 404, 'order-not-found', 'No such order.');
+      const quote = priceOf(found.product, found.term, body.currency, body.promotionCode, named ? rootOf(named) : null);
       if (!quote) return problem(res, 404, 'price-not-found', 'The term has no price in this currency.');
       return json(res, 200, quote);
     }
@@ -727,25 +740,21 @@ ${body}
         return problem(res, 503, 'order-not-available', "The shop can't deliver now. Nothing was charged.");
       }
       const found = findTerm(body.termId);
-      const quote = found ? priceOf(found.product, found.term, body.currency, body.promotionCode) : null;
+      const named = memory.orders.find((o) => o.orderId === body.renewedOrderId && o.customerId === customer.customerId);
+      if (body.renewedOrderId && !named) return problem(res, 404, 'order-not-found', 'No such order.');
+      const renewed = named ? rootOf(named) : null;
+      const quote = found ? priceOf(found.product, found.term, body.currency, body.promotionCode, renewed) : null;
       if (!quote || switches.order === 'not-offered') {
         return problem(res, 409, 'order-not-offered', 'The term is not sold any more.');
       }
       if (
         quote.price !== body.price ||
         (body.months ?? quote.months) !== quote.months ||
-        (quote.renews && JSON.stringify(quote.steps) !== JSON.stringify(body.steps))
+        JSON.stringify(quote.canAutoRenew ? quote.steps : null) !== JSON.stringify(body.steps ?? null)
       ) {
         return problem(res, 409, 'order-price-changed', `The price is ${quote.price} ${quote.currency} now.`);
       }
-      if (quote.renews && switches.order === 'no-renewals') {
-        return problem(res, 503, 'order-renewals-unavailable', 'No payment method can be kept now. Nothing was charged.');
-      }
-      let renewed = null;
-      if (body.renewedOrderId) {
-        const named = memory.orders.find((o) => o.orderId === body.renewedOrderId && o.customerId === customer.customerId);
-        if (!named) return problem(res, 404, 'order-not-found', 'No such order.');
-        renewed = rootOf(named);
+      if (renewed) {
         const refusal = refusalOfRenewal(renewed, found);
         if (refusal) return problem(res, 409, refusal, 'The code is not renewed now. Nothing was charged.');
         // a code has one open renewal: one that was left unpaid is closed, and one that is paid refuses the next
@@ -765,8 +774,11 @@ ${body}
         termId: found.term.termId,
         productName: found.product.name,
         months: found.term.months,
-        renews: quote.renews,
+        canAutoRenew: quote.canAutoRenew,
+        // the payment page says whether its payer chose so
+        renews: false,
         laterPrice: quote.steps.at(-1).price,
+        promotionId: quote.promotionId,
         renewedOrderId: renewed?.orderId ?? null,
         subscription: null,
         price: quote.price,
@@ -779,6 +791,8 @@ ${body}
         paidAt: null,
         accessCode: null,
       };
+      // what costs nothing has no payment page
+      if (order.price === 0) Object.assign(order, { paymentUrl: null, paidAt: Date.now() - switches.confirm - switches.delivery });
       memory.orders.unshift(order);
       memory.requests.set(body.requestId, { fingerprint, order });
       return json(res, 200, orderAnswer(order));
@@ -1005,7 +1019,11 @@ ${body}
     const back = `${order.returnUrl}${order.orderId}`;
 
     if (req.method === 'POST' && parts[2] === 'pay') {
-      if (settle(order).status === 'AwaitingPayment' && order.paidAt === null) order.paidAt = Date.now();
+      const form = new URLSearchParams(await readBody(req));
+      if (settle(order).status === 'AwaitingPayment' && order.paidAt === null) {
+        order.paidAt = Date.now();
+        order.renews = form.get('choice') === 'recurring';
+      }
       return redirect(res, back);
     }
     if (req.method === 'POST' && parts[2] === 'cancel') return redirect(res, back);
@@ -1029,7 +1047,12 @@ ${body}
 <h1>${escapeHtml(shop.name)}</h1>
 <p>${escapeHtml(order.productName)}, ${escapeHtml(months)}</p>
 <p class="amount">${escapeHtml(amount)}</p>
-<form method="post" action="${escapeHtml(`${publicUrl}/pay/${order.orderId}/pay`)}"><button type="submit">Pay ${escapeHtml(amount)}</button></form>
+<form method="post" action="${escapeHtml(`${publicUrl}/pay/${order.orderId}/pay`)}">${
+        order.canAutoRenew && switches.autoRenew === 'choice'
+          ? `<button type="submit" name="choice" value="recurring">Recurring Payment</button>
+<button type="submit" name="choice" value="once" class="quiet">One-Time Payment</button>`
+          : `<button type="submit">Pay ${escapeHtml(amount)}</button>`
+      }</form>
 <form method="post" action="${escapeHtml(`${publicUrl}/pay/${order.orderId}/cancel`)}"><button type="submit" class="quiet">Cancel</button></form>
 </main>`,
     );

@@ -39,6 +39,14 @@ describe('renewalStage', () => {
     expect(stage(null, null)).toBeNull();
   });
 
+  it('tells that the next term is due in the last seven days of a code that does not renew by itself', () => {
+    expect(stage(null, '2026-12-26T12:00:00Z')).toBe('due');
+    expect(stage(null, '2026-12-26T12:00:01Z')).toBe('by-hand');
+    expect(stage(subscription({ status: 'Ended' }), '2026-12-20T12:00:00Z')).toBe('due');
+    expect(stage(subscription(), '2026-12-20T12:00:00Z')).toBe('active');
+    expect(stage(null, '2026-12-19T12:00:00Z')).toBe('by-hand');
+  });
+
   it('leads to a renewal that was begun by hand', () => {
     expect(stage(null, ENDS, 'renewal')).toBe('waiting');
     expect(stage(subscription({ hasPaymentProblem: true }), ENDS, 'renewal')).toBe('waiting');

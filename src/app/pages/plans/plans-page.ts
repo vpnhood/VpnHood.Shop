@@ -28,7 +28,7 @@ export class PlansPage {
     const shop = this.shop.shop();
     const currency = this.shop.currency();
     const productId = this.renew() ? this.product() : undefined;
-    return shop && currency ? plansOf(shop, currency, this.i18n, { autoRenew: this.shop.autoRenew(), productId }) : [];
+    return shop && currency ? plansOf(shop, currency, this.i18n, productId) : [];
   });
 
   /** What the checkout is told with the term: the code it is for, if one runs on. */
@@ -37,20 +37,17 @@ export class PlansPage {
     return renew ? { renew } : {};
   });
 
-  /** A product is sold in both kinds: the customer says whether their code renews. */
-  protected readonly hasChoice = computed(() => this.products().some((product) => product.hasChoice));
-
   /** One product is the common case: the page is then that product's own, under its name. */
   protected readonly only = computed(() => {
     const products = this.products();
     return products.length === 1 ? (products[0] ?? null) : null;
   });
 
-  /** No plan of the shop renews: said once, under them all. */
+  /** Nothing the shop sells renews by itself: said once, under it all. */
   protected readonly allPayOnce = computed(() => this.products().length > 0 && this.products().every((product) => product.payOnce));
 
-  /** Some plan shown renews: what that means is said once, under them all. */
-  protected readonly anyRenews = computed(() => this.products().some((product) => !product.payOnce));
+  /** Something shown can renew by itself: where that is chosen is said once, under it all. */
+  protected readonly canAnyRenew = computed(() => this.products().some((product) => !product.payOnce));
 
   /**
    * The cards that stand in while the shop loads: as many as the first product had at the last visit. A first term
@@ -60,10 +57,6 @@ export class PlansPage {
     monthly: index > 0,
     promotion: this.shop.shape.promotion && index === this.shop.shape.terms - 1,
   }));
-
-  protected chooseRenewal(event: Event): void {
-    this.shop.autoRenew.set((event.target as HTMLInputElement).checked);
-  }
 
   protected chooseCurrency(event: Event): void {
     this.shop.chooseCurrency((event.target as HTMLInputElement | HTMLSelectElement).value);

@@ -1,7 +1,7 @@
 import { PriceFacts } from '../api/models';
 import { I18n } from '../i18n/i18n';
 
-/** What follows the payment of today, for a term that renews. */
+/** What follows the payment of today, for a code that renews by itself. */
 export interface RenewalTerms {
   /** "$5.00 a month", "$40.00 every 12 months": each payment, once an offer is over. */
   readonly rate: string;
@@ -24,13 +24,17 @@ export function renewalTerms(
   };
 }
 
-/** When a code that is bought now is charged for again: a day before its time ends. */
-export function nextPaymentTime(months: number, now: Date = new Date()): Date {
-  const end = new Date(now);
+/**
+ * When a code is charged for again, if its buyer chooses so: a day before the months they pay for now end. Those begin now, or, for a
+ * code that is renewed, where its time ends (`codeEnds`), unless that has passed.
+ */
+export function nextPaymentTime(months: number, codeEnds: string | null = null, now: Date = new Date()): Date {
+  const start = codeEnds && Date.parse(codeEnds) > now.getTime() ? new Date(codeEnds) : now;
+  const end = new Date(start);
   // a month after January 31 is February's last day, as the service counts it
   end.setDate(1);
   end.setMonth(end.getMonth() + months);
   const lastDay = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
-  end.setDate(Math.min(now.getDate(), lastDay) - 1);
+  end.setDate(Math.min(start.getDate(), lastDay) - 1);
   return end;
 }

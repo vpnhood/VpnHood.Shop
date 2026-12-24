@@ -1,5 +1,6 @@
 import { Order, OrderStatus, Shop } from '../api/models';
 import { WordKey } from '../i18n/i18n';
+import { isRenewalDue } from './renewal-due';
 
 const STATUS_TEXT: Readonly<Record<OrderStatus, WordKey>> = {
   AwaitingPayment: 'status.AwaitingPayment',
@@ -41,7 +42,9 @@ export function codeLine(
   const when = whenOf(order.expirationTime, renewal?.hasPaymentProblem ? null : (renewal?.nextChargeTime ?? null), now);
   if (order.openRenewalId || renewal?.isCharging) return { status: { text: 'status.renewing', tone: 'brand' }, when };
   if (renewal?.hasPaymentProblem) return { status: { text: 'status.refused', tone: 'warning' }, when };
-  return { status: when?.text === 'orders.ended_on' ? { text: 'status.ended', tone: 'neutral' } : status, when };
+  if (when?.text === 'orders.ended_on') return { status: { text: 'status.ended', tone: 'neutral' }, when };
+  const isDue = when?.text === 'orders.works_until' && isRenewalDue(when.time, now);
+  return { status: isDue ? { text: 'status.ends_soon', tone: 'warning' } : status, when };
 }
 
 function whenOf(ends: string | null, renews: string | null, now: number): CodeLine['when'] {

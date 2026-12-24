@@ -38,16 +38,23 @@ export class RenewalCard {
   protected readonly asking = signal(false);
   protected readonly problem = signal<WordKey | null>(null);
 
-  /** What the plans page is told for more time by hand; null where the shop sells the product no more. */
-  protected readonly renewParams = computed(() => {
+  /**
+   * Where more time is paid by hand: at the checkout of the length that was paid last, or on the plans page where the shop sells that no
+   * more. Null where it sells the product no more.
+   */
+  protected readonly renewLink = computed(() => {
     const order = this.order();
     const product = this.shop.shop()?.products.find((p) => p.productId === order.productId && p.terms.length > 0);
-    return product ? { renew: order.renewedOrderId ?? order.orderId, product: product.productId } : null;
+    if (!product) return null;
+    const renew = order.renewedOrderId ?? order.orderId;
+    return product.terms.some((term) => term.termId === order.lastTermId)
+      ? { path: ['/checkout', order.lastTermId], params: { renew } }
+      : { path: ['/'], params: { renew, product: product.productId } };
   });
 
   protected readonly stage = computed(() => {
     const stage = renewalStage(this.order(), this.ends());
-    return stage === 'by-hand' && !this.renewParams() ? null : stage;
+    return (stage === 'by-hand' || stage === 'due') && !this.renewLink() ? null : stage;
   });
 
   protected readonly words = computed(() => {
@@ -69,6 +76,8 @@ export class RenewalCard {
         return this.i18n.t('renewal.last');
       case 'waiting':
         return this.i18n.t('renewal.waiting');
+      case 'due':
+        return this.i18n.t('renewal.due', { date: date(this.ends()) });
       default:
         return this.i18n.t('renewal.by_hand');
     }

@@ -16,7 +16,7 @@ export interface TermView {
   readonly monthly: string | null;
   /** The promotion's own words. */
   readonly promotion: string | null;
-  /** What follows the first payment; null where the page says once, for all its cards, that nothing does. */
+  /** What each term costs once an offer is over; null where the price stays, or nothing renews. */
   readonly after: string | null;
   /** Whether its button is the filled one: the featured term's, or every term's where none is featured. */
   readonly strong: boolean;
@@ -27,18 +27,8 @@ export interface ProductView {
   readonly name: string;
   readonly description: string | null;
   readonly terms: readonly TermView[];
-  /** No term of it renews: said once under the cards. */
+  /** Its codes never renew by themselves: said once under the cards. */
   readonly payOnce: boolean;
-  /** It is sold in both kinds, so the customer chooses whether their code renews. */
-  readonly hasChoice: boolean;
-}
-
-/** What the plans page shows of the shop. */
-export interface PlansChoice {
-  /** Whether the code is to renew by itself, where a product is sold in both kinds. */
-  readonly autoRenew: boolean;
-  /** The one product that renews the customer's code; every product for a new code. */
-  readonly productId?: string | undefined;
 }
 
 interface Priced {
@@ -47,49 +37,42 @@ interface Priced {
 }
 
 /**
- * The products as the plans page shows them: each with the terms that have a price in the currency, one card for a
- * length. A product without such a term is left out.
+ * The products as the plans page shows them: each with the terms that have a price in the currency. A product without such a
+ * term is left out, and so is every other one where a code of `productId` is to run on.
  */
 export function plansOf(
   shop: Shop,
   currency: string,
   i18n: Pick<I18n, 'money' | 'months' | 'number' | 'pick' | 't'>,
-  choice: PlansChoice,
+  productId?: string,
 ): ProductView[] {
   const products: ProductView[] = [];
   for (const product of shop.products) {
-    if (choice.productId && product.productId !== choice.productId) continue;
+    if (productId && product.productId !== productId) continue;
     const priced = product.terms.flatMap((term): Priced[] => {
       const price = term.prices.find((p) => p.currency === currency);
       return price ? [{ term, price }] : [];
     });
     if (priced.length === 0) continue;
 
-    const hasChoice = new Set(priced.map(({ term }) => term.renews)).size === 2;
-    const shown = hasChoice ? chosenOf(priced, choice.autoRenew) : priced;
-
-    // the shop's best pick is a length: it stays the best pick in the other kind
-    const featured = priced.find(({ term }) => term.isFeatured)?.term.months;
-    const anyFeatured = shown.some(({ term }) => term.months === featured);
-    const payOnce = shown.every(({ term }) => !term.renews);
+    const anyFeatured = priced.some(({ term }) => term.isFeatured);
     products.push({
       productId: product.productId,
       name: i18n.pick(product.name, product.nameTranslations),
       description: product.description ? i18n.pick(product.description, product.descriptionTranslations) : null,
-      payOnce,
-      hasChoice,
-      terms: shown.map(({ term, price }) => {
+      payOnce: !product.canAutoRenew,
+      terms: priced.map(({ term, price }) => {
         const was = strikePrice(price);
         return {
           termId: term.termId,
           duration: i18n.months(term.months),
-          featured: term.months === featured,
+          featured: term.isFeatured,
           price: i18n.money(price.price, currency),
           was: was === null ? null : i18n.money(was, currency),
           monthly: term.months > 1 ? i18n.money(price.monthlyPrice, currency) : null,
           promotion: price.promotionLabel ? i18n.pick(price.promotionLabel, price.promotionLabelTranslations) : null,
-          after: term.renews ? afterOf(term, price, i18n) : payOnce ? null : i18n.t('checkout.one_payment'),
-          strong: term.months === featured || !anyFeatured,
+          after: product.canAutoRenew ? afterOf(term, price, i18n) : null,
+          strong: term.isFeatured || !anyFeatured,
         };
       }),
     });
@@ -97,19 +80,9 @@ export function plansOf(
   return products;
 }
 
-/**
- * The terms for the customer's word: the ones that renew, with a length that is only bought once beside them, as it is
- * sold all the same; or the ones that are bought once alone.
- */
-function chosenOf(priced: readonly Priced[], autoRenew: boolean): readonly Priced[] {
-  if (!autoRenew) return priced.filter(({ term }) => !term.renews);
-  const renewing = new Set(priced.filter(({ term }) => term.renews).map(({ term }) => term.months));
-  return priced.filter(({ term }) => term.renews || !renewing.has(term.months));
-}
-
-/** What a customer is charged after the first payment, until they cancel. */
-function afterOf(term: Term, price: TermPrice, i18n: Pick<I18n, 'money' | 'months' | 'number' | 't'>): string {
+/** What each term costs once an offer is over. */
+function afterOf(term: Term, price: TermPrice, i18n: Pick<I18n, 'money' | 'months' | 'number' | 't'>): string | null {
   const { rate, offered } = renewalTerms(price, term.months, i18n);
-  if (offered === null) return i18n.t('plans.renews', { rate });
+  if (offered === null) return null;
   return offered === 1 ? i18n.t('plans.then', { rate }) : i18n.t('plans.then_after', { count: i18n.number(offered), rate });
 }

@@ -9,6 +9,7 @@ const product = (name: string, fa?: string): Product => ({
   nameTranslations: fa ? { fa } : {},
   description: null,
   descriptionTranslations: {},
+  canAutoRenew: true,
   terms: [],
 });
 
@@ -82,6 +83,16 @@ describe('codeLine', () => {
     });
     expect(line({ subscription: { ...subscription, isCharging: true, nextChargeTime: null } }).status?.text).toBe('status.renewing');
     expect(line({ openRenewalId: 'renewal' }).status?.text).toBe('status.renewing');
+  });
+
+  it('says of a code that does not renew by itself that it ends soon', () => {
+    const soon = '2026-12-22T12:00:00Z';
+    expect(line({ expirationTime: soon })).toEqual({
+      status: { text: 'status.ends_soon', tone: 'warning' },
+      when: { text: 'orders.works_until', time: soon },
+    });
+    const renewing = { ...subscription, paidUntilTime: soon, nextChargeTime: '2026-12-21T12:00:00Z' };
+    expect(line({ expirationTime: soon, subscription: renewing }).status).toEqual(statusLabel('Delivered'));
   });
 
   it('says no end of a code whose time has not begun, nor of an order without a code', () => {

@@ -35,6 +35,8 @@ export interface Product {
   readonly nameTranslations: Translations | null;
   readonly description: string | null;
   readonly descriptionTranslations: Translations | null;
+  /** A code of it may renew by itself: whoever pays chooses that on the payment page. */
+  readonly canAutoRenew: boolean;
   readonly terms: readonly Term[];
 }
 
@@ -42,8 +44,6 @@ export interface Term {
   readonly termId: string;
   /** How long the code works. */
   readonly months: number;
-  /** Charged again at its end until the customer cancels. */
-  readonly renews: boolean;
   readonly isFeatured: boolean;
   /** One for each of the shop's currencies that the term has a price in. */
   readonly prices: readonly TermPrice[];
@@ -57,7 +57,7 @@ export interface PriceFacts {
   /** What the customer pays. */
   readonly price: number;
   readonly monthlyPrice: number;
-  /** Every payment, in order: what a renewal costs once an offer is over. */
+  /** Every payment of a code that renews by itself, in order: what each costs once an offer is over. */
   readonly steps: readonly PriceStep[];
   /** The promotion's own words; null without one. */
   readonly promotionLabel: string | null;
@@ -78,6 +78,8 @@ export interface QuoteRequest {
   readonly termId: string;
   readonly currency: string;
   readonly promotionCode?: string;
+  /** The customer's order whose code is to run on; left out for a new code. */
+  readonly renewedOrderId?: string;
 }
 
 /** What became of a promotion code. */
@@ -86,7 +88,7 @@ export type CodeOutcome =
 
 export interface Quote extends PriceFacts {
   readonly months: number;
-  readonly renews: boolean;
+  readonly canAutoRenew: boolean;
   readonly promotionId: string | null;
   /** Null when no code was sent. */
   readonly codeOutcome: CodeOutcome | null;
@@ -107,7 +109,7 @@ export interface OrderRequest {
   readonly price: number;
   /** How long the code works for that price, as the customer was shown it. */
   readonly months?: number;
-  /** For a term that renews: every payment as the customer was shown them. */
+  /** Where the code can renew by itself: every payment as the customer was shown them, for the case that they choose so. */
   readonly steps?: readonly PriceStep[];
   readonly promotionCode?: string;
   /** The order whose code is to run on with this purchase; left out, a new code is bought. */
@@ -125,7 +127,8 @@ export interface Order {
   readonly termId: string;
   readonly productName: string;
   readonly months: number;
-  readonly renews: boolean;
+  /** Whether whoever paid it chose to be charged for each next term; null before it is paid. */
+  readonly renews: boolean | null;
   readonly price: number;
   readonly currency: string;
   readonly status: OrderStatus;
@@ -142,6 +145,8 @@ export interface Order {
   readonly renewedOrderId: string | null;
   /** An order by hand that renews this order's code, and still waits for its payment or for the code to run on. */
   readonly openRenewalId: string | null;
+  /** The term that was last paid for this order's code, which more time by hand begins with; null before it is paid. */
+  readonly lastTermId: string | null;
   /** How the code renews by itself; null for one that doesn't. */
   readonly subscription: Subscription | null;
 }

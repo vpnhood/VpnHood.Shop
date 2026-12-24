@@ -1,4 +1,4 @@
-/* The few controls the shop has, written here: buttons, a field, cards, labels, a menu, a switch, messages. */
+/* The few controls the shop has, written here: buttons, a field, cards, labels, a menu, a choice of a few, messages. */
 
 /* --- buttons ---------------------------------------------------------------------------------------------------- */
 
@@ -351,102 +351,6 @@
 .segmented__input:focus-visible + .segmented__label {
   outline: 2px solid var(--shop-ink);
   outline-offset: 2px;
-}
-
-/* --- on or off, at once ---------------------------------------------------------------------------------------------- */
-
-.switch {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--shop-space-3);
-  cursor: pointer;
-}
-
-/* the box itself covers the whole row, unseen: the track beside the words is its look */
-.switch__input {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.switch__track {
-  position: relative;
-  flex: none;
-  inline-size: 44px;
-  block-size: 26px;
-  border: 1px solid var(--shop-line-strong);
-  border-radius: var(--shop-radius-full);
-  background: var(--shop-well);
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.switch__track::after {
-  content: '';
-  position: absolute;
-  inset-block-start: 3px;
-  inset-inline-start: 3px;
-  inline-size: 18px;
-  block-size: 18px;
-  border-radius: 50%;
-  background: var(--shop-muted);
-  transition:
-    inset-inline-start 0.15s,
-    background-color 0.15s;
-}
-
-.switch__input:checked + .switch__track {
-  border-color: var(--shop-fill-edge);
-  background: var(--shop-fill);
-}
-
-.switch__input:checked + .switch__track::after {
-  inset-inline-start: 21px;
-  background: var(--shop-on-fill);
-}
-
-.switch__input:focus-visible + .switch__track {
-  outline: 2px solid var(--shop-ink);
-  outline-offset: 2px;
-}
-
-.switch__words {
-  display: grid;
-  min-inline-size: 0;
-}
-
-.switch__label {
-  font-weight: 600;
-  line-height: 26px;
-}
-
-.switch__text {
-  color: var(--shop-muted);
-  font-size: 0.9375rem;
-}
-
-.switch__track-skeleton {
-  flex: none;
-  inline-size: 44px;
-  block-size: 26px;
-  border-radius: var(--shop-radius-full);
-}
-
-/* Windows' high contrast paints over the colours above: the track then says by its fill what it is */
-@media (forced-colors: active) {
-  .switch__track::after {
-    background: ButtonText;
-  }
-
-  .switch__input:checked + .switch__track {
-    background: Highlight;
-  }
 }
 
 .select {

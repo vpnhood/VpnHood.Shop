@@ -16,9 +16,9 @@ import { Status } from '../../ui/status';
 import { CodeResult, outcomeText, refusalText } from './checkout-texts';
 
 /**
- * The checkout: what is bought and what it costs, a box for a promotion code, and the button that pays. A term that
- * renews says beside that button what is charged later, when, and how it is stopped. Anyone may look; paying needs the
- * sign-in, which comes back here with the plan and the code still chosen.
+ * The checkout: what is bought and what it costs, a box for a promotion code, and the button that pays. Where a code can renew by
+ * itself it asks nothing, as that is chosen on the payment page: beside that button it says what each choice there charges, now and
+ * later, and how it is stopped. Anyone may look; paying needs the sign-in, which comes back here with the plan and the code still chosen.
  */
 @Component({
   selector: 'shop-checkout-page',
@@ -49,6 +49,8 @@ export class CheckoutPage {
   /** The API's own price for what is chosen now; until it answers, the price the plans page listed is shown. */
   private readonly quoted = signal<{ readonly termId: string; readonly currency: string; readonly quote: Quote } | null>(null);
   protected readonly quoting = signal(false);
+  /** When the code that is renewed ends, once its order is read: null for a new code. */
+  private readonly codeEnds = signal<string | null>(null);
   /** A refusal, said beside the button. */
   protected readonly problem = signal<{ readonly text: WordKey; readonly params?: WordParams } | null>(null);
   protected readonly busy = signal<'sign-in' | 'payment' | null>(null);
@@ -81,18 +83,6 @@ export class CheckoutPage {
     return this.shop.shop()?.currencies.find(has) ?? prices[0]?.currency ?? null;
   });
 
-  /** The same length of the same product in the other kind: what the switch changes to. */
-  private readonly twin = computed<Term | null>(() => {
-    const found = this.found();
-    const currency = this.currency();
-    if (!found) return null;
-    const twin = found.product.terms.find(
-      (term) =>
-        term.months === found.term.months && term.renews !== found.term.renews && term.prices.some((price) => price.currency === currency),
-    );
-    return twin ?? null;
-  });
-
   private readonly facts = computed<PriceFacts | null>(() => {
     const found = this.found();
     const currency = this.currency();
@@ -118,14 +108,16 @@ export class CheckoutPage {
     if (!found || !currency || !facts) return null;
     const was = strikePrice(facts);
     const price = this.i18n.money(facts.price, currency);
+    const canRenew = found.product.canAutoRenew;
     return {
       // whom the customer buys from: neither who made this page nor who takes the payment
       seller: this.shop.shop()?.name ?? '',
       product: this.i18n.pick(found.product.name, found.product.nameTranslations),
       duration: this.i18n.months(this.months()),
-      renews: found.term.renews,
-      hasChoice: this.twin() !== null,
-      agreement: found.term.renews ? this.agreementOf(facts, price, found.term.months) : null,
+      payOnce: !canRenew,
+      // nothing is paid today, so there is no payment page to choose on: nothing is charged later either
+      free: canRenew && facts.price === 0,
+      choice: canRenew && facts.price > 0 ? this.choiceOf(facts, price, found.term.months) : null,
       price,
       was: was === null ? null : this.i18n.money(was, currency),
       monthly: found.term.months > 1 ? this.i18n.money(facts.monthlyPrice, currency) : null,
@@ -162,27 +154,25 @@ export class CheckoutPage {
     // the box shows the code the address carries
     effect(() => this.typed.set(this.promo()?.trim() ?? ''));
 
-    // The API prices what is chosen: at the start, and again for another currency or code.
+    // The API prices what is chosen: at the start, again for another currency or code, and once it is known whose code is to run on.
     effect(() => {
       const termId = this.found()?.term.termId;
       const currency = this.currency();
       const code = this.promo()?.trim() || null;
+      this.auth.customer();
       if (termId && currency) untracked(() => void this.ask(termId, currency, code));
+    });
+
+    // The day a renewed code is charged for again counts from its end, which is told to its customer alone.
+    effect(() => {
+      const renew = this.auth.customer() ? this.renew() : undefined;
+      if (renew) untracked(() => void this.readCodeEnd(renew));
     });
 
     // a visitor here is likely to sign in next
     effect(() => {
       if (this.shop.shop() && !this.auth.customer()) untracked(() => this.auth.warmUp());
     });
-  }
-
-  /** The same length, renewing or paid once. The address names the term, so it changes with it. */
-  protected chooseRenewal(): void {
-    const twin = this.twin();
-    if (!twin || this.busy()) return;
-    this.problem.set(null);
-    this.shop.autoRenew.set(twin.renews);
-    void this.router.navigate(['/checkout', twin.termId], { queryParamsHandling: 'preserve', replaceUrl: true });
   }
 
   protected applyCode(event: Event): void {
@@ -224,7 +214,7 @@ export class CheckoutPage {
     const checked = this.checked();
     const code = checked?.result === 'Applied' ? checked.code : undefined;
     const renew = this.renew();
-    const steps = found.term.renews ? facts.steps : undefined;
+    const steps = found.product.canAutoRenew ? facts.steps : undefined;
     const purchase = JSON.stringify([found.term.termId, currency, facts.price, this.months(), steps, code, renew]);
     if (purchase !== this.requestFor) {
       this.requestFor = purchase;
@@ -239,7 +229,7 @@ export class CheckoutPage {
         currency,
         price: facts.price,
         months: this.months(),
-        // all that the customer agrees to here, so that nothing else can be charged later
+        // all that the customer was shown here, so that nothing else can be charged later if they choose so on the payment page
         ...(steps ? { steps } : {}),
         ...(code ? { promotionCode: code } : {}),
         ...(renew ? { renewedOrderId: renew } : {}),
@@ -271,18 +261,34 @@ export class CheckoutPage {
     if (event.persisted) this.busy.set(null);
   }
 
-  /** What the customer agrees to with a term that renews: each price, the next date, and how to stop it. */
-  private agreementOf(facts: PriceFacts, price: string, months: number): { readonly prices: string; readonly next: string } {
+  /**
+   * What each choice on the payment page charges: today, and with Recurring Payment later too, with the next date and how to stop it.
+   * Whoever pays once agrees to today's payment alone.
+   */
+  private choiceOf(
+    facts: PriceFacts,
+    price: string,
+    months: number,
+  ): { readonly recurring: string; readonly next: string; readonly once: string } {
     const { rate, offered } = renewalTerms(facts, months, this.i18n);
-    const prices =
+    const recurring =
       offered === null || offered === 1
         ? this.i18n.t('checkout.agree', { price, rate })
         : this.i18n.t('checkout.agree_after', { price, count: this.i18n.number(offered), rate });
-    // the code that is renewed has an end of its own, which the new time is added to
-    if (this.renew()) return { prices, next: this.i18n.t('checkout.agree_next_end') };
 
-    const date = this.i18n.date(nextPaymentTime(this.months()).toISOString());
-    return { prices, next: this.i18n.t('checkout.agree_next', { date }) };
+    // no day is named while it isn't known when the renewed code ends
+    const codeEnds = this.codeEnds();
+    const date = this.i18n.date(nextPaymentTime(this.months(), codeEnds).toISOString());
+    const next = this.renew() && !codeEnds ? this.i18n.t('checkout.agree_next_end') : this.i18n.t('checkout.agree_next', { date });
+    return { recurring, next, once: this.i18n.t('checkout.once_text', { price }) };
+  }
+
+  private async readCodeEnd(orderId: string): Promise<void> {
+    try {
+      this.codeEnds.set((await this.api.orderById(orderId)).expirationTime);
+    } catch {
+      // The page says it without the day. Whether the code can be renewed is told when it is ordered.
+    }
   }
 
   /** The code is kept in the address, beside what else is there. */
@@ -296,11 +302,18 @@ export class CheckoutPage {
   }
 
   private async ask(termId: string, currency: string, code: string | null): Promise<void> {
+    // whose code it is, is told to its customer alone
+    const renew = this.auth.customer() ? this.renew() : undefined;
     // the last question's answer is the one that counts
     const ask = ++this.asks;
     this.quoting.set(true);
     try {
-      const quote = await this.api.quote({ termId, currency, ...(code ? { promotionCode: code } : {}) });
+      const quote = await this.api.quote({
+        termId,
+        currency,
+        ...(code ? { promotionCode: code } : {}),
+        ...(renew ? { renewedOrderId: renew } : {}),
+      });
       if (ask !== this.asks) return;
       this.quoted.set({ termId, currency, quote });
       this.checked.set(code ? { code, result: quote.codeOutcome ?? 'failed' } : null);

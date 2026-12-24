@@ -11,8 +11,8 @@
         <p class="summary__product">{{ purchase.product }}</p>
         <p class="summary__term">
           {{ purchase.duration }}
-          @if (!purchase.hasChoice) {
-            · {{ (purchase.renews ? 'checkout.renews' : 'checkout.one_payment') | t }}
+          @if (purchase.payOnce) {
+            · {{ 'checkout.one_payment' | t }}
           }
         </p>
         @if (renew()) {
@@ -20,17 +20,6 @@
         }
         <p class="summary__term">{{ 'checkout.sold_by' | t: { shop: purchase.seller } }}</p>
       </div>
-
-      @if (purchase.hasChoice) {
-        <label class="card__part switch">
-          <input class="switch__input" type="checkbox" role="switch" [checked]="purchase.renews" (change)="chooseRenewal()" />
-          <span class="switch__track" aria-hidden="true"></span>
-          <span class="switch__words">
-            <span class="switch__label">{{ 'plans.auto_renew' | t }}</span>
-            <span class="switch__text">{{ (purchase.renews ? 'plans.auto_renew_on' : 'plans.auto_renew_off') | t }}</span>
-          </span>
-        </label>
-      }
 
       <form class="card__part" (submit)="applyCode($event)">
         <label class="field__label" for="promo">{{ 'checkout.promo_label' | t }}</label>
@@ -95,10 +84,27 @@
     </div>
 
     <div class="pay">
-      @if (purchase.agreement; as agreement) {
+      <!-- What each of the payment page's two buttons does, by the names they have there: the choice itself is made on that page, where
+           the customer sees which ways to pay can be kept -->
+      @if (purchase.choice; as choice) {
         <div class="agree">
-          <p>{{ agreement.prices }}</p>
-          <p class="agree__more">{{ agreement.next }}</p>
+          <p>{{ 'checkout.choice' | t }}</p>
+          <dl class="agree__choices">
+            <div>
+              <dt class="agree__name">{{ 'checkout.recurring' | t }}</dt>
+              <dd>{{ choice.recurring }}</dd>
+              <dd class="agree__more">{{ choice.next }}</dd>
+            </div>
+            <div>
+              <dt class="agree__name">{{ 'checkout.once' | t }}</dt>
+              <dd>{{ choice.once }}</dd>
+            </div>
+          </dl>
+          <p class="agree__more">{{ 'checkout.once_only' | t }}</p>
+        </div>
+      } @else if (purchase.free) {
+        <div class="agree">
+          <p>{{ 'checkout.free' | t }}</p>
         </div>
       }
 
@@ -132,7 +138,9 @@
           {{ 'checkout.sign_in_first' | t }}
         }
       </p>
-      <p class="pay__note">{{ (renew() ? 'checkout.next_step_renew' : 'checkout.next_step') | t }}</p>
+      @if (!purchase.free) {
+        <p class="pay__note">{{ (renew() ? 'checkout.next_step_renew' : 'checkout.next_step') | t }}</p>
+      }
 
       <a class="button button--quiet pay__back" routerLink="/" [queryParams]="plansParams()">{{ 'checkout.change_plan' | t }}</a>
     </div>
