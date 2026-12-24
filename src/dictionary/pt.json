@@ -182,6 +182,7 @@
   "auth.signing_in": "A iniciar sessão…",
   "auth.failed_title": "Não foi possível iniciar sessão",
   "auth.failed_text": "O início de sessão não foi concluído. Inicie sessão novamente.",
+  "auth.canceled_title": "O início de sessão foi cancelado",
   "auth.not_verified_title": "Confirme primeiro o seu endereço de e-mail",
   "auth.not_verified_text": "O seu endereço de e-mail ainda não está confirmado. Confirme-o no serviço de início de sessão e depois inicie sessão novamente.",
   "auth.sign_in_again": "Iniciar sessão novamente",

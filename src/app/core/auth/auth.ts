@@ -5,7 +5,7 @@ import { Customer } from '../api/models';
 import { readProblem } from '../api/problem';
 import { ShopApi } from '../api/shop-api';
 import { I18n } from '../i18n/i18n';
-import { safeReturnPath, safeUrl } from '../security/safe-url';
+import { safeReturnPath } from '../security/safe-url';
 import { ShopStore } from '../shop/shop-store';
 import { readStored, store } from '../util/storage';
 
@@ -22,16 +22,19 @@ const CUSTOMER_KEY = 'shop.customer';
 /** A token that ends sooner than this is renewed before a call uses it. */
 const RENEW_BEFORE_SECONDS = 30;
 
-/** The signed-in customer, as the shop knows them, with the picture of their account at the sign-in service. */
-export interface SignedIn extends Customer {
-  readonly picture: string | null;
-}
-
 /** A call needed the customer, and the visitor came back from the sign-in page without signing in. */
 export class SignInNeeded extends Error {
   constructor() {
     super('Sign-in needed');
     this.name = 'SignInNeeded';
+  }
+}
+
+/** The visitor went back from the sign-in service without signing in to this shop. */
+export class SignInCanceled extends Error {
+  constructor(readonly returnTo: string) {
+    super('Sign-in canceled');
+    this.name = 'SignInCanceled';
   }
 }
 
@@ -52,7 +55,7 @@ export class AuthService {
   private renewing: Promise<string | null> | null = null;
 
   /** The signed-in customer; null for a visitor. */
-  readonly customer = signal<SignedIn | null>(readCustomer());
+  readonly customer = signal<Customer | null>(readCustomer());
 
   /**
    * Finishes what an earlier page of this tab began: a sign-in that was made but not yet told to the shop.
@@ -89,11 +92,18 @@ export class AuthService {
     await this.signIn({ replace: true });
   }
 
-  /** On the callback page: reads the sign-in service's answer from the address. Answers where the customer was going. */
+  /**
+   * On the callback page: reads the sign-in service's answer from the address. Answers where the customer was going;
+   * a SignInCanceled for a visitor who did not go on there.
+   */
   async readSignIn(): Promise<string> {
-    const manager = await this.manager();
-    const user = await manager.signinRedirectCallback();
-    return safeReturnPath((user.state as { returnTo?: unknown } | null | undefined)?.returnTo);
+    const [oidc, manager] = await Promise.all([this.oidc(), this.manager()]);
+    try {
+      return readReturnPath((await manager.signinRedirectCallback()).state);
+    } catch (error) {
+      if (error instanceof oidc.ErrorResponse && error.error === 'access_denied') throw new SignInCanceled(readReturnPath(error.state));
+      throw error;
+    }
   }
 
   /**
@@ -101,12 +111,10 @@ export class AuthService {
    * sign-in; with no answer at all it is kept, so the step can be tried again.
    */
   async tellShop(): Promise<void> {
-    const [manager, shop] = await Promise.all([this.manager(), this.shop.ready()]);
-    const user = await manager.getUser();
+    const user = await (await this.manager()).getUser();
     if (!user?.id_token) throw new SignInNeeded();
     try {
-      const customer = await this.api.tellSignIn(user.id_token);
-      this.setCustomer({ ...customer, picture: ownPicture(user.profile.picture, shop.signIn.issuer) });
+      this.setCustomer(await this.api.tellSignIn(user.id_token));
     } catch (error) {
       if (readProblem(error).status !== 0) await this.drop();
       throw error;
@@ -177,7 +185,7 @@ export class AuthService {
     }
   }
 
-  private setCustomer(customer: SignedIn | null): void {
+  private setCustomer(customer: Customer | null): void {
     this.customer.set(customer);
     store('session', CUSTOMER_KEY, customer ? JSON.stringify(customer) : null);
   }
@@ -207,7 +215,8 @@ export class AuthService {
       redirect_uri: new URL(SIGN_IN_CALLBACK, this.document.baseURI).href,
       post_logout_redirect_uri: new URL(SIGNED_OUT, this.document.baseURI).href,
       response_type: 'code',
-      scope: `openid email profile offline_access ${shop.signIn.scope}`.trim(),
+      // the address alone, where the codes go: a shop needs neither the customer's name nor their picture
+      scope: `openid email offline_access ${shop.signIn.scope}`.trim(),
       userStore: store,
       // the library's own default is localStorage: what a sign-in leaves behind must go with the tab too
       stateStore: store,
@@ -218,24 +227,18 @@ export class AuthService {
   }
 }
 
-/** The account's picture, where the sign-in service serves it itself: the page's security policy lets in no other host's. */
-export function ownPicture(address: unknown, issuer: string): string | null {
-  const safe = typeof address === 'string' ? safeUrl(address, issuer) : null;
-  return safe !== null && new URL(safe).origin === new URL(issuer).origin ? safe : null;
+/** Where a sign-in was begun, from what it took along. */
+function readReturnPath(state: unknown): string {
+  return safeReturnPath((state as { returnTo?: unknown } | null | undefined)?.returnTo);
 }
 
-function readCustomer(): SignedIn | null {
+function readCustomer(): Customer | null {
   try {
     const value: unknown = JSON.parse(readStored('session', CUSTOMER_KEY) ?? 'null');
     if (typeof value !== 'object' || value === null) return null;
-    const { customerId, email, name, picture } = value as Record<string, unknown>;
+    const { customerId, email, name } = value as Record<string, unknown>;
     if (typeof customerId !== 'string' || typeof email !== 'string') return null;
-    return {
-      customerId,
-      email,
-      name: typeof name === 'string' ? name : null,
-      picture: typeof picture === 'string' ? picture : null,
-    };
+    return { customerId, email, name: typeof name === 'string' ? name : null };
   } catch {
     return null;
   }

@@ -182,6 +182,7 @@
   "auth.signing_in": "Sie werden angemeldet…",
   "auth.failed_title": "Wir konnten Sie nicht anmelden",
   "auth.failed_text": "Die Anmeldung wurde nicht abgeschlossen. Melden Sie sich erneut an.",
+  "auth.canceled_title": "Die Anmeldung wurde abgebrochen",
   "auth.not_verified_title": "Bestätigen Sie zuerst Ihre E-Mail-Adresse",
   "auth.not_verified_text": "Ihre E-Mail-Adresse ist noch nicht bestätigt. Bestätigen Sie sie beim Anmeldedienst und melden Sie sich dann erneut an.",
   "auth.sign_in_again": "Erneut anmelden",

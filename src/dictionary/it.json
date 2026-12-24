@@ -182,6 +182,7 @@
   "auth.signing_in": "Accesso in corso…",
   "auth.failed_title": "Non siamo riusciti a farti accedere",
   "auth.failed_text": "L'accesso non è stato completato. Accedi di nuovo.",
+  "auth.canceled_title": "L'accesso è stato annullato",
   "auth.not_verified_title": "Prima conferma il tuo indirizzo email",
   "auth.not_verified_text": "Il tuo indirizzo email non è ancora confermato. Confermalo presso il servizio di accesso, poi accedi di nuovo.",
   "auth.sign_in_again": "Accedi di nuovo",

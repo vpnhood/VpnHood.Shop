@@ -182,6 +182,7 @@
   "auth.signing_in": "Giriş yapılıyor…",
   "auth.failed_title": "Giriş yapılamadı",
   "auth.failed_text": "Giriş tamamlanmadı. Tekrar giriş yapın.",
+  "auth.canceled_title": "Giriş iptal edildi",
   "auth.not_verified_title": "Önce e-posta adresinizi doğrulayın",
   "auth.not_verified_text": "E-posta adresiniz henüz doğrulanmadı. Giriş hizmetinde doğrulayın, sonra tekrar giriş yapın.",
   "auth.sign_in_again": "Tekrar giriş yap",

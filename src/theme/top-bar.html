@@ -20,9 +20,9 @@
     <shop-language-menu />
     @if (auth.customer(); as customer) {
       <shop-menu [label]="'nav.account' | t">
-        <shop-avatar menuTrigger [name]="customer.name || customer.email" [picture]="customer.picture" />
+        <shop-avatar menuTrigger [name]="customer.name || customer.email" />
         <div class="menu__head" role="none">
-          <shop-avatar [name]="customer.name || customer.email" [picture]="customer.picture" />
+          <shop-avatar [name]="customer.name || customer.email" />
           <div class="menu__who">
             @if (customer.name) {
               <p class="menu__name">

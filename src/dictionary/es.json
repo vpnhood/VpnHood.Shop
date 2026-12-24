@@ -182,6 +182,7 @@
   "auth.signing_in": "Iniciando sesión…",
   "auth.failed_title": "No hemos podido iniciar tu sesión",
   "auth.failed_text": "El inicio de sesión no se ha completado. Vuelve a iniciar sesión.",
+  "auth.canceled_title": "Se ha cancelado el inicio de sesión",
   "auth.not_verified_title": "Confirma primero tu dirección de correo",
   "auth.not_verified_text": "Tu dirección de correo aún no está confirmada. Confírmala en el servicio de inicio de sesión y vuelve a iniciar sesión.",
   "auth.sign_in_again": "Volver a iniciar sesión",

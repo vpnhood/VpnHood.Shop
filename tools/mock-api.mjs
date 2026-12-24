@@ -67,11 +67,6 @@ export const SWITCHES = [
     values: ['none', 'one', 'two'],
     about: "the shop's own icon. one: the same on every page; two: another one on a dark page",
   },
-  {
-    name: 'picture',
-    values: ['ok', 'none', 'broken'],
-    about: "the picture of the customer's account. none: the account has none; broken: it does not load",
-  },
   { name: 'tokenLife', usual: 3600, about: 'how long an access token lasts (s)' },
 ];
 
@@ -158,11 +153,6 @@ function sampleShop(issuer) {
 }
 
 const SARA = { sub: 'sara', email: 'sara@example.com', name: 'Sara' };
-
-/** Sara's picture, which the sign-in service serves. */
-const SARA_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f2b8a0"/>
-<path d="M12 64c0-13 9-20 20-20s20 7 20 20z" fill="#3f6fb5"/><circle cx="32" cy="27" r="13" fill="#fbe0d0"/>
-<path d="M17 30c-2-16 6-22 15-22s17 6 15 22c-3-3-4-9-5-12-6 3-14 3-20 0-1 3-2 9-5 12z" fill="#4a2c22"/></svg>`;
 
 /** A falcon's wing as a seller might upload it: one colour for light pages, another for dark ones. */
 const sampleIcon = (color) =>
@@ -282,8 +272,7 @@ export async function startMock(options = {}) {
         nonce: signIn.nonce,
         email: SARA.email,
         email_verified: switches.signIn !== 'email-not-verified',
-        name: SARA.name,
-        ...(switches.picture === 'none' ? {} : { picture: `${issuer}/picture` }),
+        ...(signIn.scope.split(' ').includes('profile') ? { name: SARA.name } : {}),
       });
     }
     if (signIn.scope.split(' ').includes('offline_access')) {
@@ -701,7 +690,7 @@ ${body}
       }
       let customer = memory.customers.get(claims.sub);
       if (!customer) {
-        customer = memory.forgotten.get(claims.sub) ?? { customerId: randomUUID(), email: claims.email, name: claims.name };
+        customer = memory.forgotten.get(claims.sub) ?? { customerId: randomUUID(), email: claims.email, name: claims.name ?? null };
         memory.customers.set(claims.sub, customer);
       }
       return json(res, 200, customer);
@@ -896,13 +885,6 @@ ${body}
       return json(res, 200, { keys: [{ ...keys.publicKey.export({ format: 'jwk' }), kid: keyId, use: 'sig', alg: 'RS256' }] });
     }
 
-    // the picture of Sara's account, as her ID token names it
-    if (route === 'GET /picture') {
-      return switches.picture === 'broken'
-        ? send(res, 404, 'text/plain; charset=utf-8', 'No picture')
-        : send(res, 200, 'image/svg+xml', SARA_PICTURE);
-    }
-
     if (route === 'GET /authorize') {
       const request = authorizeRequest(url.searchParams);
       if (typeof request === 'string') {
@@ -924,6 +906,7 @@ ${body}
 <form method="post" action="${escapeHtml(`${issuer}/authorize`)}">
 <input type="hidden" name="request" value="${escapeHtml(url.searchParams.toString())}">
 <button type="submit">Continue as ${escapeHtml(SARA.name)}</button>
+<button type="submit" name="cancel" value="true">Cancel</button>
 </form>
 </main>`,
       );
@@ -933,10 +916,14 @@ ${body}
       const form = new URLSearchParams(await readBody(req));
       const request = authorizeRequest(new URLSearchParams(form.get('request') ?? ''));
       if (typeof request === 'string') return send(res, 400, 'text/plain; charset=utf-8', request);
-      const code = randomBytes(24).toString('base64url');
-      memory.grants.set(code, { ...request, sub: SARA.sub, time: seconds(), expires: Date.now() + 60_000 });
       const back = new URL(request.redirectUri);
-      back.searchParams.set('code', code);
+      if (form.has('cancel')) {
+        back.searchParams.set('error', 'access_denied');
+      } else {
+        const code = randomBytes(24).toString('base64url');
+        memory.grants.set(code, { ...request, sub: SARA.sub, time: seconds(), expires: Date.now() + 60_000 });
+        back.searchParams.set('code', code);
+      }
       if (request.state) back.searchParams.set('state', request.state);
       return redirect(res, back.href);
     }

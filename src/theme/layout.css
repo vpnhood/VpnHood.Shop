@@ -59,7 +59,7 @@
   color: var(--shop-ink);
 }
 
-/* The customer's picture, or their initials */
+/* The customer's initials */
 .avatar {
   display: grid;
   flex: none;
@@ -72,13 +72,6 @@
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1;
-}
-
-.avatar__picture {
-  inline-size: 100%;
-  block-size: 100%;
-  border-radius: inherit;
-  object-fit: cover;
 }
 
 /* A thin moving line under the bar while the shop loads. It takes no room, so nothing moves when it goes. */

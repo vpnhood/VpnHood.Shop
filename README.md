@@ -149,12 +149,13 @@ The tokens are kept in `sessionStorage`, so they go with the tab. The access tok
 it runs out, it is renewed quietly by the refresh token. A 401 from the API leads to the sign-in page and back to the
 page the customer was on. After each sign-in the shop is told who signed in, once.
 
+The shop asks for the customer's email address alone, where their codes go, and for no name or picture
+(`openid email offline_access` and the shop's own scope). A visitor who cancels at the sign-in service
+(`error=access_denied`) is told so, and gets to the page they were going to if they sign in after all.
+
 The sign-in service has to answer the page from the issuer's own origin: its description
 (`/.well-known/openid-configuration`) and its token address. The page's security policy allows calls to that origin
 and to the API's only.
-
-The customer's picture in the top bar is the ID token's `picture`, where the sign-in service serves it from the issuer's
-own origin. Any other address is left out, and the customer's initials show in its place.
 
 ## Host it
 
@@ -227,8 +228,8 @@ server {
 
 - **The page's own policy.** `index.html` carries a Content-Security-Policy: scripts and styles come from the page's
   own files only, and nothing may be inline. Once the page knows its shop, it adds a second policy that allows calls
-  to the API's origin and the sign-in service's origin only, and pictures from the page itself and the same two: the
-  shop's icon is the API's, and the customer's picture the sign-in service's. A browser applies both.
+  to the API's origin and the sign-in service's origin only, and pictures from the page itself and the API, which
+  serves the shop's icon. A browser applies both.
 - **The host's headers.** A policy inside a page can't forbid frames, so the host sends:
   - `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`: nobody shows the shop inside a
     frame of theirs, where a pay button could be clicked through a disguise

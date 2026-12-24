@@ -47,7 +47,7 @@ describe('contentSecurityPolicy', () => {
   it("allows the page's own files, and calls to the API and the sign-in only", () => {
     const policy = contentSecurityPolicy(PAGE, 'https://api.example.com', 'https://id.example.com/');
     expect(policy).toBe(
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://api.example.com https://id.example.com data:; " +
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://api.example.com data:; " +
         "connect-src 'self' https://api.example.com https://id.example.com; base-uri 'self'; form-action 'none'",
     );
     expect(policy).not.toContain('unsafe');

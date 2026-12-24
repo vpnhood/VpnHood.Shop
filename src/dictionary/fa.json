@@ -182,6 +182,7 @@
   "auth.signing_in": "در حال ورود به حساب…",
   "auth.failed_title": "ورود انجام نشد",
   "auth.failed_text": "ورود کامل نشد. دوباره وارد شوید.",
+  "auth.canceled_title": "ورود لغو شد",
   "auth.not_verified_title": "اول آدرس ایمیل خود را تأیید کنید",
   "auth.not_verified_text": "آدرس ایمیل شما هنوز تأیید نشده است. آن را در سرویس ورود تأیید کنید و بعد دوباره وارد شوید.",
   "auth.sign_in_again": "ورود مجدد",

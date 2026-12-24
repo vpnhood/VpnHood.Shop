@@ -182,6 +182,7 @@
   "auth.signing_in": "Signing you in…",
   "auth.failed_title": "We could not sign you in",
   "auth.failed_text": "The sign-in did not finish. Sign in again.",
+  "auth.canceled_title": "The sign-in was canceled",
   "auth.not_verified_title": "Confirm your email address first",
   "auth.not_verified_text": "Your email address is not confirmed yet. Confirm it with the sign-in service, then sign in again.",
   "auth.sign_in_again": "Sign in again",

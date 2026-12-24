@@ -182,6 +182,7 @@
   "auth.signing_in": "Entrando…",
   "auth.failed_title": "Não foi possível entrar",
   "auth.failed_text": "O login não foi concluído. Entre novamente.",
+  "auth.canceled_title": "O login foi cancelado",
   "auth.not_verified_title": "Confirme primeiro seu endereço de e-mail",
   "auth.not_verified_text": "Seu endereço de e-mail ainda não foi confirmado. Confirme-o no serviço de login e depois entre novamente.",
   "auth.sign_in_again": "Entrar novamente",

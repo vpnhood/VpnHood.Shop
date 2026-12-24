@@ -352,7 +352,9 @@ const onShop = (url) => url.origin === new URL(shopUrl).origin;
 /** On the mock's sign-in page: continues as Sara, and waits until the shop has taken the sign-in. */
 async function continueAsSara(page) {
   await page.waitForURL(/\/id\/authorize/);
-  await page.locator('button[type=submit]').click();
+  const scopes = new URL(page.url()).searchParams.get('scope');
+  check(scopes === 'openid email offline_access shop', `The sign-in is asked for the address alone: ${scopes}`);
+  await page.locator('button[type=submit]').first().click();
   await page.waitForURL((url) => onShop(url) && !url.pathname.startsWith('/auth/'));
 }
 
@@ -370,7 +372,7 @@ async function pictureLoads(picture) {
     await image.decode().catch(() => undefined);
     return image.naturalWidth > 0;
   });
-  check(drawn, 'The picture of the customer is drawn');
+  check(drawn, 'The picture is drawn');
 }
 
 /** On the mock's payment page: pays or cancels, and comes back to the order's page. */
@@ -454,10 +456,11 @@ async function happyPath() {
   check((await text(page, '.totals__row--total .price')) === '$4.50', "The price is still the code's");
   check((await text(page, '.pay__who')) === 'Signed in as sara@example.com', 'The page says who is signed in');
   check((await text(page, '.pay__button')) === 'Pay $4.50', 'The button pays the price shown');
-  await pictureLoads(page.locator('.top-bar .avatar__picture').first());
   check(
-    await page.evaluate(() => document.querySelector('.top-bar__actions').lastElementChild.querySelector('.avatar') !== null),
-    "The customer's picture is at the bar's end",
+    await page.evaluate(
+      () => document.querySelector('.top-bar__actions').lastElementChild.querySelector('.avatar')?.textContent.trim() === 'S',
+    ),
+    "The customer's initials are at the bar's end",
   );
   const tokens = await page.evaluate(() => ({
     session: Object.keys(sessionStorage).filter((key) => key.startsWith('oidc.')).length,
@@ -527,7 +530,6 @@ async function happyPath() {
 
   // sign out
   await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
-  await pictureLoads(page.locator('.menu__head .avatar__picture'));
   check((await text(page, '.menu__who')).includes('sara@example.com'), "The customer's menu says who is signed in");
   await page.locator('button.menu__item').click();
   await page.waitForURL(/\/auth\/signed-out/);
@@ -1039,23 +1041,6 @@ async function slowAnswer() {
   await close(again);
 }
 
-/** A customer whose account has no picture, or one that does not load, is shown by their initials. */
-async function customersPicture() {
-  for (const [picture, expected] of [
-    ['none', []],
-    ['broken', [refusal(404)]],
-  ]) {
-    mock.set('picture', picture);
-    const visit = await open();
-    await visit.page.goto(shopUrl);
-    await signIn(visit.page);
-    await visit.page.locator('.avatar', { hasText: 'S' }).first().waitFor();
-    check((await visit.page.locator('.avatar__picture').count()) === 0, `A picture that is ${picture} leaves the initials`);
-    await look(visit);
-    await close(visit, { expect: expected });
-  }
-}
-
 async function signInAgain() {
   const visit = await open();
   const { page } = visit;
@@ -1133,6 +1118,33 @@ async function signInAgain() {
   await close(later);
 }
 
+/** A visitor who goes back from the sign-in service without going on there: said in a word, and they get where they were going later. */
+async function signInCanceled() {
+  const visit = await open();
+  const { page } = visit;
+  const cancelAtCheckout = async () => {
+    await plans(page);
+    await page.locator('a.term__action').first().click();
+    await payButton(page).click();
+    await page.waitForURL(/\/id\/authorize/);
+    await page.locator('button[name=cancel]').click();
+    await page.locator('.status__title', { hasText: 'The sign-in was canceled' }).waitFor();
+  };
+
+  await page.goto(shopUrl);
+  await cancelAtCheckout();
+  check((await page.locator('.avatar').count()) === 0, 'Nobody is signed in');
+  await look(visit, 'sign-in-canceled');
+  await page.locator('.status a.button').click();
+
+  await cancelAtCheckout();
+  await page.locator('.status button.button').click();
+  await continueAsSara(page);
+  await page.locator('.pay__who').waitFor();
+  check(new URL(page.url()).pathname.startsWith('/checkout/'), 'A sign-in after all comes back to the plan');
+  await close(visit);
+}
+
 async function signInRefused() {
   const visit = await open();
   const { page } = visit;
@@ -1141,7 +1153,7 @@ async function signInRefused() {
   await plans(page);
   await page.locator('.top-bar__actions > .button').click();
   await page.waitForURL(/\/id\/authorize/);
-  await page.locator('button[type=submit]').click();
+  await page.locator('button[type=submit]').first().click();
   await page.locator('.status__title', { hasText: 'Confirm your email address first' }).waitFor();
   check((await page.locator('.avatar').count()) === 0, 'Nobody is signed in');
   check(
@@ -1356,8 +1368,7 @@ async function securityPolicy() {
   }
   const apiOrigin = new URL(mock.url).origin;
   check(policies[1].includes(`connect-src 'self' ${apiOrigin};`), `The page may call the API and the sign-in only: ${policies[1]}`);
-  // the shop's icon is the API's, and the customer's picture the sign-in service's: the mock has both at one origin
-  check(policies[1].includes(`img-src 'self' ${apiOrigin} data:;`), 'Pictures come from the page itself and the sign-in service');
+  check(policies[1].includes(`img-src 'self' ${apiOrigin} data:;`), 'Pictures come from the page itself and the API only');
 
   // what the browser refuses under these policies
   const refused = (attempt) =>
@@ -1388,19 +1399,32 @@ async function securityPolicy() {
   await close(visit, { expect: [/Content Security Policy/], elsewhere: [/^https:\/\/example\.com\//] });
 }
 
-/** Records every frame the page paints from now on: what stood on the screen a moment before a check looks. */
+/**
+ * Records every frame that stands on the screen from now on, until the function it answers is called. Not the browser's
+ * own empty page, which shows for a moment before it has read that the page has two looks: no page can colour that one.
+ */
 async function recordFrames(page) {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('meta[name="color-scheme"]')) return;
+      window.__looksRead = performance.timeOrigin + performance.now();
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+
   const session = await page.context().newCDPSession(page);
   const frames = [];
   session.on('Page.screencastFrame', (frame) => {
-    frames.push(Buffer.from(frame.data, 'base64'));
+    frames.push({ time: frame.metadata.timestamp * 1000, picture: Buffer.from(frame.data, 'base64') });
     // the browser sends the next frame only once this one is taken
     session.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => undefined);
   });
   await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
   return async () => {
     await session.send('Page.stopScreencast');
-    return frames;
+    // a frame stands until the next one comes, and one that was on its way as the page was read comes a little later
+    const start = (await page.evaluate(() => window.__looksRead ?? performance.timeOrigin)) + 50;
+    return frames.filter((_, index) => index === frames.length - 1 || frames[index + 1].time > start).map((frame) => frame.picture);
   };
 }
 
@@ -1577,7 +1601,7 @@ try {
   await step('a shop that is not there, a service that does not answer: one message, Try again', shopNotThere);
   await step("a slow answer: the page's own shapes, and nothing moves", slowAnswer);
   await step('sign-in: back to the page, a quiet renewal, a 401 leads to sign in again', signInAgain);
-  await step('the picture of a customer: their initials where there is none, or it does not load', customersPicture);
+  await step('sign-in canceled: said so, and later back to where they were going', signInCanceled);
   await step('sign-in refused: an email address that is not verified, a used answer', signInRefused);
   await step('sign-in started by the sign-in service, as after a link in a mail', signInStartedByTheService);
   await step('addresses that lead nowhere: a page, a plan, an order', addressesThatLeadNowhere);

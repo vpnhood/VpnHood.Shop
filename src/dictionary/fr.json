@@ -182,6 +182,7 @@
   "auth.signing_in": "Connexion en cours…",
   "auth.failed_title": "Nous n'avons pas pu vous connecter",
   "auth.failed_text": "La connexion n'a pas abouti. Reconnectez-vous.",
+  "auth.canceled_title": "La connexion a été annulée",
   "auth.not_verified_title": "Confirmez d'abord votre adresse e-mail",
   "auth.not_verified_text": "Votre adresse e-mail n'est pas encore confirmée. Confirmez-la auprès du service de connexion, puis reconnectez-vous.",
   "auth.sign_in_again": "Se reconnecter",

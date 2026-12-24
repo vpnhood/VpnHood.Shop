@@ -67,8 +67,10 @@ whatever SHOP does, a shop's own pages can do too.
   browser keeps one for good.
 - `currencies`: the first is the one to show a new visitor.
 - `signIn`: where the shop's customers sign in: an OpenID Connect issuer (authorization code flow with PKCE, a public
-  client). The scopes to ask for: `openid email profile offline_access` and `scope`. Its token address is at the
-  issuer's own origin. A customer whose email address is not confirmed yet confirms it there.
+  client). The scopes to ask for: `openid email offline_access` and `scope`. A shop needs the email address alone, and
+  a sign-in that many shops share gives it nothing more. Its token address is at the issuer's own origin. A customer
+  whose email address is not confirmed yet confirms it there, and one who doesn't go on to the shop comes back with
+  `error=access_denied`.
 - `termsOfUseUrl`, `privacyPolicyUrl` and `supportUrl` are the shop's own pages, and `appUrl` is where its customers
   get the app the code is typed into: its page in a store, or the shop's own. Each is an https address, or null.
 - A product lists the terms that can be bought now, and a term the price in each of the shop's currencies that has one.
