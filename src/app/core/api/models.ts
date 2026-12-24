@@ -19,7 +19,40 @@ export interface Shop {
   readonly supportUrl: string | null;
   /** Where the customers get the app the code is typed into: its page in a store, or the shop's own. */
   readonly appUrl: string | null;
+  /** The shop's own app, which has a page here to get it from; null for a shop without one. */
+  readonly app?: ShopApp | null;
   readonly products: readonly Product[];
+}
+
+export interface ShopApp {
+  readonly name: string;
+  readonly downloads: readonly AppDownload[];
+}
+
+/** The kinds of download this page shows. */
+export type DownloadKind =
+  | 'GooglePlay'
+  | 'GalaxyStore'
+  | 'AndroidFile'
+  | 'AppStore'
+  | 'AppleTv'
+  | 'MicrosoftStore'
+  | 'WindowsFile'
+  | 'LinuxFile'
+  | 'RouterArm64File'
+  | 'RouterX64File';
+
+/** One way to get the app: its page in a store, or a file. */
+export interface AppDownload {
+  /** A service that is newer than this page may name others than these. */
+  readonly kind: DownloadKind | (string & {});
+  readonly url: string;
+  /** Null for a store, which has its own. */
+  readonly version: string | null;
+  /** In bytes; null for a store. */
+  readonly size: number | null;
+  /** The oldest version of the device's system that it runs on; null where nothing is known of it. */
+  readonly minOsVersion: string | null;
 }
 
 /** Where the shop's customers sign in: an OpenID Connect issuer and its public client. */

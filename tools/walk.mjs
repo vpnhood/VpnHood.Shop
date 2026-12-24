@@ -42,6 +42,7 @@ const PERSIAN_SHOP = JSON.parse(readFileSync(here('./fixtures/fa-shop.json'), 'u
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
 
 /** Console errors a step may ask for: the browser logs every refusal of the API as a failed resource. */
 const refusal = (status) => new RegExp(`status of ${status}`);
@@ -123,11 +124,12 @@ function dayIn(months, daysBefore = 0, from = Date.now()) {
 
 /**
  * Opens a browser as one visitor has it: its size, its look, its language.
- * @param {{ size?: { width: number, height: number }, scheme?: 'light' | 'dark', language?: string, folder?: string }} [options]
+ * @param {{ size?: { width: number, height: number }, scheme?: 'light' | 'dark', language?: string, folder?: string, userAgent?: string }} [options]
  */
-async function open({ size = PHONE, scheme = 'light', language = 'en', folder = '' } = {}) {
+async function open({ size = PHONE, scheme = 'light', language = 'en', folder = '', userAgent } = {}) {
   const context = await browser.newContext({
     viewport: size,
+    userAgent,
     // a phone's screen is this sharp: its pictures are taken at twice the size
     deviceScaleFactor: size === PHONE ? 2 : 1,
     colorScheme: scheme,
@@ -507,7 +509,7 @@ async function happyPath() {
   await look(visit);
 
   // My codes
-  await page.locator('.top-link').click();
+  await page.locator('.top-link[href="/orders"]').click();
   await page.locator('a.order-row').first().waitFor();
   check((await page.locator('a.order-row').count()) === 1, 'My codes lists the order');
   check((await text(page, '.order-row__title')) === 'Premium · 1 month', 'The order is named by what was bought');
@@ -628,12 +630,12 @@ async function renewsByItself() {
   await action('Cancel renewal').click();
   await page.locator('.renewal p', { hasText: 'It does not renew any more.' }).waitFor();
   await look(visit, 'canceled');
-  await page.locator('.top-link').click();
+  await page.locator('.top-link[href="/orders"]').click();
   await page.locator('.order-row__meta', { hasText: 'Works until' }).waitFor();
   await page.locator('a.order-row').first().click();
   await action('Renew automatically again').click();
   await page.locator('.renewal p', { hasText: 'It renews automatically.' }).waitFor();
-  await page.locator('.top-link').click();
+  await page.locator('.top-link[href="/orders"]').click();
   await page.locator('.order-row__meta', { hasText: 'Renews on' }).waitFor();
   await look(visit, 'my-codes');
 
@@ -729,7 +731,7 @@ async function renewedByHand() {
   // in its last days its next term is due: said in the list, and on its page with the way to pay it
   mock.set('autoRenew', 'choice');
   mock.act('near-codes');
-  await page.locator('.top-link').click();
+  await page.locator('.top-link[href="/orders"]').click();
   await page.locator('a.order-row .pill', { hasText: 'Ends soon' }).first().waitFor();
   await look(visit, 'my-codes-due');
   await page.goto(`${shopUrl}/orders/${bought}`);
@@ -1116,7 +1118,7 @@ async function signInAgain() {
   await second.page.goto(shopUrl);
   await plans(second.page);
   await signIn(second.page);
-  await second.page.locator('.top-link').click();
+  await second.page.locator('.top-link[href="/orders"]').click();
   await second.page.locator('.status__title', { hasText: 'No codes yet' }).waitFor();
   check(renewals >= 1, 'A token with seconds left is renewed first');
   await close(second);
@@ -1343,6 +1345,77 @@ async function shopsIcon() {
     await page.waitForFunction((end) => document.querySelector('link[rel="icon"]').href.endsWith(end), `/icons/${expected}?size=128`);
     await close(visit);
   }
+}
+
+async function appsPage() {
+  // on an Android phone its own card comes first; the plans lead to the page, and the page back to the plans
+  const visit = await open({ folder: 'download', userAgent: ANDROID });
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+  await page.locator('.plans__app a').click();
+  await page.locator('.device').first().waitFor();
+  check(new URL(page.url()).pathname === '/download', 'The plans lead to the app');
+  const names = async () => (await page.locator('.device__name').allInnerTexts()).join(', ');
+  check((await names()) === 'Android, iPhone and iPad, Windows, Linux, Router', `Every device has a card: ${await names()}`);
+  check((await page.locator('.device--visitors .device__name').innerText()) === 'Android', "The visitor's own device is marked");
+  const ways = await page.locator('.device').first().locator('.device__ways a').allInnerTexts();
+  check(
+    ways.map((way) => way.trim()).join(', ') === 'Google Play, Galaxy Store, Download the file',
+    `Android is there by: ${ways.join(', ')}`,
+  );
+  await page.locator('.device--visitors .how__title').click();
+  check((await page.locator('.device--visitors .step').count()) === 3, 'The file has its three steps');
+  await look(visit, 'phone-android');
+
+  // a command is copied whole, and a router's is that of its processor
+  const router = page.locator('.device', { hasText: 'OpenWrt' });
+  await router.getByLabel('Intel or AMD').check();
+  await router.getByRole('button', { name: 'Copy the command' }).click();
+  await router.getByRole('button', { name: 'Copied' }).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  check(copied === (await router.locator('.command__text').innerText()).trim(), 'What is copied is what the page shows');
+  check(
+    copied.includes('FalconVPN-openwrt-x86_64.apk') && !copied.includes('aarch64'),
+    `The command is of the chosen processor: ${copied}`,
+  );
+  await page.locator('.download__plans a').click();
+  await plans(page);
+  await close(visit);
+
+  for (const [scheme, language] of [
+    ['light', 'en'],
+    ['dark', 'fa'],
+  ]) {
+    const desk = await open({ size: DESKTOP, scheme, language, folder: 'download' });
+    await desk.page.goto(`${shopUrl}/download`);
+    await desk.page.locator('.device').first().waitFor();
+    await look(desk, `desktop-${scheme}-${language}`);
+    await close(desk);
+  }
+
+  // Android alone, as a shop has it whose maker pays for nothing: one card, and nothing to choose
+  mock.set('app', 'android');
+  const free = await open({ folder: 'download', scheme: 'dark' });
+  await free.page.goto(`${shopUrl}/download`);
+  await free.page.locator('.device').first().waitFor();
+  check((await free.page.locator('.device').count()) === 1, 'One device, one card');
+  check((await free.page.locator('.download__about').count()) === 0, 'With one card there is nothing to choose');
+  await look(free, 'phone-android-alone');
+
+  // an app that is somewhere else: the bar leads there, and this page says that it has none
+  mock.set('app', 'link');
+  await free.page.goto(`${shopUrl}/download`);
+  await free.page.locator('.status__title', { hasText: 'There is no app here yet' }).waitFor();
+  check(
+    (await free.page.locator('.top-link').getAttribute('href')) === mock.shop.appUrl,
+    "The bar leads to the shop's own address for the app",
+  );
+  mock.set('app', 'none');
+  await free.page.goto(shopUrl);
+  await plans(free.page);
+  check((await free.page.locator('.top-link').count()) === 0, 'A shop without an app says nothing of one');
+  await close(free);
 }
 
 async function anotherBrand() {
@@ -1640,6 +1713,7 @@ try {
   await step('addresses that lead nowhere: a page, a plan, an order', addressesThatLeadNowhere);
   await step('the currency switch and the language menu; Persian right to left', currencyAndLanguage);
   await step("the shop's own icon: in the bar and on the tab, another one where the system is dark", shopsIcon);
+  await step("the shop's app: a card for each device, the visitor's own first; a command copied; an app elsewhere, or none", appsPage);
   await step('another brand: a pale colour, a broken icon, one product, one currency', anotherBrand);
   await step("the security policy: only the page's own files, the API and the sign-in", securityPolicy);
   if (!overDevServer) await step('dark in a dark system and light in a light one, from the first frame', rightLookFromTheFirstFrame);

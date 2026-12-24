@@ -150,7 +150,9 @@
                 <span class="step__number" aria-hidden="true">{{ i18n.number(1) }}</span>
                 <span>
                   {{ 'steps.install' | t }}
-                  @if (appAddress(); as address) {
+                  @if (shop.hasDownloads()) {
+                    <a class="link" routerLink="/download">{{ 'steps.get_app' | t }}</a>
+                  } @else if (shop.appAddress(); as address) {
                     <a class="link" [href]="address" target="_blank" rel="noopener noreferrer">{{ 'steps.get_app' | t }}</a>
                   }
                 </span>

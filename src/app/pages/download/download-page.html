@@ -1,0 +1,109 @@
+@if (shop.shop()) {
+  @if (devices().length > 0) {
+    <div class="download">
+      <div class="download__head">
+        <shop-brand-mark class="download__mark" />
+        <h1 class="download__title">{{ 'download.title' | t: { app: app()!.name } }}</h1>
+        @if (devices().length > 1) {
+          <p class="download__about">{{ 'download.about' | t }}</p>
+        }
+      </div>
+
+      <ul class="devices" role="list">
+        @for (device of devices(); track device.device) {
+          <li class="device" [class.device--visitors]="device.isVisitors">
+            @if (device.isVisitors) {
+              <span class="pill pill--solid device__badge">{{ 'download.your_device' | t }}</span>
+            }
+            <div class="device__head">
+              <shop-device-icon [device]="device.device" />
+              <h2 class="device__name">{{ device.name }}</h2>
+            </div>
+            @if (device.about; as about) {
+              <p class="device__about">{{ about }}</p>
+            }
+
+            <div class="device__ways">
+              @for (store of device.stores; track store.kind) {
+                <a
+                  class="button"
+                  [class.button--primary]="$first"
+                  [class.button--tonal]="!$first"
+                  [href]="store.address"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >{{ store.name }}</a
+                >
+              }
+              @if (device.file; as file) {
+                <a
+                  class="button"
+                  [class.button--primary]="device.stores.length === 0"
+                  [class.button--tonal]="device.stores.length > 0"
+                  [href]="file.address"
+                  rel="noopener noreferrer"
+                >
+                  <shop-icon name="download" />
+                  {{ (device.stores.length === 0 ? 'download.app' : 'download.file') | t }}
+                </a>
+              }
+              @if (device.commands.length > 0) {
+                <shop-command-card [device]="device.device" [commands]="device.commands" />
+              }
+            </div>
+
+            @if (device.facts; as facts) {
+              <p class="device__facts">{{ facts }}</p>
+            }
+            @if (device.note; as note) {
+              <p class="device__note">{{ note }}</p>
+            }
+            @if (device.file; as file) {
+              <details class="how">
+                <summary class="how__title">{{ 'download.file_how' | t }}<shop-icon name="chevron" /></summary>
+                <ol class="steps how__steps" role="list">
+                  @for (step of file.steps; track $index) {
+                    <li class="step">
+                      <span class="step__number" aria-hidden="true">{{ i18n.number($index + 1) }}</span>
+                      <span>{{ step }}</span>
+                    </li>
+                  }
+                </ol>
+              </details>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (hasPlans()) {
+        <p class="download__plans">
+          {{ 'download.no_code' | t }}
+          <a class="link" routerLink="/">{{ 'app.see_plans' | t }}</a>
+        </p>
+      }
+    </div>
+  } @else {
+    <shop-status icon="question" tone="neutral" [title]="'download.no_app_title' | t" [text]="'download.no_app_text' | t">
+      <a class="button button--primary" routerLink="/">{{ 'app.see_plans' | t }}</a>
+    </shop-status>
+  }
+} @else {
+  <!-- the page's own shape while the shop loads -->
+  <div class="download" aria-hidden="true">
+    <div class="download__head">
+      <span class="download__mark skeleton"></span>
+      <p class="download__title"><span class="skeleton skeleton--text download__title-skeleton"></span></p>
+      <p class="download__about"><span class="skeleton skeleton--text download__about-skeleton"></span></p>
+    </div>
+    <ul class="devices" role="list">
+      @for (card of [1, 2, 3]; track card) {
+        <li class="device">
+          <div class="device__head"><span class="skeleton skeleton--text device__name-skeleton"></span></div>
+          <div class="device__ways"><span class="skeleton skeleton--button"></span></div>
+          <p class="device__facts"><span class="skeleton skeleton--text device__facts-skeleton"></span></p>
+        </li>
+      }
+    </ul>
+  </div>
+  <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+}

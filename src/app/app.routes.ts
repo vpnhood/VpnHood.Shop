@@ -11,6 +11,11 @@ import { PlansPage } from './pages/plans/plans-page';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: PlansPage },
   {
+    path: 'download',
+    title: pageTitle('title.download'),
+    loadComponent: () => import('./pages/download/download-page').then((m) => m.DownloadPage),
+  },
+  {
     path: 'checkout/:termId',
     title: pageTitle('title.checkout'),
     loadComponent: () => import('./pages/checkout/checkout-page').then((m) => m.CheckoutPage),

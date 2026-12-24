@@ -33,6 +33,13 @@ export function formatNumber(value: number, locale: string): string {
   return cached(`number|${locale}`, () => new Intl.NumberFormat(locale)).format(value);
 }
 
+/** A file's size in whole megabytes, as "146 MB": never torn apart at the end of a line. */
+export function formatFileSize(bytes: number, locale: string): string {
+  const megabytes = Math.max(Math.round(bytes / 1_000_000), 1);
+  const size = cached(`size|${locale}`, () => new Intl.NumberFormat(locale, { style: 'unit', unit: 'megabyte' })).format(megabytes);
+  return size.replaceAll(' ', '\u00a0');
+}
+
 /** A day, long ("December 19, 2026") or medium ("Dec 19, 2026"); empty for a time that is not one. */
 export function formatDate(time: string, locale: string, style: 'long' | 'medium' = 'long'): string {
   const date = new Date(time);

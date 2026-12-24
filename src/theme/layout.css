@@ -59,6 +59,34 @@
   color: var(--shop-ink);
 }
 
+/* a link whose sign stands for its word on a phone: the word stays there for a screen reader */
+.top-link__sign {
+  font-size: 1.25rem;
+}
+
+.top-link__word {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 720px) {
+  .top-link__sign {
+    display: none;
+  }
+
+  .top-link__word {
+    position: static;
+    overflow: visible;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+  }
+}
+
 /* The customer's initials */
 .avatar {
   display: grid;

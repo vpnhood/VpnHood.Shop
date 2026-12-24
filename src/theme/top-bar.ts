@@ -11,7 +11,7 @@ import { Menu } from '../app/ui/menu';
 import { BrandMark } from './brand-mark';
 
 /**
- * The top bar: the brand at its start; then "My codes", the language menu and, at the bar's end, the customer's initials
+ * The top bar: the brand at its start; then "Download", "My codes", the language menu and, at the bar's end, the customer's initials
  * with their invoices and Sign out, or "Sign in". Its look is in layout.css, its parts in top-bar.html.
  */
 @Component({

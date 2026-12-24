@@ -21,7 +21,6 @@ import { I18n } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { orderProductName } from '../../core/order/order-texts';
 import { OrderWatch, WATCH_TIMES, WatchState } from '../../core/order/order-watch';
-import { safeUrl } from '../../core/security/safe-url';
 import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
@@ -53,7 +52,7 @@ export class OrderPage {
   protected readonly i18n = inject(I18n);
   private readonly api = inject(ShopApi);
   private readonly auth = inject(AuthService);
-  private readonly shop = inject(ShopStore);
+  protected readonly shop = inject(ShopStore);
   private readonly document = inject(DOCUMENT);
   private readonly digits = viewChild<ElementRef<HTMLElement>>('digits');
 
@@ -66,9 +65,6 @@ export class OrderPage {
 
   private watch: OrderWatch | null = null;
   private copiedTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Where the shop's customers get the app, if the shop says so. */
-  protected readonly appAddress = computed(() => safeUrl(this.shop.shop()?.appUrl, this.document.baseURI));
 
   /** How often the page asks again, in the page's language: "2 seconds". */
   protected readonly interval = computed(() => this.i18n.seconds(WATCH_TIMES.everyMs / 1000));

@@ -68,6 +68,12 @@ export const SWITCHES = [
     values: ['none', 'one', 'two'],
     about: "the shop's own icon. one: the same on every page; two: another one on a dark page",
   },
+  {
+    name: 'app',
+    values: ['every', 'android', 'link', 'none'],
+    about:
+      "the shop's app. every: a download for each device; android: a file for Android alone; link: only a page elsewhere; none: nothing",
+  },
   { name: 'tokenLife', usual: 3600, about: 'how long an access token lasts (s)' },
 ];
 
@@ -113,6 +119,7 @@ function sampleShop(issuer) {
     privacyPolicyUrl: 'https://example.com/privacy',
     supportUrl: 'https://example.com/support',
     appUrl: 'https://example.com/app',
+    app: sampleApp(),
     /** The promotion everyone gets: it lowers the first term of a code in the lengths it names, once for each code. */
     launch: {
       promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b01',
@@ -145,6 +152,27 @@ function sampleShop(issuer) {
           { termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4d22', months: 12, isFeatured: true, list: { USD: 84, EUR: 76.8 } },
         ],
       },
+    ],
+  };
+}
+
+/** The shop's own app, with one download of every kind. */
+function sampleApp() {
+  const files = 'https://files.example.com/6f1c0d5e8a3b4c7d9e2f1a0b5c8d7e6f';
+  const store = (kind, url, minOsVersion) => ({ kind, url, version: null, size: null, minOsVersion });
+  const file = (kind, name, size, minOsVersion) => ({ kind, url: `${files}/1.0.3/${name}`, version: '1.0.3', size, minOsVersion });
+  return {
+    name: 'Falcon VPN',
+    downloads: [
+      store('GooglePlay', 'https://play.google.com/store/apps/details?id=com.example.falconvpn', '7.0'),
+      store('GalaxyStore', 'https://galaxystore.samsung.com/detail/com.example.falconvpn', '7.0'),
+      file('AndroidFile', 'FalconVPN.apk', 146_800_640, '7.0'),
+      store('AppStore', 'https://apps.apple.com/app/id1234567890', '18.0'),
+      store('AppleTv', 'https://apps.apple.com/app/id1234567890', '17.0'),
+      file('WindowsFile', 'FalconVPN-win-x64.exe', 71_303_168, '10'),
+      file('LinuxFile', 'FalconVPN-linux.run', 88_080_384, null),
+      file('RouterArm64File', 'FalconVPN-openwrt-aarch64.apk', 48_234_496, '25.12'),
+      file('RouterX64File', 'FalconVPN-openwrt-x86_64.apk', 50_331_648, '25.12'),
     ],
   };
 }
@@ -372,13 +400,21 @@ export async function startMock(options = {}) {
     return Date.parse(code.expirationTime) > addMonths(new Date(), term.months).getTime() + 60_000 ? 'order-paid-ahead' : null;
   }
 
+  /** The shop's app as the switch has it: null for a shop that has none of its own. */
+  function appAnswer(app) {
+    if (switches.app === 'every') return app;
+    return switches.app === 'android' ? { ...app, downloads: app.downloads.filter((download) => download.kind === 'AndroidFile') } : null;
+  }
+
   function shopAnswer() {
-    const { launch: _launch, products, ...rest } = shop;
+    const { launch: _launch, products, app, ...rest } = shop;
     const icons = `${publicUrl}/api/shops/${shop.shopId}/icons`;
     return {
       ...rest,
       iconUrl: switches.icon === 'none' ? rest.iconUrl : `${icons}/light`,
       darkIconUrl: switches.icon === 'two' ? `${icons}/dark` : rest.darkIconUrl,
+      appUrl: switches.app === 'none' ? null : rest.appUrl,
+      app: appAnswer(app),
       products: products.map((product) => ({
         productId: product.productId,
         name: product.name,

@@ -5,6 +5,7 @@ import { ShopApi } from '../api/shop-api';
 import { applyBrand } from '../brand/brand';
 import { SHOP_CONFIG } from '../config';
 import { applyContentSecurityPolicy, contentSecurityPolicy } from '../security/csp';
+import { safeUrl } from '../security/safe-url';
 import { readStored, store } from '../util/storage';
 
 export type ShopState =
@@ -62,6 +63,12 @@ export class ShopStore {
     const chosen = this.chosenCurrency();
     return chosen && currencies.includes(chosen) ? chosen : (currencies[0] ?? null);
   });
+
+  /** Whether the shop's app has a page here (the download page), as a shop's own app has. */
+  readonly hasDownloads = computed(() => (this.shop()?.app?.downloads.length ?? 0) > 0);
+
+  /** Where the customers get the app elsewhere: its page in a store, or the seller's own. */
+  readonly appAddress = computed(() => safeUrl(this.shop()?.appUrl, this.document.baseURI));
 
   /** Asks the API for the shop. Also what "Try again" does. */
   load(): Promise<Shop | null> {

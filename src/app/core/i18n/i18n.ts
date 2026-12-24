@@ -2,7 +2,7 @@ import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import english from '../../../dictionary/en.json';
 import { THEME_TEXTS } from '../../../theme/texts';
 import { Translations } from '../api/models';
-import { formatDate, formatMoney, formatMonths, formatNumber } from '../format/format';
+import { formatDate, formatFileSize, formatMoney, formatMonths, formatNumber } from '../format/format';
 import { readStored, store } from '../util/storage';
 import { ENGLISH, Language, localized, pickLanguage } from './languages';
 
@@ -100,6 +100,11 @@ export class I18n {
   /** A whole number in the language's own digits. */
   number(value: number): string {
     return formatNumber(value, this.locale());
+  }
+
+  /** A file's size, such as "146 MB". */
+  fileSize(bytes: number): string {
+    return this.ltr(formatFileSize(bytes, this.locale()));
   }
 
   /** A wait in seconds, such as "2 seconds". */

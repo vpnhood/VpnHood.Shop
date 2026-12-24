@@ -11,6 +11,9 @@ It is made to be forked. A seller changes the colours, the logo, the words and t
 [`src/theme`](src/theme), and keeps taking updates without conflicts.
 
 - **The plans** (`/`): the shop's products, each with its terms as cards.
+- **Download** (`/download`): the shop's own app, for every device it is there for, the visitor's own first: a store's page, a
+  file with the steps to install it, or a command to copy. A shop without an app of its own has no such page, and its top bar
+  leads to the address that its settings give for the app, if any.
 - **Checkout** (`/checkout/<term>`): what is bought, a box for a promotion code, one button that pays.
 - **An order** (`/orders/<order>`): where the payment page sends the customer back. It waits for the payment, then shows
   the code with the three steps to use it.

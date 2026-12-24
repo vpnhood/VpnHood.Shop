@@ -7,6 +7,7 @@ export type IconName =
   | 'clock'
   | 'code'
   | 'copy'
+  | 'download'
   | 'forward'
   | 'info'
   | 'offline'
@@ -60,6 +61,9 @@ export type IconName =
         @case ('copy') {
           <rect x="9" y="9" width="11" height="11" rx="2.5" />
           <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
+        }
+        @case ('download') {
+          <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
         }
         @case ('forward') {
           <path d="M9 6l6 6-6 6" />

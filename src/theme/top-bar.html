@@ -14,6 +14,16 @@
   }
 
   <div class="top-bar__actions">
+    <!-- on a phone its sign alone, as the bar has no room for the word -->
+    @if (shop.hasDownloads()) {
+      <a class="top-link" routerLink="/download" routerLinkActive="is-current" ariaCurrentWhenActive="page">
+        <shop-icon class="top-link__sign" name="download" /><span class="top-link__word">{{ 'nav.download' | t }}</span>
+      </a>
+    } @else if (shop.appAddress(); as address) {
+      <a class="top-link" [href]="address" target="_blank" rel="noopener noreferrer">
+        <shop-icon class="top-link__sign" name="download" /><span class="top-link__word">{{ 'nav.download' | t }}</span>
+      </a>
+    }
     @if (auth.customer()) {
       <a class="top-link" routerLink="/orders" routerLinkActive="is-current" ariaCurrentWhenActive="page">{{ 'nav.my_codes' | t }}</a>
     }

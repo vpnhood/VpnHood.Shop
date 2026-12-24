@@ -29,6 +29,25 @@ whatever SHOP does, a shop's own pages can do too.
   "privacyPolicyUrl": null,
   "supportUrl": null,
   "appUrl": null,
+  "app": {
+    "name": "Falcon VPN",
+    "downloads": [
+      {
+        "kind": "GooglePlay",
+        "url": "https://play.google.com/store/apps/details?id=com.example.falconvpn",
+        "version": null,
+        "size": null,
+        "minOsVersion": "7.0"
+      },
+      {
+        "kind": "WindowsFile",
+        "url": "https://files.example.com/6f1c0d5e/1.0.3/FalconVPN-win-x64.exe",
+        "version": "1.0.3",
+        "size": 71303168,
+        "minOsVersion": "10"
+      }
+    ]
+  },
   "products": [
     {
       "productId": "01a2...",
@@ -73,6 +92,12 @@ whatever SHOP does, a shop's own pages can do too.
   `error=access_denied`.
 - `termsOfUseUrl`, `privacyPolicyUrl` and `supportUrl` are the shop's own pages, and `appUrl` is where its customers
   get the app the code is typed into: its page in a store, or the shop's own. Each is an https address, or null.
+- `app` is the shop's own app and every way to get it now, for a page of its own: null for a shop without one, whose
+  `appUrl` may still say where an app is. A download is a store's page (`GooglePlay`, `GalaxyStore`, `AppStore`, `AppleTv`,
+  `MicrosoftStore`) or a file: `AndroidFile` (an APK), `WindowsFile` (a setup), `LinuxFile` (an installer, run as root by
+  `sudo bash`), and `RouterArm64File` and `RouterX64File` (packages for OpenWrt routers). `version` and `size`, in bytes, are a
+  file's, and null where they are not known. `minOsVersion` is the oldest version of the device's system it runs on, or null.
+  More kinds may come: a page leaves out one that it does not know.
 - A product lists the terms that can be bought now, and a term the price in each of the shop's currencies that has one.
   `price` is what a new customer pays without a code; `listPrice` the price before a promotion; `promotionLabel` the
   promotion's own words, null without one; `priorPrice` is set when the price is a reduction announced to everyone: the

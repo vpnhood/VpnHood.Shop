@@ -110,6 +110,12 @@
     } @else if (canAnyRenew()) {
       <p class="product__note">{{ 'plans.renew_note' | t }}</p>
     }
+    @if (shop.hasDownloads()) {
+      <p class="product__note plans__app">
+        {{ 'plans.app_text' | t }}
+        <a class="link" routerLink="/download">{{ 'plans.app_link' | t }}</a>
+      </p>
+    }
   </div>
 } @else {
   <!-- the plans' own shape while the shop loads, so nothing moves when they come -->
