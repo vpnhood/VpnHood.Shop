@@ -1,8 +1,13 @@
 import one from '../../../design/samples/one.json';
 import three from '../../../design/samples/three.json';
 import twelve from '../../../design/samples/twelve.json';
+import { HttpEvent, HttpRequest, HttpResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, firstValueFrom, of } from 'rxjs';
 import { Shop } from '../api/models';
-import { quoteOf } from './preview-backend';
+import { SHOP_CONFIG } from '../config';
+import { previewBackend, quoteOf } from './preview-backend';
+import { PreviewLink, SHOP_PREVIEW } from './preview-link';
 
 const shopOf = (sample: object): Shop =>
   ({
@@ -79,4 +84,49 @@ describe("the build's samples", () => {
       }
     });
   }
+});
+
+describe('previewBackend', () => {
+  const config = { apiUrl: 'https://preview.example/preview-api', shopId: 'preview' };
+  const passed: string[] = [];
+  const next = (request: HttpRequest<unknown>): Observable<HttpEvent<unknown>> => {
+    passed.push(request.url);
+    return of(new HttpResponse({ status: 200 }));
+  };
+
+  /** What becomes of a call: "answered", or the status that it is refused with. */
+  const ask = (url: string): Promise<string | number> =>
+    TestBed.runInInjectionContext(() =>
+      firstValueFrom(previewBackend(new HttpRequest('GET', url), next)).then(
+        () => 'answered',
+        (refusal: { status: number }) => refusal.status,
+      ),
+    );
+
+  beforeEach(() => {
+    passed.length = 0;
+    TestBed.resetTestingModule();
+  });
+
+  it('lets nothing leave a preview: what asks for another address is answered here too, with nothing', async () => {
+    const preview = { shop: shopOf(one) } as unknown as PreviewLink;
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SHOP_PREVIEW, useValue: preview },
+        { provide: SHOP_CONFIG, useValue: config },
+      ],
+    });
+
+    expect(await ask(`${config.apiUrl}/api/shops/preview`)).toBe('answered');
+    expect(await ask(`${config.apiUrl}/api/shops/preview/orders`)).toBe(404);
+    expect(await ask('https://elsewhere.example/api/shops/preview')).toBe(404);
+    expect(await ask('https://id.example.com/.well-known/openid-configuration')).toBe(404);
+    expect(passed).toEqual([]);
+  });
+
+  it('stands aside in a shop, which is no preview', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: SHOP_CONFIG, useValue: config }] });
+    expect(await ask(`${config.apiUrl}/api/shops/preview`)).toBe('answered');
+    expect(passed).toEqual([`${config.apiUrl}/api/shops/preview`]);
+  });
 });

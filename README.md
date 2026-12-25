@@ -143,6 +143,7 @@ shop looks as it always did.
 | `plans.price` | `total`, `monthly` | what stands large on a term: what is paid, with its price a month under it, or the price a month, with what is paid and for how many months under it ("You pay $33.60 for 15 months"). Lines lead with the same. Only a price that says its months leads so (`months` of a price in the customer API): a promotion may add some, and a price a month beside the term's own length would not add up |
 | `plans.saving` | `none`, `percent` | a longer term says what it saves a month against the product's shortest one ("Save 30%"): by the list's prices and by today's, the smaller of the two, in whole per cent and never rounded up, so an offer on either term leaves no saving standing that is not there. The product says what its savings are against |
 | `plans.badge` | `best_value`, `recommended`, `none` | the words on the featured term, or its line alone. "Best value" stands only on a term that no other of its product costs less a month than: another featured one says "Recommended" |
+| `languages.first` | `auto`, or one of the shop's languages | the language for a visitor whose browser's first language the shop does not speak. `auto` goes by the browser's whole list, then English, as before; a language named here is spoken to all of them, as a browser lists English after nearly every language, whoever reads it or not. A visitor's own choice from the menu comes before all |
 | `checkout.code_box` | `open`, `link` | the box for a promotion code as it always was, or behind "Have a promotion code?", for a shop that seldom gives one. It opens by itself for a visitor who comes with a code |
 
 - **What can be chosen is one list**, [`src/design/schema.json`](src/design/schema.json): groups of settings, each with
@@ -273,7 +274,10 @@ and to the API's only.
    ```
 
    The attributes are the design's choices that the styles read, each as the list names it (`attribute`), and none for
-   a choice at its default. In the data, write `<` as `\u003c`. `tools/serve.mjs` does both for its `design` option.
+   a choice at its default. In the data, write `<` as `\u003c`, and put the block in by a function where your tool's
+   replacement reads `$` as a sign of its own. Where the design keeps to light or to dark (the choice that the list marks
+   `scheme`), write that into the page's `color-scheme` tag too, in the place of `light dark`: a shop that is always dark
+   then never starts white on a light device. `writeDesign` of `tools/serve.mjs` does all of it for its `design` option.
 
 For a shop under a path, such as `https://example.com/shop/`, build with `npx ng build --base-href /shop/`.
 

@@ -130,7 +130,8 @@ function readUrl(value: unknown, hosts: readonly string[] | undefined): string |
     return null;
   }
   if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null;
-  const isAllowed = hosts?.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`)) ?? true;
+  // a setting that names no site allows every site: the same for a list that is empty, as the service reads it
+  const isAllowed = !hosts?.length || hosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
   return isAllowed ? url.href : null;
 }
 

@@ -126,16 +126,17 @@ function dayIn(months, daysBefore = 0, from = Date.now()) {
 
 /**
  * Opens a browser as one visitor has it: its size, its look, its language.
- * @param {{ size?: { width: number, height: number }, scheme?: 'light' | 'dark', language?: string, folder?: string, userAgent?: string }} [options]
+ * `language` is the visitor's own choice from the shop's menu, `locale` what their browser speaks first.
+ * @param {{ size?: { width: number, height: number }, scheme?: 'light' | 'dark', language?: string, folder?: string, userAgent?: string, locale?: string }} [options]
  */
-async function open({ size = PHONE, scheme = 'light', language = 'en', folder = '', userAgent } = {}) {
+async function open({ size = PHONE, scheme = 'light', language = 'en', folder = '', userAgent, locale = 'en-US' } = {}) {
   const context = await browser.newContext({
     viewport: size,
     userAgent,
     // a phone's screen is this sharp: its pictures are taken at twice the size
     deviceScaleFactor: size === PHONE ? 2 : 1,
     colorScheme: scheme,
-    locale: 'en-US',
+    locale,
     timezoneId: 'UTC',
     permissions: ['clipboard-read', 'clipboard-write'],
   });
@@ -825,14 +826,36 @@ async function promotionCodes() {
   await page.locator('.pay__button').waitFor();
   check((await page.locator('.totals__row--code').count()) === 0, 'Without a code the sums have no line of one');
   await tryCode('WELCOME');
-  check((await codeLine()) === 'Code WELCOME -$0.50', `A code that lowers the price says by how much: ${await codeLine()}`);
+  check(
+    (await codeLine()) === 'Code WELCOME Welcome: 10% off -$0.50',
+    `A code that lowers the price says by how much, under its own name: ${await codeLine()}`,
+  );
+  check((await text(page, '.totals__base')) === '$5.00', 'The line above it is the price without the code, so the three add up');
   await look(visit, 'code-saves');
   await tryCode('LONGER');
-  check((await codeLine()) === 'Code LONGER 3 months more', `A code that adds months says how many: ${await codeLine()}`);
+  check(
+    (await codeLine()) === 'Code LONGER Longer: 3 months free 3 months more',
+    `A code that adds months says how many: ${await codeLine()}`,
+  );
   check((await text(page, '.totals__row--total .price')) === '$5.00', 'and the price stays');
   await look(visit, 'code-adds-months');
   await tryCode('NOPE');
   check((await page.locator('.totals__row--code').count()) === 0, 'A code that is not applied has no line');
+
+  // a code that lowers the price where the shop's own offer would have added months: the line says what it costs too
+  mock.shop.launch.months = 3;
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+  await page.locator('.pay__button').waitFor();
+  await tryCode('DEEP');
+  check(
+    (await codeLine()) === 'Code DEEP Deep: 30% off -$4.20 3 months fewer',
+    `A code that costs months says so beside what it saves: ${await codeLine()}`,
+  );
+  const base = (await text(page, '.totals__base')).replace(/\s+/g, ' ');
+  check(base === '$42.00 $33.60', `What it costs without the code is the shop's own offer, struck against the list's price: ${base}`);
+  check((await text(page, '.totals__row--total .price')) === '$29.40', 'and the three add up: $33.60 less $4.20');
+  await look(visit, 'code-costs-months');
+  mock.shop.launch.months = 0;
 
   // an applied code can be taken off again
   await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}?promo=WELCOME`);
@@ -1930,6 +1953,36 @@ async function designedDetails() {
     await close(visit);
   }
 
+  // the shop's own first language: for a visitor whose first language the shop does not speak, and for no other
+  for (const [locale, shown] of [
+    ['ku', 'fa'],
+    ['de-DE', 'de'],
+  ]) {
+    const visit = await open({ folder: 'design', locale });
+    const { page } = visit;
+    await withDesign(visit.context, { 'languages.first': 'fa' });
+    await page.goto(shopUrl);
+    await plans(page);
+    const spoken = await page.evaluate(() => `${document.documentElement.lang} ${document.documentElement.dir}`);
+    check(
+      spoken === `${shown} ${shown === 'fa' ? 'rtl' : 'ltr'}`,
+      `A visitor whose browser speaks ${locale} first finds the shop in ${shown}: ${spoken}`,
+    );
+    if (shown === 'fa') await look(visit, 'first-language');
+    await close(visit);
+  }
+  {
+    // without it, a browser's own list decides, and English where the shop speaks none of it
+    const visit = await open({ locale: 'ku' });
+    await visit.page.goto(shopUrl);
+    await plans(visit.page);
+    check(
+      (await visit.page.evaluate(() => document.documentElement.lang)) === 'en',
+      'A shop that names no first language is English to who it has no language for',
+    );
+    await close(visit);
+  }
+
   // the code's box behind a link: there for who has a code, and no invitation to go and look for one
   {
     const visit = await open({ folder: 'design' });
@@ -2132,7 +2185,7 @@ async function designedPrices() {
     await page.locator('.row__action').first().waitFor();
     const premium = page.locator('.row', { hasText: 'Premium' }).first();
     check((await text(premium, '.row__lead')) === 'From $2.24 a month', 'A line leads with the same price a month');
-    check((await text(premium, '.row__detail')) === '15 months', 'and names the months that it is over');
+    check((await text(premium, '.row__detail')) === 'You pay $33.60 for 15 months', 'and names the months that it is over');
     await close(visit);
   }
   mock.shop.launch.months = 0;
@@ -2179,7 +2232,10 @@ async function designedPrices() {
     await page.locator('.row__action').first().waitFor();
     const premium = page.locator('.row', { hasText: 'Premium' }).first();
     check((await text(premium, '.row__lead')) === 'From $2.80 a month', 'A line leads with the least that a length costs a month');
-    check((await text(premium, '.row__detail')) === '12 months', 'and names the length that costs it');
+    check(
+      (await text(premium, '.row__detail')) === 'You pay $33.60 for 12 months',
+      'and says under it what is paid, and for how long, as a card does',
+    );
     await look(visit, 'price-monthly-rows');
     await close(visit);
   }
@@ -2230,15 +2286,26 @@ async function codeInALink() {
     await close(other);
   }
 
-  // what a link carries is shown as text, and no longer than a code can be
+  // What a link carries is anybody's words: only what looks like a code is said on the shop's first page, and carried on.
+  for (const words of ['Call 0900 123 456 now', '<b>x</b>', 'A'.repeat(41), 'AB', 'A--B', '😀'.repeat(40)]) {
+    const other = await open();
+    await other.page.goto(`${shopUrl}/?promo=${encodeURIComponent(words)}`);
+    await plans(other.page);
+    check((await other.page.locator('.plans__promo').count()) === 0, `"${words.slice(0, 24)}" is no code, and nothing is said of it`);
+    const href = await other.page.locator('a.term__action').first().getAttribute('href');
+    check(!href.includes('promo'), 'nor does it go along to the checkout');
+    await close(other);
+  }
+
+  // a link that names its code twice, as a mailing tool makes of one: the first counts, and the shop still sells
   {
     const other = await open();
-    const long = `${'<b>x</b>'.repeat(3)}${'9'.repeat(100)}`;
-    await other.page.goto(`${shopUrl}/?promo=${encodeURIComponent(long)}`);
+    await other.page.goto(`${shopUrl}/?promo=WELCOME&promo=OTHER`);
     await plans(other.page);
-    const said = await text(other.page, '.plans__promo');
-    check(said.includes('<b>x</b>') && !said.includes('9'.repeat(41)), `A link's code is text, cut at a code's length: ${said}`);
-    check((await other.page.locator('.plans__promo b').count()) === 0, 'Nothing of it is markup');
+    check((await text(other.page, '.plans__promo')).includes('WELCOME'), 'Of a code named twice, the first is taken');
+    await other.page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}?promo=WELCOME&promo=OTHER`);
+    await other.page.locator('.notice--success').waitFor();
+    check((await text(other.page, '.totals__row--total .price')) === '$4.50', 'and the checkout applies it');
     await close(other);
   }
 }
@@ -2415,6 +2482,31 @@ async function previewInAFrame() {
     );
     check((await frame.locator('.pay__button').count()) === 1, 'and the page stays');
 
+    // the products change under a checkout: it is the new catalogue's first product then, and no plan that is gone
+    await tell({ type: 'shop', shop, sample: 'one' });
+    await frame.locator('.summary__product', { hasText: 'Premium' }).waitFor();
+    // two catalogues told at once show in the order that they were told, whichever is the slower to come
+    await tell({ type: 'shop', shop, sample: 'twelve' });
+    await tell({ type: 'shop', shop, sample: 'one' });
+    await frame.locator('.summary__product', { hasText: 'Premium' }).waitFor();
+    await page.waitForTimeout(600);
+    check((await frame.locator('.summary__product').innerText()) === 'Premium', 'The catalogue that was told last is the one that stays');
+
+    // a checkout that was walked to by hand follows the catalogue too
+    await tell({ type: 'shop', shop, sample: 'three' });
+    await tell({ type: 'page', page: 'plans' });
+    await frame.locator('a.term__action, .row__action').first().waitFor();
+    await frame.locator('.row', { hasText: 'Family' }).locator('.row__action').click();
+    await frame.locator('a.term__action').first().click();
+    await frame.locator('.summary__product', { hasText: 'Family' }).waitFor();
+    await tell({ type: 'shop', shop, sample: 'one' });
+    await frame.locator('.summary__product', { hasText: 'Premium' }).waitFor();
+
+    // a link that leads out of the shop is not followed: the frame would be another site's, which may not stand there
+    await frame.locator('.footer a[href^="https://"]').first().click();
+    await frame.locator('.app-notice', { hasText: 'a link that leads out of the shop' }).waitFor();
+    check(new URL(page.frames()[1].url()).origin === preview.url, 'The frame is still the shop');
+
     // the shop's own products, as the page that frames it handed them over
     await tell({ type: 'shop', shop });
     await tell({ type: 'page', page: 'plans' });
@@ -2557,6 +2649,64 @@ async function rightLookFromTheFirstFrame() {
         `In a ${scheme} system, frame ${wrong + 1} of ${shares.length} at ${path} is ${(shares[wrong] * 100).toFixed(0)}% bright: ` +
           (scheme === 'dark' ? 'a bright frame before the dark page' : 'a dark frame before the light page'),
       );
+    }
+  }
+
+  // A shop that keeps to one look, in a system of the other, as a host serves it with its design in the page: the page
+  // itself says the look before a style has come. The browser draws no frame while a page's styles are on their way, so
+  // it is asked instead which look it has taken by then: the colour of its own text on its own ground says it.
+  for (const [mode, scheme] of [
+    ['dark', 'light'],
+    ['light', 'dark'],
+  ]) {
+    const carrying = await startStatic({
+      port: Number(new URL(shopUrl).port) + 8,
+      design: { format: 1, settings: { 'theme.mode': mode, 'footer.note': { text: "a text with $' and $& in it" } } },
+    });
+    try {
+      const context = await browser.newContext({ viewport: PHONE, colorScheme: scheme });
+      await leadToTheMock(context);
+      const page = await context.newPage();
+      let stylesCame = false;
+      await page.route(/\.css($|\?)/, async (route) => {
+        await sleep(1500);
+        stylesCame = true;
+        await route.continue();
+      });
+
+      await page.goto(carrying.url, { waitUntil: 'commit' });
+      await page.waitForFunction(() => document.querySelector('meta[name="color-scheme"]') !== null && document.body !== null, null, {
+        polling: 50,
+      });
+      const ink = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'CanvasText';
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      });
+      check(!stylesCame, 'The page was asked before its styles came');
+      check(
+        ink === (mode === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)'),
+        `A shop that is always ${mode}, in a ${scheme} system, has the browser's text as ${ink} before its styles have come`,
+      );
+
+      await page.locator('a.term__action').first().waitFor();
+      const written = await page.evaluate(() => ({
+        mode: document.documentElement.getAttribute('data-mode'),
+        scheme: document.querySelector('meta[name="color-scheme"]')?.getAttribute('content'),
+        blocks: document.querySelectorAll('#shop-design').length,
+        note: JSON.parse(document.getElementById('shop-design')?.textContent ?? '{}').settings?.['footer.note']?.text,
+      }));
+      await context.close();
+      check(written.mode === mode && written.scheme === mode, `The served page says its look itself: ${JSON.stringify(written)}`);
+      check(
+        written.blocks === 1 && written.note === "a text with $' and $& in it",
+        `A design's text is in the page as it was written, and ends no block early: ${JSON.stringify(written)}`,
+      );
+    } finally {
+      await carrying.close();
     }
   }
 }
@@ -2767,7 +2917,7 @@ try {
     designedLooks,
   );
   await step(
-    "a design's details: corners and a font apart from the look, the words on the featured plan, the code's box behind a link",
+    "a design's details: corners and a font apart from the look, the words on the featured plan, the shop's first language, the code's box behind a link",
     designedDetails,
   );
   await step("a design's accent colour, readable whatever it is; a header without the shop's name", accentAndHeader);

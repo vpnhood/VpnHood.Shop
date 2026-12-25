@@ -117,6 +117,7 @@
   "checkout.total": "Total",
   "checkout.code_line": "Código {code}",
   "checkout.code_months": "{duration} más",
+  "checkout.code_months_fewer": "{duration} menos",
   "checkout.promo_label": "Código promocional",
   "checkout.promo_have": "¿Tienes un código promocional?",
   "checkout.promo_apply": "Aplicar",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Has cerrado sesión",
   "auth.signed_out_text": "Tus códigos siguen en tu cuenta. Inicia sesión para volver a verlos.",
   "preview.no_step": "Esto es una vista previa: aquí nadie inicia sesión ni paga.",
+  "preview.no_link": "Esto es una vista previa: aquí no se abre un enlace que lleva fuera de la tienda.",
   "preview.no_code": "Esto es una vista previa: no conoce códigos promocionales y muestra el precio sin ninguno.",
   "not_found.title": "Esta página no existe",
   "not_found.text": "Puede que la dirección sea antigua o esté mal escrita."

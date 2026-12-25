@@ -26,6 +26,7 @@ const SCHEMA: DesignSchema = {
         { id: 'footer.note', kind: 'text', max: 20 },
         { id: 'footer.telegram', kind: 'url', hosts: ['t.me', 'telegram.me'] },
         { id: 'footer.site', kind: 'url' },
+        { id: 'footer.anywhere', kind: 'url', hosts: [] },
       ],
     },
   ],
@@ -84,6 +85,11 @@ describe('readDesign', () => {
     ]) {
       expect(read({ 'footer.site': value }).url('footer.site')).toBeNull();
     }
+  });
+
+  it('takes an address at any site where its setting names none, also by an empty list, as the service reads one', () => {
+    expect(read({ 'footer.anywhere': 'https://example.org/x' }).url('footer.anywhere')).toBe('https://example.org/x');
+    expect(read({ 'footer.anywhere': 'http://example.org/x' }).url('footer.anywhere')).toBeNull();
   });
 
   it('takes an address only at a site it may lead to, or under one', () => {
@@ -178,6 +184,12 @@ const RELEASED: readonly SettingSchema[] = [
   { id: 'plans.price', kind: 'choice', default: 'total', options: ['total', 'monthly'] },
   { id: 'plans.saving', kind: 'choice', default: 'none', options: ['none', 'percent'] },
   { id: 'plans.badge', kind: 'choice', default: 'best_value', options: ['best_value', 'recommended', 'none'] },
+  {
+    id: 'languages.first',
+    kind: 'choice',
+    default: 'auto',
+    options: ['auto', 'en', 'ar', 'de', 'es', 'fa', 'fr', 'hi', 'it', 'pt', 'pt-BR', 'ru', 'tr', 'zh'],
+  },
   { id: 'checkout.code_box', kind: 'choice', default: 'open', options: ['open', 'link'] },
 ];
 
@@ -241,6 +253,12 @@ describe("the build's own list of settings", () => {
 
   it('names the languages of the shop, and no other', () => {
     expect(DESIGN_SCHEMA.languages).toEqual(LANGUAGES.map((language) => language.code));
+  });
+
+  it("offers each of the shop's languages as its first one, beside the visitor's own way", () => {
+    const first = settings.find((setting) => setting.id === 'languages.first');
+    expect(first?.options).toEqual(['auto', ...LANGUAGES.map((language) => language.code)]);
+    for (const language of LANGUAGES) expect(labels[`languages.first.${language.code}`]).toBe(language.name);
   });
 
   it('is at its defaults for a shop without a design', () => {

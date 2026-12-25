@@ -117,6 +117,7 @@
   "checkout.total": "कुल",
   "checkout.code_line": "प्रोमो कोड {code}",
   "checkout.code_months": "{duration} अतिरिक्त",
+  "checkout.code_months_fewer": "{duration} कम",
   "checkout.promo_label": "प्रोमो कोड",
   "checkout.promo_have": "क्या आपके पास प्रोमो कोड है?",
   "checkout.promo_apply": "लागू करें",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "आप साइन आउट हो गए हैं",
   "auth.signed_out_text": "आपके कोड आपके अकाउंट में बने रहते हैं। उन्हें फिर से देखने के लिए साइन इन करें।",
   "preview.no_step": "यह एक प्रीव्यू है: यहाँ कोई साइन इन या पेमेंट नहीं करता।",
+  "preview.no_link": "यह एक प्रीव्यू है: शॉप से बाहर ले जाने वाला लिंक यहाँ नहीं खुलता।",
   "preview.no_code": "यह एक प्रीव्यू है: यह प्रोमो कोड नहीं पहचानता और कीमत बिना कोड के दिखाता है।",
   "not_found.title": "यह पेज यहाँ नहीं है",
   "not_found.text": "हो सकता है कि पता पुराना हो या गलत टाइप हुआ हो।"

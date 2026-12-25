@@ -117,6 +117,7 @@
   "checkout.total": "Итого",
   "checkout.code_line": "Промокод {code}",
   "checkout.code_months": "ещё {duration}",
+  "checkout.code_months_fewer": "на {duration} меньше",
   "checkout.promo_label": "Промокод",
   "checkout.promo_have": "Есть промокод?",
   "checkout.promo_apply": "Применить",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Вы вышли из аккаунта",
   "auth.signed_out_text": "Ваши коды остаются в вашем аккаунте. Войдите, чтобы увидеть их снова.",
   "preview.no_step": "Это предпросмотр: здесь никто не входит и не платит.",
+  "preview.no_link": "Это предпросмотр: ссылка, ведущая за пределы магазина, здесь не открывается.",
   "preview.no_code": "Это предпросмотр: промокоды здесь не действуют, цена показана без них.",
   "not_found.title": "Такой страницы здесь нет",
   "not_found.text": "Возможно, адрес устарел или введён с ошибкой."

@@ -117,6 +117,7 @@
   "checkout.total": "合计",
   "checkout.code_line": "优惠码 {code}",
   "checkout.code_months": "多 {duration}",
+  "checkout.code_months_fewer": "少 {duration}",
   "checkout.promo_label": "优惠码",
   "checkout.promo_have": "有优惠码吗？",
   "checkout.promo_apply": "使用",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "您已退出登录",
   "auth.signed_out_text": "您的代码仍保存在您的账号中。重新登录即可查看。",
   "preview.no_step": "这是预览：在这里无人登录或付款。",
+  "preview.no_link": "这是预览：通往商店之外的链接不会在这里打开。",
   "preview.no_code": "这是预览：它不识别优惠码，显示的是不含优惠码的价格。",
   "not_found.title": "此页面不存在",
   "not_found.text": "地址可能已过时，或输入有误。"

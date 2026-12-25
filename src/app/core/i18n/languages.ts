@@ -27,18 +27,22 @@ export const LANGUAGES: readonly Language[] = [
 export const ENGLISH = LANGUAGES[0] as Language;
 
 /**
- * The first of the candidates the shop has a language for, else English. A candidate is a language tag as a browser
- * or the customer's saved choice gives it: "pt-BR" is Brazil's Portuguese; any other region falls to its language
- * ("pt-PT" to Portuguese, "fa-IR" to Persian, "zh-TW" to Chinese).
+ * The shop's language for a language tag, as a browser or the customer's saved choice gives one: "pt-BR" is Brazil's
+ * Portuguese; any other region falls to its language ("pt-PT" to Portuguese, "fa-IR" to Persian, "zh-TW" to Chinese).
+ * Null for a tag that the shop has no language for.
  */
+export function findLanguage(candidate: string | null | undefined): Language | null {
+  const tag = candidate?.trim().replace('_', '-').toLowerCase();
+  if (!tag) return null;
+  const exact = LANGUAGES.find((language) => language.code.toLowerCase() === tag);
+  return exact ?? LANGUAGES.find((language) => language.code === tag.split('-')[0]) ?? null;
+}
+
+/** The first of the candidates the shop has a language for, else English. */
 export function pickLanguage(candidates: readonly (string | null | undefined)[]): Language {
   for (const candidate of candidates) {
-    const tag = candidate?.trim().replace('_', '-').toLowerCase();
-    if (!tag) continue;
-    const exact = LANGUAGES.find((language) => language.code.toLowerCase() === tag);
-    if (exact) return exact;
-    const base = LANGUAGES.find((language) => language.code === tag.split('-')[0]);
-    if (base) return base;
+    const found = findLanguage(candidate);
+    if (found) return found;
   }
   return ENGLISH;
 }

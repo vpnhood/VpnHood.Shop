@@ -117,6 +117,7 @@
   "checkout.total": "Total",
   "checkout.code_line": "Code {code}",
   "checkout.code_months": "{duration} more",
+  "checkout.code_months_fewer": "{duration} fewer",
   "checkout.promo_label": "Promotion code",
   "checkout.promo_have": "Have a promotion code?",
   "checkout.promo_apply": "Apply",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "You are signed out",
   "auth.signed_out_text": "Your codes stay in your account. Sign in to see them again.",
   "preview.no_step": "This is a preview: nobody signs in or pays here.",
+  "preview.no_link": "This is a preview: a link that leads out of the shop is not followed here.",
   "preview.no_code": "This is a preview: it knows no promotion codes, and shows the price without one.",
   "not_found.title": "This page is not here",
   "not_found.text": "The address may be old or mistyped."

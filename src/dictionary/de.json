@@ -117,6 +117,7 @@
   "checkout.total": "Gesamt",
   "checkout.code_line": "Rabattcode {code}",
   "checkout.code_months": "{duration} mehr",
+  "checkout.code_months_fewer": "{duration} weniger",
   "checkout.promo_label": "Rabattcode",
   "checkout.promo_have": "Haben Sie einen Rabattcode?",
   "checkout.promo_apply": "Anwenden",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Sie sind abgemeldet",
   "auth.signed_out_text": "Ihre Codes bleiben in Ihrem Konto. Melden Sie sich an, um sie wieder zu sehen.",
   "preview.no_step": "Dies ist eine Vorschau: Hier meldet sich niemand an und niemand bezahlt.",
+  "preview.no_link": "Dies ist eine Vorschau: Ein Link, der aus dem Shop hinausführt, wird hier nicht geöffnet.",
   "preview.no_code": "Dies ist eine Vorschau: Sie kennt keine Rabattcodes und zeigt den Preis ohne einen.",
   "not_found.title": "Diese Seite gibt es hier nicht",
   "not_found.text": "Die Adresse ist vielleicht veraltet oder falsch eingegeben."

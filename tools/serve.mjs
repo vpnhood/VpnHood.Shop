@@ -54,6 +54,31 @@ export function previewHeaders(parents) {
 export const designBlock = (design) =>
   `<script type="application/json" id="shop-design">${JSON.stringify(design).replace(/</g, '\\u003c')}</script>`;
 
+/** What the page's tag says of the looks that it has, before any style has come: as the source and as the build write it. */
+const SCHEME = 'name="color-scheme" content="light dark"';
+
+/**
+ * A page with a design written into it, as a service does that keeps its shops' designs: the design as data, its
+ * choices that the styles read as attributes of the root, and, for a shop that keeps to light or to dark, that look in
+ * the tag that tells the browser before a style has come. `schema` is the build's own list (`design/schema.json`).
+ * Each piece is put in by a function: a text of a design may hold `$'` and the like, which a plain replacement reads as
+ * "the rest of the page".
+ */
+export function writeDesign(page, design, schema) {
+  const settings = schema.groups.flatMap((group) => group.settings).filter((setting) => setting.kind === 'choice');
+  const chosen = (setting) => {
+    const value = design?.settings?.[setting.id];
+    return setting.options.includes(value) ? value : setting.default;
+  };
+  const attributes = settings
+    .filter((setting) => setting.attribute && chosen(setting) !== setting.default)
+    .map((setting) => `${setting.attribute}="${chosen(setting)}" `)
+    .join('');
+  const scheme = settings.filter((setting) => setting.scheme).map(chosen)[0];
+  const written = page.replace('<html ', () => `<html ${attributes}`).replace('</head>', () => `  ${designBlock(design)}\n  </head>`);
+  return scheme === 'light' || scheme === 'dark' ? written.replace(SCHEME, () => `name="color-scheme" content="${scheme}"`) : written;
+}
+
 /** A file the build named by its content can be kept for good; every other one is asked for again each time. */
 const isHashed = (path) => /-[A-Za-z0-9_-]{8}\.(js|css)$/.test(path);
 
@@ -98,7 +123,7 @@ export async function startStatic(options = {}) {
     });
     if (status !== 200 || req.method === 'HEAD') res.end();
     else if (options.design && file === join(root, 'index.html'))
-      res.end(readFileSync(file, 'utf8').replace('</head>', `  ${designBlock(options.design)}\n  </head>`));
+      res.end(writeDesign(readFileSync(file, 'utf8'), options.design, JSON.parse(readFileSync(join(root, 'design/schema.json'), 'utf8'))));
     else createReadStream(file).pipe(res);
   });
 

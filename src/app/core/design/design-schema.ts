@@ -18,6 +18,12 @@ export interface SettingSchema {
   readonly options?: readonly string[];
   /** The attribute of the page's root that carries a choice, for the styles to read. */
   readonly attribute?: string;
+  /**
+   * The choice whose value, `light` or `dark`, is the colour scheme that a page tells the browser before its styles have
+   * come (the `color-scheme` tag of `index.html`). Whoever writes a design into a page writes that too: a shop that is
+   * always dark never starts with a white page on a light device.
+   */
+  readonly scheme?: boolean;
   /** How long a text may be, in characters. */
   readonly max?: number;
   /** The sites an address may lead to, each with the names under it. */

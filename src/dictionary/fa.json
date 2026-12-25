@@ -117,6 +117,7 @@
   "checkout.total": "جمع کل",
   "checkout.code_line": "کد تخفیف {code}",
   "checkout.code_months": "{duration} بیشتر",
+  "checkout.code_months_fewer": "{duration} کمتر",
   "checkout.promo_label": "کد تخفیف",
   "checkout.promo_have": "کد تخفیف دارید؟",
   "checkout.promo_apply": "اعمال",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "از حساب خود خارج شدید",
   "auth.signed_out_text": "کدهای شما در حسابتان می‌مانند. برای دیدن دوباره آن‌ها وارد شوید.",
   "preview.no_step": "این یک پیش‌نمایش است: اینجا کسی وارد نمی‌شود و چیزی پرداخت نمی‌شود.",
+  "preview.no_link": "این یک پیش‌نمایش است: لینکی که به بیرون از فروشگاه می‌رود اینجا باز نمی‌شود.",
   "preview.no_code": "این یک پیش‌نمایش است: کد تخفیف نمی‌شناسد و قیمت را بدون آن نشان می‌دهد.",
   "not_found.title": "در این آدرس صفحه‌ای نیست",
   "not_found.text": "شاید آدرس قدیمی باشد یا اشتباه نوشته شده باشد."

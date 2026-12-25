@@ -117,6 +117,7 @@
   "checkout.total": "Total",
   "checkout.code_line": "Cupão {code}",
   "checkout.code_months": "mais {duration}",
+  "checkout.code_months_fewer": "menos {duration}",
   "checkout.promo_label": "Cupão promocional",
   "checkout.promo_have": "Tem um cupão promocional?",
   "checkout.promo_apply": "Aplicar",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "A sua sessão foi terminada",
   "auth.signed_out_text": "Os seus códigos continuam na sua conta. Inicie sessão para os voltar a ver.",
   "preview.no_step": "Isto é uma pré-visualização: aqui ninguém inicia sessão nem paga.",
+  "preview.no_link": "Isto é uma pré-visualização: uma ligação que leva para fora da loja não se abre aqui.",
   "preview.no_code": "Isto é uma pré-visualização: não conhece cupões promocionais e mostra o preço sem cupão.",
   "not_found.title": "Esta página não existe",
   "not_found.text": "O endereço pode ser antigo ou estar mal escrito."

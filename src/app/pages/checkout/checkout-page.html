@@ -63,7 +63,39 @@
       </form>
 
       <dl class="card__part totals" [class.totals--updating]="quoting()" [attr.aria-busy]="quoting()">
-        @if (purchase.was || purchase.promotion) {
+        @if (codeLine(); as line) {
+          <!-- with a code: what it costs without the code, then what the code changed, then the total, which add up -->
+          <div class="totals__row">
+            <dt class="totals__label">{{ 'checkout.price' | t }}</dt>
+            <dd class="totals__value">
+              <span class="totals__base">
+                @if (line.was; as was) {
+                  <s class="price-was ltr" dir="ltr">{{ was }}</s>
+                }
+                <span class="ltr" dir="ltr">{{ line.base }}</span>
+              </span>
+            </dd>
+          </div>
+          <div class="totals__row totals__row--code">
+            <dt class="totals__label">
+              {{ line.label }}
+              @if (line.promotion; as promotion) {
+                <span class="pill pill--offer totals__offer"><shop-icon name="tag" />{{ promotion }}</span>
+              }
+            </dt>
+            <dd class="totals__value">
+              @if (line.saving; as saving) {
+                <span class="ltr" dir="ltr">{{ saving }}</span>
+              }
+              @if (line.months; as months) {
+                <span>{{ months }}</span>
+              }
+              @if (line.fewer; as fewer) {
+                <span class="totals__fewer">{{ fewer }}</span>
+              }
+            </dd>
+          </div>
+        } @else if (purchase.was || purchase.promotion) {
           <div class="totals__row">
             <dt class="totals__label">{{ 'checkout.price' | t }}</dt>
             <dd class="totals__value">
@@ -72,19 +104,6 @@
               }
               @if (purchase.promotion; as promotion) {
                 <span class="pill pill--offer"><shop-icon name="tag" />{{ promotion }}</span>
-              }
-            </dd>
-          </div>
-        }
-        @if (codeLine(); as line) {
-          <div class="totals__row totals__row--code">
-            <dt class="totals__label">{{ line.label }}</dt>
-            <dd class="totals__value">
-              @if (line.saving; as saving) {
-                <span class="ltr" dir="ltr">{{ saving }}</span>
-              }
-              @if (line.months; as months) {
-                <span>{{ months }}</span>
               }
             </dd>
           </div>

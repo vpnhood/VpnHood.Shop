@@ -5,6 +5,7 @@ import { readDesign } from '../design/design';
 import { DesignStore } from '../design/design-store';
 import { Look } from '../design/look';
 import { I18n } from '../i18n/i18n';
+import { Notice } from '../notice';
 import { ShopStore } from '../shop/shop-store';
 import { PreviewChange, PreviewPage, SHOP_PREVIEW, readPreviewShop } from './preview-link';
 
@@ -18,12 +19,29 @@ export class Preview {
   private readonly shop = inject(ShopStore);
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
+  private readonly notice = inject(Notice);
+  private changes: Promise<void> = Promise.resolve();
 
   /** Begins to listen, in the language that the preview was opened in. Does nothing in a shop, which is no preview. */
   async start(): Promise<void> {
     if (!this.link) return;
     if (this.link.look) this.look.showSystem(this.link.look);
-    this.link.onChange((change) => void this.apply(change));
+    // One change after the other, as they were said: a catalogue that is slow to come must not land on a later one's place.
+    this.link.onChange((change) => {
+      this.changes = this.changes.then(() => this.apply(change)).catch(() => undefined);
+    });
+    // A link that leads out of the shop (a file of the app, a store, the seller's own pages) would take the frame with
+    // it, to a page that the frame's page does not let stand there: the shop stays, and says why.
+    this.document.addEventListener(
+      'click',
+      (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+        if (!(link instanceof HTMLAnchorElement) || link.origin === this.document.location.origin) return;
+        event.preventDefault();
+        this.notice.note.set('preview.no_link');
+      },
+      true,
+    );
     this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe((event) => this.link?.tellShown(event.urlAfterRedirects));
@@ -41,6 +59,9 @@ export class Preview {
         // a sample that can't be read leaves no shop to show: the page says that it is not there
         this.link.shop = await readPreviewShop(change.shop, change.sample, this.document.baseURI).catch(() => null);
         await this.shop.load();
+        // A product's page and a checkout are of the catalogue that was there before, wherever they were reached from: the
+        // same page of the new one shows, and not that a plan is sold no more.
+        await this.followCatalogue();
         return;
       case 'language':
         await this.i18n.use(change.language);
@@ -51,6 +72,12 @@ export class Preview {
       case 'page':
         await this.router.navigateByUrl(this.addressOf(change.page));
     }
+  }
+
+  private async followCatalogue(): Promise<void> {
+    const path = this.router.url.split(/[?#]/)[0] ?? '';
+    if (path.startsWith('/checkout/')) await this.router.navigateByUrl(this.addressOf('checkout'));
+    else if (path.startsWith('/products/')) await this.router.navigateByUrl(this.addressOf('product'));
   }
 
   /** A page's address in the shop that is shown: of its first product and that product's first length, where a page needs one. */

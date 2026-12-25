@@ -138,8 +138,10 @@ whatever SHOP does, a shop's own pages can do too.
 
 `codeSaving` and `codeMonths` are what an applied code changed: how much less is paid, and how many months more the code
 works, than without it. An offer for everyone may give a part of what the code gives, so neither is the code's whole
-reduction, and a code that lowers the price where such an offer added months has fewer months. Both are null when no code is
-applied.
+reduction, and a code that lowers the price where such an offer added months has fewer months. `price` and `codeSaving`
+together are what is paid without the code. Both are null when no code is applied, and when the code makes a later payment
+dearer than it would be without it, as a code for the first term does over an offer for every term: a page says nothing of
+a gain then, and `steps` say what follows.
 
 `codeOutcome` is null when no code was sent, else one of `Applied`, `Unknown`, `NotStarted`, `Ended`, `UsedUp`,
 `NotForThisPurchase`, `NotForThisBuyer`, `NotBetter`. A code that is not applied changes nothing else in the answer. A

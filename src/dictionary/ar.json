@@ -116,7 +116,8 @@
   "checkout.price": "السعر",
   "checkout.total": "الإجمالي",
   "checkout.code_line": "رمز الخصم {code}",
-  "checkout.code_months": "+{duration}",
+  "checkout.code_months": "زيادة {duration}",
+  "checkout.code_months_fewer": "أقل بـ {duration}",
   "checkout.promo_label": "رمز الخصم",
   "checkout.promo_have": "هل لديك رمز خصم؟",
   "checkout.promo_apply": "تطبيق",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "تم تسجيل خروجك",
   "auth.signed_out_text": "تبقى رموزك في حسابك. سجّل الدخول لتراها من جديد.",
   "preview.no_step": "هذه معاينة: لا أحد يسجّل الدخول أو يدفع هنا.",
+  "preview.no_link": "هذه معاينة: الرابط الذي يؤدي إلى خارج المتجر لا يُفتح هنا.",
   "preview.no_code": "هذه معاينة: لا تعرف رموز الخصم، وتعرض السعر بدون رمز.",
   "not_found.title": "هذه الصفحة غير موجودة",
   "not_found.text": "ربما كان العنوان قديمًا أو مكتوبًا بشكل خاطئ."

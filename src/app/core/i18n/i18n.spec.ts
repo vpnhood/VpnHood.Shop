@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { readDesign } from '../design/design';
+import { SHOP_DESIGN } from '../design/design-store';
 import { I18n, WordKey } from './i18n';
 
 /** The dictionaries a test serves: by language code, as the files in `dictionary/` would hold them. */
@@ -51,6 +53,39 @@ describe('I18n', () => {
       browserSpeaks('xx-YY');
       await i18n.start();
       expect(i18n.language().code).toBe('en');
+    });
+
+    /** The page as it starts in a shop whose design names a first language. */
+    const startIn = async (first: string): Promise<I18n> => {
+      TestBed.resetTestingModule();
+      const design = readDesign({ format: 1, settings: { 'languages.first': first } });
+      TestBed.configureTestingModule({ providers: [{ provide: SHOP_DESIGN, useValue: design }] });
+      const own = TestBed.inject(I18n);
+      await own.start();
+      return own;
+    };
+
+    it("is the shop's own first language for a visitor whose first language it does not speak, whatever else their browser lists", async () => {
+      // a browser lists English after nearly every language, whoever reads it or not
+      browserSpeaks('ku', 'en-US', 'en');
+      expect((await startIn('fa')).language().code).toBe('fa');
+      browserSpeaks('xx-YY');
+      expect((await startIn('de')).language().code).toBe('de');
+    });
+
+    it("stays the visitor's own first language where the shop speaks it, and their own choice before all", async () => {
+      browserSpeaks('de-DE', 'en');
+      expect((await startIn('fa')).language().code).toBe('de');
+      localStorage.setItem('shop.language', 'de');
+      browserSpeaks('ku', 'en');
+      expect((await startIn('fa')).language().code).toBe('de');
+    });
+
+    it("goes by the browser's whole list, then English, in a shop that names no first language", async () => {
+      browserSpeaks('ku', 'fa-IR', 'en');
+      expect((await startIn('auto')).language().code).toBe('fa');
+      browserSpeaks('ku');
+      expect((await startIn('auto')).language().code).toBe('en');
     });
 
     it('is kept only when the customer chose it', async () => {

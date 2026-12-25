@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpRequest, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { Quote, QuoteRequest, Shop } from '../api/models';
 import { SHOP_CONFIG } from '../config';
 import { Notice } from '../notice';
@@ -16,16 +16,19 @@ export const previewBackend: HttpInterceptorFn = (request, next) => {
   if (!preview || !config) return next(request);
 
   const base = `${config.apiUrl}/api/shops/${encodeURIComponent(config.shopId)}`;
-  if (!request.url.startsWith(base)) return next(request);
+  // what asks for anything else is answered here too, with nothing: no page of a preview decides what leaves it
+  if (!request.url.startsWith(base)) return notThere(request);
 
   const path = request.url.slice(base.length);
   // a preview knows no promotion code: it says so, rather than that the code is not known
   if (path === '/quote' && (request.body as QuoteRequest | null)?.promotionCode) inject(Notice).note.set('preview.no_code');
   const answer = answerOf(request, path, preview.shop);
-  return answer === undefined
-    ? throwError(() => new HttpErrorResponse({ status: 404, url: request.url, error: { status: 404, code: 'preview-only' } }))
-    : of(new HttpResponse({ status: 200, url: request.url, body: answer }));
+  return answer === undefined ? notThere(request) : of(new HttpResponse({ status: 200, url: request.url, body: answer }));
 };
+
+function notThere(request: HttpRequest<unknown>): Observable<never> {
+  return throwError(() => new HttpErrorResponse({ status: 404, url: request.url, error: { status: 404, code: 'preview-only' } }));
+}
 
 function answerOf(request: HttpRequest<unknown>, path: string, shop: unknown): unknown {
   if (request.method === 'GET' && path === '') return shop ?? undefined;

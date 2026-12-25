@@ -117,6 +117,7 @@
   "checkout.total": "Total",
   "checkout.code_line": "Code promo {code}",
   "checkout.code_months": "{duration} de plus",
+  "checkout.code_months_fewer": "{duration} de moins",
   "checkout.promo_label": "Code promo",
   "checkout.promo_have": "Vous avez un code promo ?",
   "checkout.promo_apply": "Appliquer",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Vous êtes déconnecté",
   "auth.signed_out_text": "Vos codes restent dans votre compte. Connectez-vous pour les retrouver.",
   "preview.no_step": "Ceci est un aperçu : personne ne se connecte ni ne paie ici.",
+  "preview.no_link": "Ceci est un aperçu : un lien qui mène hors de la boutique ne s'ouvre pas ici.",
   "preview.no_code": "Ceci est un aperçu : il ne connaît aucun code promo et affiche le prix sans code.",
   "not_found.title": "Cette page est introuvable",
   "not_found.text": "L'adresse est peut-être ancienne ou mal saisie."

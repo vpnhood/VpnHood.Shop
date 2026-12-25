@@ -3,8 +3,9 @@ import english from '../../../dictionary/en.json';
 import { THEME_TEXTS } from '../../../theme/texts';
 import { Translations } from '../api/models';
 import { formatDate, formatDateTime, formatFileSize, formatMoney, formatMonths, formatNumber, formatPercent } from '../format/format';
+import { DesignStore } from '../design/design-store';
 import { readStored, store } from '../util/storage';
-import { ENGLISH, Language, localized, pickLanguage } from './languages';
+import { ENGLISH, Language, findLanguage, localized, pickLanguage } from './languages';
 
 /** A key of the dictionary: a text the page can show. */
 export type WordKey = keyof typeof english;
@@ -38,6 +39,7 @@ const PDI = String.fromCharCode(0x2069);
 @Injectable({ providedIn: 'root' })
 export class I18n {
   private readonly document = inject(DOCUMENT);
+  private readonly designs = inject(DesignStore);
   private readonly words = signal<Words>({});
   private requests = 0;
 
@@ -45,9 +47,18 @@ export class I18n {
   /** The locale of the browser's own formats. */
   readonly locale = computed(() => this.language().intl);
 
-  /** The language the page starts in: the customer's own choice, else the browser's languages, else English. */
+  /**
+   * The language the page starts in: the customer's own choice, else the browser's languages, else English. A shop whose
+   * design names its first language speaks that one to every visitor whose own first language it does not speak: a
+   * browser lists English after nearly every language, whoever reads it or not, so the list's later ones are no word of
+   * the visitor's then.
+   */
   start(): Promise<void> {
-    return this.use(pickLanguage([readStored('local', STORAGE_KEY), ...(navigator.languages ?? [navigator.language])]).code);
+    const own = readStored('local', STORAGE_KEY);
+    const browsers = navigator.languages ?? [navigator.language];
+    const first = findLanguage(this.designs.design().choice('languages.first'));
+    const language = first ? (findLanguage(own) ?? findLanguage(browsers[0]) ?? first) : pickLanguage([own, ...browsers]);
+    return this.use(language.code);
   }
 
   /** Shows the page in a language; `remember` keeps it as the customer's choice for their next visit. */

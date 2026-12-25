@@ -23,6 +23,7 @@ import { I18n, WordKey, WordParams } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
+import { firstText } from '../../core/util/first-text';
 import { newGuid } from '../../core/util/guid';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
@@ -43,9 +44,9 @@ import { CodeResult, outcomeText, refusalText } from './checkout-texts';
 export class CheckoutPage {
   readonly termId = input.required<string>();
   /** A promotion code in the address (`?promo=`), applied as if typed. It is how the code outlasts the sign-in. */
-  readonly promo = input<string>();
+  readonly promo = input(undefined, { transform: firstText });
   /** The order whose code is to run on (`?renew=`); a new code is bought without it. */
-  readonly renew = input<string>();
+  readonly renew = input(undefined, { transform: firstText });
 
   protected readonly shop = inject(ShopStore);
   protected readonly auth = inject(AuthService);
@@ -153,8 +154,9 @@ export class CheckoutPage {
   });
 
   /**
-   * What an applied code changed, as a line of its own in the sums: the money it saves, and the months it adds. Null
-   * while the API has not said it of the price that shows, and for a code that changes neither.
+   * What an applied code changed, as a line of its own in the sums: the money it saves, and the months it adds. A code
+   * that lowers the price where an offer for everyone would have added months has fewer months, and the line says that
+   * as plainly. Null while the API has not said it of the price that shows, and for a code that changes neither.
    */
   protected readonly codeLine = computed(() => {
     const checked = this.checked();
@@ -164,11 +166,20 @@ export class CheckoutPage {
 
     const saving = quote.codeSaving ?? 0;
     const months = quote.codeMonths ?? 0;
-    if (saving <= 0 && months <= 0) return null;
+    if (saving <= 0 && months === 0) return null;
+    const duration = this.i18n.months(Math.abs(months));
+    // The line above it is what the purchase costs without the code, so that the three add up: an offer for everyone may
+    // have lowered the price before the code did, and the price it is struck against is the one before both.
+    const base = quote.price + Math.max(saving, 0);
+    const reference = quote.priorPrice ?? quote.listPrice;
     return {
       label: this.i18n.t('checkout.code_line', { code: this.i18n.ltr(checked.code) }),
+      promotion: quote.promotionLabel ? this.i18n.pick(quote.promotionLabel, quote.promotionLabelTranslations) : null,
+      base: this.i18n.money(base, currency),
+      was: reference > base ? this.i18n.money(reference, currency) : null,
       saving: saving > 0 ? this.i18n.money(-saving, currency) : null,
-      months: months > 0 ? this.i18n.t('checkout.code_months', { duration: this.i18n.months(months) }) : null,
+      months: months > 0 ? this.i18n.t('checkout.code_months', { duration }) : null,
+      fewer: months < 0 ? this.i18n.t('checkout.code_months_fewer', { duration }) : null,
     };
   });
 

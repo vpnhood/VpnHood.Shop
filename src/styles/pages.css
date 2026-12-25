@@ -581,11 +581,33 @@
   text-align: end;
 }
 
+/* what the purchase costs without the code, with the price it is struck against before it */
+.totals__base {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--shop-space-1) var(--shop-space-3);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* the code's own promotion, under the line that names the code */
+.totals__offer {
+  display: flex;
+  inline-size: fit-content;
+  margin-block-start: var(--shop-space-2);
+}
+
 /* what an applied code changed: the money less, the months more */
 .totals__row--code .totals__value {
   color: var(--shop-success);
   font-weight: 600;
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* months that the code costs: no gain, and not in a gain's colour */
+.totals__fewer {
+  color: var(--shop-warning);
 }
 
 .totals__row--total .totals__label {

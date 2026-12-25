@@ -117,6 +117,7 @@
   "checkout.total": "Totale",
   "checkout.code_line": "Codice {code}",
   "checkout.code_months": "{duration} in più",
+  "checkout.code_months_fewer": "{duration} in meno",
   "checkout.promo_label": "Codice promozionale",
   "checkout.promo_have": "Hai un codice promozionale?",
   "checkout.promo_apply": "Applica",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Uscita completata",
   "auth.signed_out_text": "I tuoi codici restano nel tuo account. Accedi per rivederli.",
   "preview.no_step": "Questa è un'anteprima: qui nessuno accede né paga.",
+  "preview.no_link": "Questa è un'anteprima: un link che porta fuori dal negozio qui non si apre.",
   "preview.no_code": "Questa è un'anteprima: non conosce codici promozionali e mostra il prezzo senza codice.",
   "not_found.title": "Questa pagina non esiste",
   "not_found.text": "L'indirizzo potrebbe essere vecchio o scritto male."

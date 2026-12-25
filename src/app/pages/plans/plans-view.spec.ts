@@ -201,6 +201,21 @@ describe('plansOf', () => {
     expect(savings([1, 5, 3], [12, 3.5])).toEqual([null, null]);
   });
 
+  it('works a saving out from what is paid, not from a price a month that was rounded for showing', () => {
+    // a year for $97.21 is $8.1008 a month, which the API shows as $8.10: against $9.00 that is 9.99% less, and no 10%
+    const year = price('USD', 97.21, { price: 97.21, monthlyPrice: 8.1, months: 12 });
+    const month = price('USD', 10, { price: 9, monthlyPrice: 9, months: 1 });
+    const [product] = plansOf(shop([{ ...premium, terms: [term('m', 1, [month]), term('y', 12, [year])] }]), 'USD', page());
+    expect(product?.terms.map((shown) => shown.saving)).toEqual([null, 'Save 9%']);
+  });
+
+  it('tells the cheapest a month by what is paid too: two prices that only show alike are no tie', () => {
+    const six = price('USD', 30, { price: 29.99, monthlyPrice: 5, months: 6 });
+    const twelve = price('USD', 60, { price: 60.02, monthlyPrice: 5, months: 12 });
+    const [product] = plansOf(shop([{ ...premium, terms: [term('s', 6, [six]), term('t', 12, [twelve])] }]), 'USD', page());
+    expect(product?.terms.map((shown) => shown.cheapest)).toEqual([true, false]);
+  });
+
   it('names the length that the savings are held against, where a length saves', () => {
     expect(plansOf(lengths([1, 5], [12, 3.5]), 'USD', page())[0]?.savingAgainst).toBe('1 month');
     expect(plansOf(lengths([3, 4], [12, 3]), 'USD', page())[0]?.savingAgainst).toBe('3 months');
@@ -213,13 +228,17 @@ describe('plansOf', () => {
     expect(product?.terms[1]?.saving).toBe('Save 30\u00a0%');
   });
 
-  it('knows the lengths that no other costs less a month than: "Best value" is true of them alone', () => {
+  it('knows the lengths that no other costs less a month than, today and by the list: "Best value" is true of them alone', () => {
     const cheapest = (...terms: Parameters<typeof lengths>) =>
       plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.cheapest);
 
     expect(cheapest([1, 5], [3, 4.5], [12, 2.8])).toEqual([false, false, true]);
-    // by what it costs today, not by the list
-    expect(cheapest([1, 5, 2], [12, 3.5])).toEqual([true, false]);
+    // An offer that makes a length the cheapest today does not make it the best value: by the list another one is, and
+    // will be again once the offer is over. Neither is called the best then.
+    expect(cheapest([1, 5, 2], [12, 3.5])).toEqual([false, false]);
+    // the build's own sample: 12 months at an offer's $2.80 a month, beside 24 months at $3.00 with no offer
+    expect(cheapest([1, 5], [12, 3.5, 2.8], [24, 3])).toEqual([false, false, false]);
+    expect(cheapest([1, 5], [12, 3.5, 2.8], [24, 3.6])).toEqual([false, true, false]);
     expect(cheapest([1, 5], [12, 5])).toEqual([true, true]);
     expect(cheapest([12, 3])).toEqual([true]);
   });
@@ -276,11 +295,11 @@ describe('rowsOf', () => {
     });
     const rows = rowsOf(shop([known(premium), known(family), known(travel), known(year)]), 'USD', page(), true);
     expect(rows.map((row) => [row.name, row.lead, row.detail, row.termId])).toEqual([
-      ['Premium', 'From $2.80 a month', '12 months', 'twelve'],
-      ['Family', 'From $6.25 a month', '24 months', 'f24'],
+      ['Premium', 'From $2.80 a month', 'You pay $33.60 for 12 months', 'twelve'],
+      ['Family', 'From $6.25 a month', 'You pay $150.00 for 24 months', 'f24'],
       // one month costs what it costs a month: its price says both
       ['Travel', '$4.00', '1 month', 'v1'],
-      ['Year', '$3.00 a month', '12 months', 'y12'],
+      ['Year', '$3.00 a month', 'You pay $36.00 for 12 months', 'y12'],
     ]);
   });
 
@@ -293,7 +312,7 @@ describe('rowsOf', () => {
       ],
     };
     const [row] = rowsOf(shop([offered]), 'USD', page(), true);
-    expect([row?.lead, row?.detail, row?.termId]).toEqual(['From $2.40 a month', '15 months', 'y12']);
+    expect([row?.lead, row?.detail, row?.termId]).toEqual(['From $2.40 a month', 'You pay $36.00 for 15 months', 'y12']);
   });
 
   it('leads with what is paid where no price says its months, as a price a month says nothing without them', () => {

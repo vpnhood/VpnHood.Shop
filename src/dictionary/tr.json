@@ -117,6 +117,7 @@
   "checkout.total": "Toplam",
   "checkout.code_line": "{code} kodu",
   "checkout.code_months": "{duration} ek süre",
+  "checkout.code_months_fewer": "{duration} daha az",
   "checkout.promo_label": "Promosyon kodu",
   "checkout.promo_have": "Promosyon kodunuz var mı?",
   "checkout.promo_apply": "Uygula",
@@ -307,6 +308,7 @@
   "auth.signed_out_title": "Oturumunuz kapatıldı",
   "auth.signed_out_text": "Kodlarınız hesabınızda kalır. Yeniden görmek için giriş yapın.",
   "preview.no_step": "Bu bir önizlemedir: burada kimse giriş yapmaz ve ödeme yapmaz.",
+  "preview.no_link": "Bu bir önizlemedir: mağazanın dışına çıkan bir bağlantı burada açılmaz.",
   "preview.no_code": "Bu bir önizlemedir: promosyon kodlarını tanımaz ve fiyatı kodsuz gösterir.",
   "not_found.title": "Böyle bir sayfa yok",
   "not_found.text": "Adres eski veya yanlış yazılmış olabilir."

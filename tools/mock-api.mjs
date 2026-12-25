@@ -108,6 +108,8 @@ function sampleCodes() {
       off: 0.1,
       product: 'Family',
     },
+    // a lower price than the shop's own offer gives
+    DEEP: { promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b05', label: 'Deep: 30% off', labelTranslations: {}, off: 0.3 },
     // months more at the term's own price
     LONGER: {
       promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b04',

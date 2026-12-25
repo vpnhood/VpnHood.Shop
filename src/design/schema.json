@@ -18,7 +18,8 @@
           "kind": "choice",
           "default": "auto",
           "options": ["auto", "light", "dark"],
-          "attribute": "data-mode"
+          "attribute": "data-mode",
+          "scheme": true
         },
         {
           "id": "theme.corners",
@@ -78,6 +79,18 @@
           "kind": "choice",
           "default": "best_value",
           "options": ["best_value", "recommended", "none"]
+        }
+      ]
+    },
+    {
+      "id": "languages",
+      "page": "plans",
+      "settings": [
+        {
+          "id": "languages.first",
+          "kind": "choice",
+          "default": "auto",
+          "options": ["auto", "en", "ar", "de", "es", "fa", "fr", "hi", "it", "pt", "pt-BR", "ru", "tr", "zh"]
         }
       ]
     },

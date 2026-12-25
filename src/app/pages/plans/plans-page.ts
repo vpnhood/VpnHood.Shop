@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { DesignStore } from '../../core/design/design-store';
 import { I18n, WordKey } from '../../core/i18n/i18n';
+import { firstText } from '../../core/util/first-text';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
 import { TermView, plansOf, rowsOf, soldElsewhere } from './plans-view';
 
-/** How long a promotion code can be: what the checkout's box takes. */
-const PROMO_MAX_LENGTH = 64;
+/** What a promotion code looks like: 3 to 40 letters and digits, with single hyphens between them. */
+const CODE = /^[A-Za-z0-9][A-Za-z0-9-]{1,38}[A-Za-z0-9]$/;
 
 /**
  * The shop's first page: its products, laid out as the shop's design has it. Cards show each product with its terms; rows
@@ -26,11 +27,11 @@ const PROMO_MAX_LENGTH = 64;
   templateUrl: './plans-page.html',
 })
 export class PlansPage {
-  readonly renew = input<string>();
+  readonly renew = input(undefined, { transform: firstText });
   /** The one product the page is for: of a product's own address, or of the code that is renewed. */
-  readonly product = input<string>();
+  readonly product = input(undefined, { transform: firstText });
   /** A promotion code that the visitor came with. */
-  readonly promo = input<string>();
+  readonly promo = input(undefined, { transform: firstText });
 
   protected readonly shop = inject(ShopStore);
   private readonly i18n = inject(I18n);
@@ -77,8 +78,14 @@ export class PlansPage {
   /** Whether this is one product's own page, which leads back to all of them. */
   protected readonly ownPage = computed(() => !!this.product() && !this.renew());
 
-  /** The promotion code that the visitor came with, as a code is: no longer than the checkout's box takes. */
-  private readonly code = computed(() => this.promo()?.trim().slice(0, PROMO_MAX_LENGTH) || null);
+  /**
+   * The promotion code that the visitor came with, where it looks like one. What a link carries is anybody's words, and
+   * they are said on the shop's first page: nothing but a code's own letters is taken, so no stranger writes there.
+   */
+  private readonly code = computed(() => {
+    const code = this.promo()?.trim() ?? '';
+    return CODE.test(code) && !code.includes('--') ? code : null;
+  });
 
   /** Said over the plans to a visitor who came with a promotion code: the plans show the prices without it. */
   protected readonly promoNote = computed(() => {
