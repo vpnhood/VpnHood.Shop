@@ -2111,6 +2111,45 @@ async function accentAndHeader() {
     await look(visit, 'header-without-name');
     await close(visit);
   }
+
+  // the brand in the bar's middle: there on a wide screen, and on a phone beside the bar's links, with nothing over anything
+  {
+    const visit = await open({ size: DESKTOP, folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'header.layout': 'center' });
+    await page.goto(shopUrl);
+    await plans(page);
+    await pictureLoads(page.locator('.brand-mark__image'));
+    const off = await page.evaluate(() => {
+      const middle = (box) => (box.left + box.right) / 2;
+      const bar = document.querySelector('.top-bar__inner').getBoundingClientRect();
+      return Math.abs(middle(document.querySelector('.brand').getBoundingClientRect()) - middle(bar));
+    });
+    check(off <= 1, `On a wide screen the brand stands in the middle of the bar: it is ${off} px from it`);
+    await look(visit, 'header-center');
+    await close(visit);
+  }
+  for (const language of ['en', 'fa']) {
+    const visit = await open({ language, folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'header.layout': 'center' });
+    await page.goto(shopUrl);
+    await plans(page);
+    await pictureLoads(page.locator('.brand-mark__image'));
+    const apart = await page.evaluate(() => {
+      const brand = document.querySelector('.brand').getBoundingClientRect();
+      const links = document.querySelector('.top-bar__actions').getBoundingClientRect();
+      return brand.right <= links.left + 0.5 || links.right <= brand.left + 0.5;
+    });
+    check(apart, `On a phone the brand stands beside the bar's links, in ${language} too`);
+    const higher = await page.evaluate(() => {
+      const bar = document.querySelector('.top-bar__inner');
+      return bar.getBoundingClientRect().height - Number.parseFloat(getComputedStyle(bar).minBlockSize);
+    });
+    check(higher < 0.5, `and the bar is no higher for it: none of its links goes on to a second line (${higher} px)`);
+    await look(visit, language === 'en' ? 'header-center-phone' : 'header-center-phone-fa');
+    await close(visit);
+  }
 }
 
 /** How a design shows prices: the price a month first, and what a longer length saves against the shortest one. */

@@ -171,6 +171,28 @@
   outline-offset: 4px;
 }
 
+/*
+ * The brand in the bar's middle (the design's "header.layout"). The bar is three columns: one that stands empty, the
+ * brand, and the bar's links at its end. The two outer ones share what the brand leaves, so the brand is in the middle
+ * wherever the links take no more than their half; where they do, as on a phone, it stands as near the middle as they
+ * let it, and nothing lies over anything. The links' column is never narrower than the links on one line: a column
+ * that may be as narrow as its words can be folded would fold "Sign in" in two while room stands empty beside it.
+ */
+:root[data-header='center'] .top-bar__inner {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(max-content, 1fr);
+}
+
+:root[data-header='center'] .brand {
+  grid-column: 2;
+  margin-inline-end: 0;
+}
+
+:root[data-header='center'] .top-bar__actions {
+  grid-column: 3;
+  justify-self: end;
+}
+
 .brand__name {
   overflow: hidden;
   text-overflow: ellipsis;

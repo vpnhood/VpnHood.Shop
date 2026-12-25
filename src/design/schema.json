@@ -49,6 +49,13 @@
           "id": "header.name",
           "kind": "toggle",
           "default": true
+        },
+        {
+          "id": "header.layout",
+          "kind": "choice",
+          "default": "start",
+          "options": ["start", "center"],
+          "attribute": "data-header"
         }
       ]
     },
