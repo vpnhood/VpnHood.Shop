@@ -5,7 +5,7 @@
   "theme.preset.classic": "经典",
   "theme.preset.soft": "柔和",
   "theme.mode": "浅色或深色",
-  "theme.mode.help": "大多数店铺跟随访客的设备。",
+  "theme.mode.help": "大多数商店跟随访客的设备。",
   "theme.mode.auto": "跟随访客的设备",
   "theme.mode.light": "始终浅色",
   "theme.mode.dark": "始终深色",
