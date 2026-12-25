@@ -89,8 +89,8 @@
         <ul class="terms" role="list">
           @for (term of product.terms; track term.termId) {
             <li class="term" [class.term--featured]="term.featured">
-              @if (term.featured) {
-                <span class="pill pill--solid term__badge">{{ 'plans.best_value' | t }}</span>
+              @if (term.featured ? badge() : null; as words) {
+                <span class="pill pill--solid term__badge">{{ words | t }}</span>
               }
               <p class="term__name" role="heading" [attr.aria-level]="only() ? 2 : 3" [id]="'term-' + term.termId">{{ term.duration }}</p>
               <p class="term__price">

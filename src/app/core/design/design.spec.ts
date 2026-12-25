@@ -1,7 +1,7 @@
 import english from '../../../design/labels/en.json';
 import { LANGUAGES } from '../i18n/languages';
 import { DEFAULT_DESIGN, readDesign, readRootDesign } from './design';
-import { DESIGN_SCHEMA, DesignSchema } from './design-schema';
+import { DESIGN_SCHEMA, DesignSchema, SettingSchema } from './design-schema';
 
 /** A list of every kind, apart from the build's own: the reader is tried on it, whatever the shop offers today. */
 const SCHEMA: DesignSchema = {
@@ -162,9 +162,44 @@ describe('readRootDesign', () => {
   });
 });
 
+/**
+ * What a release has offered. Designs that name these are kept by whoever hosts each shop, and nobody rewrites them: a
+ * setting keeps its id, its kind, its default and its attribute, and an option stays. A release adds to this list, a
+ * setting or an option, and takes nothing from it.
+ */
+const RELEASED: readonly SettingSchema[] = [
+  { id: 'theme.preset', kind: 'choice', default: 'classic', options: ['classic', 'soft', 'sharp', 'paper'], attribute: 'data-theme' },
+  { id: 'theme.mode', kind: 'choice', default: 'auto', options: ['auto', 'light', 'dark'], attribute: 'data-mode' },
+  { id: 'theme.corners', kind: 'choice', default: 'auto', options: ['auto', 'square', 'rounded', 'round'], attribute: 'data-corners' },
+  { id: 'theme.font', kind: 'choice', default: 'sans', options: ['sans', 'serif'], attribute: 'data-font' },
+  { id: 'plans.layout', kind: 'choice', default: 'cards', options: ['cards', 'rows'] },
+  { id: 'plans.badge', kind: 'choice', default: 'best_value', options: ['best_value', 'recommended', 'none'] },
+  { id: 'checkout.code_box', kind: 'choice', default: 'open', options: ['open', 'link'] },
+];
+
 describe("the build's own list of settings", () => {
   const settings = DESIGN_SCHEMA.groups.flatMap((group) => group.settings);
   const labels: Record<string, string> = english;
+
+  it('keeps what a release has offered: each setting as it was, with every option it had', () => {
+    expect(DESIGN_SCHEMA.format).toBe(1);
+    for (const released of RELEASED) {
+      const setting = settings.find((x) => x.id === released.id);
+      expect(setting, released.id).toBeDefined();
+      expect(setting?.kind, released.id).toBe(released.kind);
+      expect(setting?.default, released.id).toBe(released.default);
+      expect(setting?.attribute, released.id).toBe(released.attribute);
+      for (const option of released.options ?? []) expect(setting?.options, `${released.id}: ${option}`).toContain(option);
+    }
+  });
+
+  it('holds every setting and option of the build in that list, so that the next release keeps them too', () => {
+    for (const setting of settings) {
+      const released = RELEASED.find((x) => x.id === setting.id);
+      expect(released, `"${setting.id}" is not in the list of what is released`).toBeDefined();
+      expect(released?.options ?? [], setting.id).toEqual(setting.options ?? []);
+    }
+  });
 
   it('names each setting once, and each attribute once', () => {
     const ids = settings.map((setting) => setting.id);

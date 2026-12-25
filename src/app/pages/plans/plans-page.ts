@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DesignStore } from '../../core/design/design-store';
-import { I18n } from '../../core/i18n/i18n';
+import { I18n, WordKey } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
@@ -38,6 +38,18 @@ export class PlansPage {
   protected readonly layout = computed(() => {
     const isList = !this.product() && (this.shop.shop()?.products.length ?? 2) > 1;
     return isList ? this.designs.design().choice('plans.layout') : 'cards';
+  });
+
+  /** The words on the featured plan, as the shop's design has them; null for a design that wants none. */
+  protected readonly badge = computed<WordKey | null>(() => {
+    switch (this.designs.design().choice('plans.badge')) {
+      case 'recommended':
+        return 'plans.recommended';
+      case 'none':
+        return null;
+      default:
+        return 'plans.best_value';
+    }
   });
 
   protected readonly products = computed(() => {

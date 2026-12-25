@@ -18,7 +18,7 @@
 .price {
   font-size: 2.125rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
@@ -27,7 +27,7 @@
 .price-was {
   color: var(--shop-muted);
   font-size: 1.0625rem;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   /* no higher than the price beside it: a card with a struck price is as high as one without */
   line-height: 1.1;
   text-decoration: line-through;
@@ -235,13 +235,13 @@
 .row__lead {
   font-size: 1.0625rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .row__detail {
   color: var(--shop-muted);
   font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .row__promo {
@@ -477,7 +477,8 @@
   min-inline-size: 0;
 }
 
-.promo__remove {
+.promo__remove,
+.promo__ask {
   flex: none;
   padding: 0;
   border: 0;
@@ -698,7 +699,7 @@
   font-family: var(--shop-font-mono);
   font-size: clamp(1.5rem, 7.4vw, 1.875rem);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   line-height: 1.25;
   letter-spacing: 0.03em;
   user-select: all;

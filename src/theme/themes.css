@@ -8,6 +8,9 @@
  *
  * A new look: its block here, its name among the options of "theme.preset" in src/design/schema.json, and its label
  * in src/design/labels.
+ *
+ * After the looks: the corners and the font that a design sets apart from its look. They come last in this file, so
+ * they win over a look's own.
  */
 
 /* Soft: more of the brand in the surfaces, rounder corners, larger and softer shadows, fainter lines */
@@ -38,4 +41,98 @@
     --shop-well-dark: color-mix(in srgb, var(--shop-brand) 8%, #0f1115);
     --shop-line: color-mix(in srgb, var(--shop-text) 9%, transparent);
   }
+}
+
+/* Sharp: flat and exact. The page and its cards are one surface, told apart by strong lines; no shadow, hardly a corner */
+:root[data-theme='sharp'] {
+  --shop-page-light: #ffffff;
+  --shop-surface-light: #ffffff;
+  --shop-soft-light: #eceef3;
+  --shop-well-light: #f3f4f6;
+  --shop-page-dark: #0b0c0f;
+  --shop-surface-dark: #0b0c0f;
+  --shop-soft-dark: #20242d;
+  --shop-well-dark: #14161a;
+  --shop-shadow-light: none;
+  --shop-line-plain-light: #b4b8c2;
+  --shop-line-plain-dark: #414754;
+  --shop-radius-s: 2px;
+  --shop-radius-m: 3px;
+  --shop-radius-l: 4px;
+  --shop-radius-full: 2px;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root[data-theme='sharp'] {
+    --shop-soft-light: color-mix(in srgb, var(--shop-brand) 12%, #ffffff);
+    --shop-well-light: color-mix(in srgb, var(--shop-brand) 4%, #f3f4f6);
+    --shop-soft-dark: color-mix(in srgb, var(--shop-brand) 24%, #0b0c0f);
+    --shop-well-dark: color-mix(in srgb, var(--shop-brand) 5%, #14161a);
+    --shop-line: color-mix(in srgb, var(--shop-text) 30%, transparent);
+  }
+}
+
+/*
+ * Paper: warm and quiet, as a printed page. Cream surfaces, ink that is no pure black, thin lines, no shadow. Its tints
+ * are the paper's own, with nothing of the brand in them: a cold colour mixed into cream turns grey.
+ */
+:root[data-theme='paper'] {
+  --shop-page-light: #f6f1e6;
+  --shop-surface-light: #fffdf7;
+  --shop-soft-light: #ebe2cd;
+  --shop-well-light: #f1ebdd;
+  --shop-text-light: #26211a;
+  --shop-muted-light: #675e50;
+  --shop-page-dark: #15130f;
+  --shop-surface-dark: #1f1c17;
+  --shop-soft-dark: #353026;
+  --shop-well-dark: #12100d;
+  --shop-text-dark: #ebe5d9;
+  --shop-muted-dark: #aba292;
+  --shop-shadow-light: none;
+  --shop-line-plain-light: #ddd4c0;
+  --shop-line-plain-dark: #37322a;
+  --shop-radius-s: 4px;
+  --shop-radius-m: 6px;
+  --shop-radius-l: 10px;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root[data-theme='paper'] {
+    --shop-line: color-mix(in srgb, var(--shop-text) 16%, transparent);
+  }
+}
+
+/*
+ * The corners, where a design sets them apart from its look: every corner of the page follows these three, and a label
+ * the fourth, which is a pill wherever corners are round at all.
+ */
+:root[data-corners='square'] {
+  --shop-radius-s: 0px;
+  --shop-radius-m: 0px;
+  --shop-radius-l: 0px;
+  --shop-radius-full: 0px;
+}
+
+:root[data-corners='rounded'] {
+  --shop-radius-s: 8px;
+  --shop-radius-m: 12px;
+  --shop-radius-l: 20px;
+  --shop-radius-full: 999px;
+}
+
+:root[data-corners='round'] {
+  --shop-radius-s: 14px;
+  --shop-radius-m: 20px;
+  --shop-radius-l: 32px;
+  --shop-radius-full: 999px;
+}
+
+/*
+ * The font: the device's own serif, so nothing is downloaded here either. The ones whose figures stand on the line come
+ * first: a price in figures that dip under it reads as a date.
+ */
+:root[data-font='serif'] {
+  --shop-font: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', Georgia, 'Times New Roman', serif;
+  font-variant-numeric: lining-nums;
 }

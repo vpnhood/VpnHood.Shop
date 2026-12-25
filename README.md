@@ -8,7 +8,8 @@ it calls only the customer API ([docs/customer-api.md](docs/customer-api.md)). O
 shows is written in one small file beside the page.
 
 A shop gets a look of its own without a line of code: its **design**, a small file beside the page, picks a ready-made
-look, light or dark, and how the plans are laid out ([A shop's design](#a-shops-design)).
+look, light or dark, the corners and the font, how the plans are laid out and what the checkout shows
+([A shop's design](#a-shops-design)).
 
 It is also made to be forked. A seller changes the colours, the logo, the words and the frame in one folder,
 [`src/theme`](src/theme), and keeps taking updates without conflicts.
@@ -128,9 +129,13 @@ shop looks as it always did.
 
 | Setting | Options | What it does |
 | --- | --- | --- |
-| `theme.preset` | `classic`, `soft` | a ready-made look: surfaces, lines, shadows and corners ([`src/theme/themes.css`](src/theme/themes.css)) |
+| `theme.preset` | `classic`, `soft`, `sharp`, `paper` | a ready-made look: surfaces, lines, shadows and corners ([`src/theme/themes.css`](src/theme/themes.css)) |
 | `theme.mode` | `auto`, `light`, `dark` | the visitor's own system, or one look for everybody |
+| `theme.corners` | `auto`, `square`, `rounded`, `round` | the look's own corners, or these whatever the look |
+| `theme.font` | `sans`, `serif` | one of the device's own fonts: nothing is downloaded for either |
 | `plans.layout` | `cards`, `rows` | each product with its terms as cards, or a product a line, for a shop with many. A line leads to the product's own page, `/products/<id>` |
+| `plans.badge` | `best_value`, `recommended`, `none` | the words on the featured term: "Best value", "Recommended", or its line alone |
+| `checkout.code_box` | `open`, `link` | the box for a promotion code as it always was, or behind "Have a promotion code?", for a shop that seldom gives one. It opens by itself for a visitor who comes with a code |
 
 - **What can be chosen is one list**, [`src/design/schema.json`](src/design/schema.json): groups of settings, each with
   its kind, its default and, for a choice, its options. The build hands it out as `design/schema.json`, with the labels of
@@ -146,8 +151,9 @@ shop looks as it always did.
 - **Kept for good:** a setting's id, a choice's options and what they mean stay as they are once released, so a design
   that was written once goes on working. Something that works another way gets an id of its own.
 
-A new option is its entry in `schema.json`, its label in `labels/en.json` and in the other languages' files, and what
-it does: in the styles, by its attribute, or in a page, by `inject(DesignStore).design()`.
+A new option is its entry in `schema.json`, its label in `labels/en.json` and in the other languages' files, its place
+in the list of what is released (`design.spec.ts`), and what it does: in the styles, by its attribute, or in a page, by
+`inject(DesignStore).design()`.
 
 ## Languages
 
@@ -364,8 +370,9 @@ once: `npx playwright install chromium`.
 - It writes to the shop: a question with files, its number, the answer and its dot, closed and written on again, and one about an order.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
-- It shows the shop in a design: another look, a shop that is always light or always dark, the plans as lines, a design
-  that can't be read, one that never comes, and one that the page itself carries.
+- It shows the shop in a design: each look, a shop that is always light or always dark, corners and a font apart from
+  the look, other words on the featured term, the code's box behind a link, the plans as lines, a design that can't be
+  read, one that never comes, and one that the page itself carries.
 - It frames a preview from the one page that may, tells it a shop, a sample, a design, a language and a page, and checks
   that it called nobody and that the shop itself shows in no frame.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.

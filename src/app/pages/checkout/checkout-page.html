@@ -22,28 +22,33 @@
       </div>
 
       <form class="card__part" (submit)="applyCode($event)">
-        <label class="field__label" for="promo">{{ 'checkout.promo_label' | t }}</label>
-        <div class="promo">
-          <input
-            id="promo"
-            class="input ltr"
-            dir="ltr"
-            name="promo"
-            type="text"
-            maxlength="64"
-            autocomplete="off"
-            autocapitalize="characters"
-            autocorrect="off"
-            spellcheck="false"
-            [value]="typed()"
-            (input)="typed.set($any($event.target).value)"
-            [attr.aria-describedby]="outcome() ? 'promo-outcome' : null"
-          />
-          <button type="submit" class="button button--outline" [attr.aria-disabled]="!canApply()">
-            {{ 'checkout.promo_apply' | t }}
-          </button>
-        </div>
-        <!-- said by the page itself, in its own words for each outcome -->
+        @if (boxShown()) {
+          <label class="field__label" for="promo">{{ 'checkout.promo_label' | t }}</label>
+          <div class="promo">
+            <input
+              id="promo"
+              class="input ltr"
+              dir="ltr"
+              name="promo"
+              type="text"
+              maxlength="64"
+              autocomplete="off"
+              autocapitalize="characters"
+              autocorrect="off"
+              spellcheck="false"
+              [value]="typed()"
+              (input)="typed.set($any($event.target).value)"
+              [attr.aria-describedby]="outcome() ? 'promo-outcome' : null"
+            />
+            <button type="submit" class="button button--outline" [attr.aria-disabled]="!canApply()">
+              {{ 'checkout.promo_apply' | t }}
+            </button>
+          </div>
+        } @else {
+          <!-- a shop whose design keeps the box behind a link: it opens here, and for who comes with a code -->
+          <button type="button" class="promo__ask link" (click)="showBox()">{{ 'checkout.promo_have' | t }}</button>
+        }
+        <!-- said by the page itself, in its own words for each outcome; there before its words come, so that they are read out -->
         <div id="promo-outcome" class="promo__outcome" aria-live="polite">
           @if (outcome(); as said) {
             <p class="notice" [class.notice--success]="said.applied" [class.notice--warning]="!said.applied">

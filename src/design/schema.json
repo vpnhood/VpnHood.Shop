@@ -10,7 +10,7 @@
           "id": "theme.preset",
           "kind": "choice",
           "default": "classic",
-          "options": ["classic", "soft"],
+          "options": ["classic", "soft", "sharp", "paper"],
           "attribute": "data-theme"
         },
         {
@@ -19,6 +19,20 @@
           "default": "auto",
           "options": ["auto", "light", "dark"],
           "attribute": "data-mode"
+        },
+        {
+          "id": "theme.corners",
+          "kind": "choice",
+          "default": "auto",
+          "options": ["auto", "square", "rounded", "round"],
+          "attribute": "data-corners"
+        },
+        {
+          "id": "theme.font",
+          "kind": "choice",
+          "default": "sans",
+          "options": ["sans", "serif"],
+          "attribute": "data-font"
         }
       ]
     },
@@ -31,6 +45,24 @@
           "kind": "choice",
           "default": "cards",
           "options": ["cards", "rows"]
+        },
+        {
+          "id": "plans.badge",
+          "kind": "choice",
+          "default": "best_value",
+          "options": ["best_value", "recommended", "none"]
+        }
+      ]
+    },
+    {
+      "id": "checkout",
+      "page": "checkout",
+      "settings": [
+        {
+          "id": "checkout.code_box",
+          "kind": "choice",
+          "default": "open",
+          "options": ["open", "link"]
         }
       ]
     }

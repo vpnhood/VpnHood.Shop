@@ -13,10 +13,10 @@
  * It buys a code as a customer does (plans, the code WELCOME, sign in, pay, the code shown, My codes), has one renew by
  * itself, as is chosen on the payment page, and stops it, pays once for another and renews it by hand, goes down the
  * unhappy paths, and takes a picture of every page: light and dark, a phone's width and a desktop's, English and Persian
- * (a few test lines, tools/fixtures). It shows the shop in a design of its own (another look, always light or dark, the
- * plans as lines) and as a preview in a frame. Every look at a page also checks that the page is no wider than the
- * screen, that its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log that
- * a step did not ask for fails the walk.
+ * (a few test lines, tools/fixtures). It shows the shop in a design of its own (each look, always light or dark, its
+ * corners and font, the plans as lines, the code's box behind a link) and as a preview in a frame. Every look at a page
+ * also checks that the page is no wider than the screen, that its text reads at 4.5:1, and, in a dark system, that the
+ * page is dark. An error in the browser's log that a step did not ask for fails the walk.
  *
  * It needs Playwright's own Chromium once: npx playwright install chromium
  */
@@ -1708,20 +1708,26 @@ function darkLookIsOne() {
 async function designedLooks() {
   darkLookIsOne();
 
-  // another ready-made look, in both systems: its own surfaces and corners, the brand's colour still readable on them
-  for (const scheme of ['light', 'dark']) {
-    const visit = await open({ scheme, folder: 'design' });
-    const { page } = visit;
-    await withDesign(visit.context, { 'theme.preset': 'soft' });
-    await page.goto(shopUrl);
-    await plans(page);
-    check((await rootAttribute(page, 'data-theme')) === 'soft', "The look is on the page's root, where the styles read it");
-    check((await rootToken(page, '--shop-radius-l')) === '28px', 'The look has its own corners');
-    await look(visit, `soft-plans-${scheme}`);
-    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
-    await page.locator('.pay__button').waitFor();
-    await look(visit, `soft-checkout-${scheme}`);
-    await close(visit);
+  // the other ready-made looks, in both systems: each its own surfaces and corners, the brand's colour still readable on them
+  for (const [preset, corner] of [
+    ['soft', '28px'],
+    ['sharp', '4px'],
+    ['paper', '10px'],
+  ]) {
+    for (const scheme of ['light', 'dark']) {
+      const visit = await open({ scheme, folder: 'design' });
+      const { page } = visit;
+      await withDesign(visit.context, { 'theme.preset': preset });
+      await page.goto(shopUrl);
+      await plans(page);
+      check((await rootAttribute(page, 'data-theme')) === preset, "The look is on the page's root, where the styles read it");
+      check((await rootToken(page, '--shop-radius-l')) === corner, `The look ${preset} has its own corners`);
+      await look(visit, `${preset}-plans-${scheme}`);
+      await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+      await page.locator('.pay__button').waitFor();
+      await look(visit, `${preset}-checkout-${scheme}`);
+      await close(visit);
+    }
   }
 
   // a shop that keeps to one look, in a system of the other
@@ -1816,6 +1822,119 @@ async function designedLooks() {
     await close(visit, { elsewhere: [new RegExp(`^${carrying.url}/`)] });
   } finally {
     await carrying.close();
+  }
+}
+
+/** What a design sets apart from its look: the corners, the font, the words on the featured plan, the code's box. */
+async function designedDetails() {
+  const cornerOf = (page, selector) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
+
+  // corners of the design's own, whatever its look has
+  for (const [settings, card, label, name] of [
+    [{ 'theme.corners': 'square' }, '0px', '0px', 'corners-square'],
+    [{ 'theme.preset': 'sharp', 'theme.corners': 'round' }, '32px', '999px', 'corners-round-on-sharp'],
+    [{ 'theme.preset': 'soft', 'theme.corners': 'rounded' }, '20px', '999px', 'corners-rounded-on-soft'],
+  ]) {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, settings);
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await rootAttribute(page, 'data-corners')) === settings['theme.corners'], "The corners are on the page's root");
+    check((await cornerOf(page, '.term')) === card, `A card has the design's corners, whatever its look has (${name})`);
+    check((await cornerOf(page, '.term__badge')) === label, `and a label follows them (${name})`);
+    await look(visit, name);
+    await close(visit);
+  }
+
+  // the device's own serif: nothing is fetched for it (a visit that asks another site for something fails as it ends)
+  for (const variant of [
+    { size: PHONE, scheme: 'light', name: 'serif-phone' },
+    { size: DESKTOP, scheme: 'dark', name: 'serif-desktop-dark' },
+    { size: PHONE, scheme: 'light', language: 'fa', name: 'serif-phone-fa' },
+  ]) {
+    const { name, ...options } = variant;
+    const visit = await open({ ...options, folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.preset': 'paper', 'theme.font': 'serif' });
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await rootAttribute(page, 'data-font')) === 'serif', "The font is on the page's root");
+    const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    check(font.startsWith('ui-serif'), `The page is set in the device's serif: ${font}`);
+    const figures = await page
+      .locator('.price')
+      .first()
+      .evaluate((element) => getComputedStyle(element).fontVariantNumeric);
+    check(figures.includes('lining-nums'), `A price keeps figures that stand on the line: ${figures}`);
+    await look(visit, `${name}-plans`);
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+    await page.locator('.pay__button').waitFor();
+    await look(visit, `${name}-checkout`);
+    await close(visit);
+  }
+
+  // the words on the featured plan: other ones, or none, with the plan still set apart by its line
+  for (const [option, words] of [
+    ['recommended', 'Recommended'],
+    ['none', null],
+  ]) {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.badge': option });
+    await page.goto(shopUrl);
+    await plans(page);
+    const featured = page.locator('.term--featured').first();
+    await featured.waitFor();
+    if (words) check((await featured.locator('.term__badge').innerText()) === words, `The featured plan says "${words}"`);
+    else check((await page.locator('.term__badge').count()) === 0, 'A design that wants no words on the featured plan has none');
+    await look(visit, `badge-${option}`);
+    await close(visit);
+  }
+
+  // the code's box behind a link: there for who has a code, and no invitation to go and look for one
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'checkout.code_box': 'link' });
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+    await page.locator('.pay__button').waitFor();
+    check((await page.locator('#promo').count()) === 0, 'The checkout shows no box for a code');
+    const ask = page.locator('.promo__ask');
+    check((await ask.innerText()) === 'Have a promotion code?', 'but a link for who has one');
+    await look(visit, 'code-behind-link');
+    await ask.click();
+    await page.locator('#promo').waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'promo');
+    await page.keyboard.type('WELCOME');
+    await page.keyboard.press('Enter');
+    await page.locator('.notice--success').waitFor();
+    check(
+      (await text(page, '.totals__row--total .price')) === '$4.50',
+      'The link opens the box with the keyboard in it: a code typed there counts',
+    );
+    await look(visit, 'code-behind-link-applied');
+    await page.locator('.promo__remove').click();
+    await page.locator('.notice--success').waitFor({ state: 'detached' });
+    check((await page.locator('#promo').count()) === 1, 'The box stays once it is open, also with its code taken off');
+    await close(visit);
+  }
+
+  // who comes with a code finds the box open
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'checkout.code_box': 'link' });
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}?promo=WELCOME`);
+    await page.locator('.notice--success').waitFor();
+    check((await page.locator('#promo').inputValue()) === 'WELCOME', 'A code in the address opens the box by itself');
+    check((await page.locator('.promo__ask').count()) === 0, 'and no link asks for one');
+    check((await text(page, '.totals__row--total .price')) === '$12.15', 'The code in the address is applied');
+    await close(visit);
   }
 }
 
@@ -2341,6 +2460,10 @@ try {
   await step(
     "a shop's design: another look, a shop that keeps to light or to dark, a design that can't be read, one in the page itself",
     designedLooks,
+  );
+  await step(
+    "a design's details: corners and a font apart from the look, the words on the featured plan, the code's box behind a link",
+    designedDetails,
   );
   await step("the plans as lines: a product's own page, one length straight to the checkout, a product that is gone", plansAsRows);
   if (!overDevServer)

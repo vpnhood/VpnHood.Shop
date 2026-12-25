@@ -1,9 +1,22 @@
-import { ChangeDetectionStrategy, Component, DOCUMENT, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PriceFacts, Product, Quote, Term } from '../../core/api/models';
 import { readProblem } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthService, SignInNeeded } from '../../core/auth/auth';
+import { DesignStore } from '../../core/design/design-store';
 import { strikePrice } from '../../core/format/format';
 import { nextPaymentTime, renewalTerms } from '../../core/format/renewal';
 import { I18n, WordKey, WordParams } from '../../core/i18n/i18n';
@@ -41,9 +54,13 @@ export class CheckoutPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly document = inject(DOCUMENT);
+  private readonly designs = inject(DesignStore);
+  private readonly injector = inject(Injector);
 
   /** What is in the code's box. */
   protected readonly typed = signal('');
+  /** The code's box is open, in a shop whose design keeps it behind a link: the visitor asked for it, or came with a code. */
+  private readonly boxOpened = signal(false);
   /** What became of the code in the address. */
   private readonly checked = signal<{ readonly code: string; readonly result: CodeResult } | null>(null);
   /** The API's own price for what is chosen now; until it answers, the price the plans page listed is shown. */
@@ -138,6 +155,12 @@ export class CheckoutPage {
   protected readonly canApply = computed(() => this.typed().trim() !== '' && !this.quoting());
 
   /**
+   * Whether the code's box shows. A design may keep it behind a link, for a shop that seldom gives codes: it opens then
+   * for a visitor who asks for it or comes with a code, and stays open, so that no field goes away under a hand.
+   */
+  protected readonly boxShown = computed(() => this.designs.design().choice('checkout.code_box') === 'open' || this.boxOpened());
+
+  /**
    * Whether the button that pays waits: for a step it began, or, for a customer, for the price the API is being
    * asked about. An order names the price the customer sees, so none goes out while that price is on its way.
    */
@@ -152,7 +175,11 @@ export class CheckoutPage {
 
   constructor() {
     // the box shows the code the address carries
-    effect(() => this.typed.set(this.promo()?.trim() ?? ''));
+    effect(() => {
+      const code = this.promo()?.trim() ?? '';
+      this.typed.set(code);
+      if (code) this.boxOpened.set(true);
+    });
 
     // The API prices what is chosen: at the start, again for another currency or code, and once it is known whose code is to run on.
     effect(() => {
@@ -189,6 +216,12 @@ export class CheckoutPage {
 
   protected removeCode(): void {
     this.setPromo(null);
+  }
+
+  /** Opens the code's box from its link, and puts the keyboard in it: that is what the visitor asked for. */
+  protected showBox(): void {
+    this.boxOpened.set(true);
+    afterNextRender(() => this.document.getElementById('promo')?.focus(), { injector: this.injector });
   }
 
   protected async pay(): Promise<void> {
