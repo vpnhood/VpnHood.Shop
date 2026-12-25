@@ -1,4 +1,8 @@
-@if (shop.shop(); as open) {
+@if (missing()) {
+  <shop-status icon="question" tone="neutral" [title]="'not_found.title' | t" [text]="'not_found.text' | t">
+    <a class="button button--primary" routerLink="/">{{ 'app.see_plans' | t }}</a>
+  </shop-status>
+} @else if (shop.shop(); as open) {
   <div class="plans">
     <div class="plans__head">
       <h1 class="plans__title">{{ renew() ? ('plans.renew_title' | t) : (only()?.name ?? ('plans.title' | t)) }}</h1>
@@ -36,6 +40,40 @@
         <p class="plans__about">{{ about }}</p>
       }
     </div>
+
+    @if (layout() === 'rows') {
+      <!-- a product a line: its name, where its prices begin, and the way to its lengths -->
+      <ul class="rows" role="list">
+        @for (row of rows(); track row.productId) {
+          <li class="row">
+            <div class="row__main">
+              <h2 class="row__name" [id]="'product-' + row.productId">{{ row.name }}</h2>
+              @if (row.description) {
+                <p class="row__about">{{ row.description }}</p>
+              }
+            </div>
+            <div class="row__price">
+              <p class="row__lead">{{ row.lead }}</p>
+              <p class="row__detail">{{ row.detail }}</p>
+              @if (row.after; as after) {
+                <p class="row__detail">{{ after }}</p>
+              }
+              @if (row.promotion; as promotion) {
+                <p class="row__promo">
+                  <span class="pill"><shop-icon name="tag" />{{ promotion }}</span>
+                </p>
+              }
+            </div>
+            <a
+              class="button button--tonal row__action"
+              [routerLink]="row.single ? ['/checkout', row.termId] : ['/products', row.productId]"
+              [attr.aria-describedby]="'product-' + row.productId"
+              >{{ 'plans.choose' | t }}</a
+            >
+          </li>
+        }
+      </ul>
+    }
 
     @for (product of products(); track product.productId) {
       <section class="product" [attr.aria-label]="product.name">
@@ -95,9 +133,13 @@
           <p class="product__note">{{ 'plans.pay_once' | t }}</p>
         }
       </section>
-    } @empty {
+    }
+
+    @if (isEmpty()) {
       <p class="plans__empty">
-        @if (open.products.length > 0 && shop.currency(); as currency) {
+        @if (ownPage() && shop.currency(); as currency) {
+          {{ 'plans.product_empty_currency' | t: { currency } }}
+        } @else if (open.products.length > 0 && shop.currency(); as currency) {
           {{ 'plans.empty_currency' | t: { currency } }}
         } @else {
           {{ 'plans.empty' | t }}
@@ -116,7 +158,35 @@
         <a class="link" routerLink="/download">{{ 'plans.app_link' | t }}</a>
       </p>
     }
+    @if (ownPage()) {
+      <div class="plans__back">
+        <a class="button button--quiet" routerLink="/">{{ 'plans.all' | t }}</a>
+      </div>
+    }
   </div>
+} @else if (layout() === 'rows') {
+  <!-- the lines' own shape while the shop loads -->
+  <div class="plans" aria-hidden="true">
+    <div class="plans__head">
+      <p class="plans__title"><span class="skeleton skeleton--text plans__title-skeleton"></span></p>
+    </div>
+    <ul class="rows" role="list">
+      @for (row of skeletonRows; track row) {
+        <li class="row">
+          <div class="row__main">
+            <p class="row__name"><span class="skeleton skeleton--text row__name-skeleton"></span></p>
+            <p class="row__about"><span class="skeleton skeleton--text row__about-skeleton"></span></p>
+          </div>
+          <div class="row__price">
+            <p class="row__lead"><span class="skeleton skeleton--text row__lead-skeleton"></span></p>
+            <p class="row__detail"><span class="skeleton skeleton--text row__detail-skeleton"></span></p>
+          </div>
+          <span class="skeleton skeleton--button row__action"></span>
+        </li>
+      }
+    </ul>
+  </div>
+  <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
 } @else {
   <!-- the plans' own shape while the shop loads, so nothing moves when they come -->
   <div class="plans" aria-hidden="true">

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, DOCUMENT, computed, inject, linkedSignal } from '@angular/core';
 import { iconAddress, initialOf } from '../app/core/brand/brand';
+import { Look } from '../app/core/design/look';
 import { ShopStore } from '../app/core/shop/shop-store';
 
 /**
- * The brand's mark: the shop's icon (`iconUrl` in the API's answer, and `darkIconUrl` on a dark page where it has one),
- * else the first letter of its name on its colour.
+ * The brand's mark: the shop's icon (`iconUrl` in the API's answer, and `darkIconUrl` where the page shows dark and the shop
+ * has one), else the first letter of its name on its colour.
  * To use a logo of your own instead, replace the template with your picture, `<img src="logo.svg" alt="" />`, with the
  * file in `public/`.
  */
@@ -18,22 +19,17 @@ import { ShopStore } from '../app/core/shop/shop-store';
     '[class.skeleton]': 'loading()',
   },
   template: `
-    @if (iconUrl(); as url) {
-      <picture>
-        @if (darkIconUrl(); as darkUrl) {
-          <source media="(prefers-color-scheme: dark)" [srcset]="darkUrl" />
-        }
-        <img
-          class="brand-mark__image"
-          [src]="url"
-          alt=""
-          width="32"
-          height="32"
-          decoding="async"
-          referrerpolicy="no-referrer"
-          (error)="broken.set(true)"
-        />
-      </picture>
+    @if (shownUrl(); as url) {
+      <img
+        class="brand-mark__image"
+        [src]="url"
+        alt=""
+        width="32"
+        height="32"
+        decoding="async"
+        referrerpolicy="no-referrer"
+        (error)="broken.set(true)"
+      />
     } @else {
       {{ initial() }}
     }
@@ -41,6 +37,7 @@ import { ShopStore } from '../app/core/shop/shop-store';
 })
 export class BrandMark {
   private readonly shop = inject(ShopStore);
+  private readonly look = inject(Look);
   private readonly document = inject(DOCUMENT);
 
   /** An icon that did not load gives way to the letter; another icon gets its own try. */
@@ -51,5 +48,7 @@ export class BrandMark {
   protected readonly iconUrl = computed(() =>
     this.broken() ? null : (iconAddress(this.document, this.shop.shop()?.iconUrl, true) ?? this.darkIconUrl()),
   );
+  /** The icon for the look that shows: a page is dark by its visitor's system, or because the shop is always dark. */
+  protected readonly shownUrl = computed(() => (this.iconUrl() && this.look.isDark() ? this.darkIconUrl() : null) ?? this.iconUrl());
   protected readonly initial = computed(() => initialOf(this.shop.shop()?.name));
 }

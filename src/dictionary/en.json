@@ -39,6 +39,8 @@
   "plans.per_month": "{price} a month",
   "plans.was": "Before: {price}",
   "plans.choose": "Choose",
+  "plans.from": "From {price}",
+  "plans.all": "All plans",
   "plans.pay_once": "You pay once. Nothing renews by itself.",
   "plans.renew_note": "You choose on the payment page: Recurring Payment renews your code by itself until you cancel, One-Time Payment pays for one term.",
   "plans.then": "Then {rate}.",
@@ -49,6 +51,7 @@
   "plans.renew_text": "Choose how long it runs on. You keep the same code.",
   "plans.empty": "There is nothing to buy here right now.",
   "plans.empty_currency": "Nothing is sold in {currency} right now. Choose another currency.",
+  "plans.product_empty_currency": "This plan is not sold in {currency}. Choose another currency.",
   "plans.app_text": "Your code works in the app.",
   "plans.app_link": "Download the app",
   "download.title": "Download {app}",
@@ -293,6 +296,8 @@
   "auth.needed_text": "Your orders and your codes are kept in your account.",
   "auth.signed_out_title": "You are signed out",
   "auth.signed_out_text": "Your codes stay in your account. Sign in to see them again.",
+  "preview.no_step": "This is a preview: nobody signs in or pays here.",
+  "preview.no_code": "This is a preview: it knows no promotion codes, and shows the price without one.",
   "not_found.title": "This page is not here",
   "not_found.text": "The address may be old or mistyped."
 }

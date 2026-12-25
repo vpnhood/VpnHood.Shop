@@ -37,6 +37,11 @@
                 "input": "src/dictionary",
                 "output": "dictionary",
                 "ignore": ["en.json"]
+              },
+              {
+                "glob": "**/*.json",
+                "input": "src/design",
+                "output": "design"
               }
             ],
             "styles": ["src/styles.css"]

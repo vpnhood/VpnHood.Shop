@@ -1,0 +1,1058 @@
+{
+  "currencies": ["USD", "EUR"],
+  "products": [
+    {
+      "productId": "00000000-0000-7000-8000-000000000064",
+      "name": "Basic",
+      "nameTranslations": {},
+      "description": "Every location, on one device.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-000000000065",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 3.0,
+              "price": 3.0,
+              "monthlyPrice": 3.0,
+              "steps": [
+                {
+                  "price": 3.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 2.76,
+              "price": 2.76,
+              "monthlyPrice": 2.76,
+              "steps": [
+                {
+                  "price": 2.76,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-000000000066",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 27.0,
+              "price": 27.0,
+              "monthlyPrice": 2.25,
+              "steps": [
+                {
+                  "price": 27.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 24.84,
+              "price": 24.84,
+              "monthlyPrice": 2.07,
+              "steps": [
+                {
+                  "price": 24.84,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-000000000067",
+          "months": 24,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 48.0,
+              "price": 48.0,
+              "monthlyPrice": 2.0,
+              "steps": [
+                {
+                  "price": 48.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 44.16,
+              "price": 44.16,
+              "monthlyPrice": 1.84,
+              "steps": [
+                {
+                  "price": 44.16,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-0000000000c8",
+      "name": "Premium",
+      "nameTranslations": {},
+      "description": "Every location, on up to 5 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-0000000000c9",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 5.0,
+              "price": 5.0,
+              "monthlyPrice": 5.0,
+              "steps": [
+                {
+                  "price": 5.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 4.6,
+              "price": 4.6,
+              "monthlyPrice": 4.6,
+              "steps": [
+                {
+                  "price": 4.6,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000000ca",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 42.0,
+              "price": 33.6,
+              "monthlyPrice": 2.8,
+              "steps": [
+                {
+                  "price": 33.6,
+                  "termCount": 1
+                },
+                {
+                  "price": 42.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": "New here: 20% off the first year",
+              "promotionLabelTranslations": {},
+              "priorPrice": 42.0
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 38.64,
+              "price": 30.91,
+              "monthlyPrice": 2.58,
+              "steps": [
+                {
+                  "price": 30.91,
+                  "termCount": 1
+                },
+                {
+                  "price": 38.64,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": "New here: 20% off the first year",
+              "promotionLabelTranslations": {},
+              "priorPrice": 38.64
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000000cb",
+          "months": 24,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 72.0,
+              "price": 72.0,
+              "monthlyPrice": 3.0,
+              "steps": [
+                {
+                  "price": 72.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 66.24,
+              "price": 66.24,
+              "monthlyPrice": 2.76,
+              "steps": [
+                {
+                  "price": 66.24,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-00000000012c",
+      "name": "Family",
+      "nameTranslations": {},
+      "description": "Every location, on up to 10 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-00000000012d",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 9.0,
+              "price": 9.0,
+              "monthlyPrice": 9.0,
+              "steps": [
+                {
+                  "price": 9.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 8.28,
+              "price": 8.28,
+              "monthlyPrice": 8.28,
+              "steps": [
+                {
+                  "price": 8.28,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-00000000012e",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 84.0,
+              "price": 84.0,
+              "monthlyPrice": 7.0,
+              "steps": [
+                {
+                  "price": 84.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 77.28,
+              "price": 77.28,
+              "monthlyPrice": 6.44,
+              "steps": [
+                {
+                  "price": 77.28,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-00000000012f",
+          "months": 24,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 144.0,
+              "price": 144.0,
+              "monthlyPrice": 6.0,
+              "steps": [
+                {
+                  "price": 144.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 132.48,
+              "price": 132.48,
+              "monthlyPrice": 5.52,
+              "steps": [
+                {
+                  "price": 132.48,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-000000000190",
+      "name": "Team 25",
+      "nameTranslations": {},
+      "description": "One code for a team of up to 25 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-000000000191",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 19.0,
+              "price": 19.0,
+              "monthlyPrice": 19.0,
+              "steps": [
+                {
+                  "price": 19.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 17.48,
+              "price": 17.48,
+              "monthlyPrice": 17.48,
+              "steps": [
+                {
+                  "price": 17.48,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-000000000192",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 180.0,
+              "price": 180.0,
+              "monthlyPrice": 15.0,
+              "steps": [
+                {
+                  "price": 180.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 165.6,
+              "price": 165.6,
+              "monthlyPrice": 13.8,
+              "steps": [
+                {
+                  "price": 165.6,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-0000000001f4",
+      "name": "Team 50",
+      "nameTranslations": {},
+      "description": "One code for a team of up to 50 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-0000000001f5",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 35.0,
+              "price": 35.0,
+              "monthlyPrice": 35.0,
+              "steps": [
+                {
+                  "price": 35.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 32.2,
+              "price": 32.2,
+              "monthlyPrice": 32.2,
+              "steps": [
+                {
+                  "price": 32.2,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000001f6",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 330.0,
+              "price": 330.0,
+              "monthlyPrice": 27.5,
+              "steps": [
+                {
+                  "price": 330.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 303.6,
+              "price": 303.6,
+              "monthlyPrice": 25.3,
+              "steps": [
+                {
+                  "price": 303.6,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-000000000258",
+      "name": "Travel",
+      "nameTranslations": {},
+      "description": "One month on up to 3 devices, paid once.",
+      "descriptionTranslations": {},
+      "canAutoRenew": false,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-000000000259",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 4.0,
+              "price": 4.0,
+              "monthlyPrice": 4.0,
+              "steps": [
+                {
+                  "price": 4.0,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 3.68,
+              "price": 3.68,
+              "monthlyPrice": 3.68,
+              "steps": [
+                {
+                  "price": 3.68,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-0000000002bc",
+      "name": "Streaming",
+      "nameTranslations": {},
+      "description": "The locations that streaming works best from, on up to 5 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-0000000002bd",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 6.0,
+              "price": 6.0,
+              "monthlyPrice": 6.0,
+              "steps": [
+                {
+                  "price": 6.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 5.52,
+              "price": 5.52,
+              "monthlyPrice": 5.52,
+              "steps": [
+                {
+                  "price": 5.52,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000002be",
+          "months": 6,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 30.0,
+              "price": 30.0,
+              "monthlyPrice": 5.0,
+              "steps": [
+                {
+                  "price": 30.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 27.6,
+              "price": 27.6,
+              "monthlyPrice": 4.6,
+              "steps": [
+                {
+                  "price": 27.6,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000002bf",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 54.0,
+              "price": 54.0,
+              "monthlyPrice": 4.5,
+              "steps": [
+                {
+                  "price": 54.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 49.68,
+              "price": 49.68,
+              "monthlyPrice": 4.14,
+              "steps": [
+                {
+                  "price": 49.68,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-000000000320",
+      "name": "Gaming",
+      "nameTranslations": {},
+      "description": "The fastest locations, on up to 3 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-000000000321",
+          "months": 1,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 6.0,
+              "price": 6.0,
+              "monthlyPrice": 6.0,
+              "steps": [
+                {
+                  "price": 6.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 5.52,
+              "price": 5.52,
+              "monthlyPrice": 5.52,
+              "steps": [
+                {
+                  "price": 5.52,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-000000000322",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 54.0,
+              "price": 54.0,
+              "monthlyPrice": 4.5,
+              "steps": [
+                {
+                  "price": 54.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 49.68,
+              "price": 49.68,
+              "monthlyPrice": 4.14,
+              "steps": [
+                {
+                  "price": 49.68,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-000000000384",
+      "name": "Router",
+      "nameTranslations": {},
+      "description": "One router, and every device behind it.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-000000000385",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 60.0,
+              "price": 60.0,
+              "monthlyPrice": 5.0,
+              "steps": [
+                {
+                  "price": 60.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 55.2,
+              "price": 55.2,
+              "monthlyPrice": 4.6,
+              "steps": [
+                {
+                  "price": 55.2,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-000000000386",
+          "months": 24,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 99.0,
+              "price": 99.0,
+              "monthlyPrice": 4.12,
+              "steps": [
+                {
+                  "price": 99.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 91.08,
+              "price": 91.08,
+              "monthlyPrice": 3.79,
+              "steps": [
+                {
+                  "price": 91.08,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-0000000003e8",
+      "name": "Student",
+      "nameTranslations": {},
+      "description": "Every location, on up to 2 devices.",
+      "descriptionTranslations": {},
+      "canAutoRenew": true,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-0000000003e9",
+          "months": 6,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 15.0,
+              "price": 15.0,
+              "monthlyPrice": 2.5,
+              "steps": [
+                {
+                  "price": 15.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 13.8,
+              "price": 13.8,
+              "monthlyPrice": 2.3,
+              "steps": [
+                {
+                  "price": 13.8,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        },
+        {
+          "termId": "00000000-0000-7000-8000-0000000003ea",
+          "months": 12,
+          "isFeatured": true,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 24.0,
+              "price": 24.0,
+              "monthlyPrice": 2.0,
+              "steps": [
+                {
+                  "price": 24.0,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 22.08,
+              "price": 22.08,
+              "monthlyPrice": 1.84,
+              "steps": [
+                {
+                  "price": 22.08,
+                  "termCount": null
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-00000000044c",
+      "name": "Gift: 3 months",
+      "nameTranslations": {},
+      "description": "A code to give away: three months on up to 5 devices, paid once.",
+      "descriptionTranslations": {},
+      "canAutoRenew": false,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-00000000044d",
+          "months": 3,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 13.5,
+              "price": 13.5,
+              "monthlyPrice": 4.5,
+              "steps": [
+                {
+                  "price": 13.5,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 12.42,
+              "price": 12.42,
+              "monthlyPrice": 4.14,
+              "steps": [
+                {
+                  "price": 12.42,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "productId": "00000000-0000-7000-8000-0000000004b0",
+      "name": "Gift: 12 months",
+      "nameTranslations": {},
+      "description": "A code to give away: a year on up to 5 devices, paid once.",
+      "descriptionTranslations": {},
+      "canAutoRenew": false,
+      "terms": [
+        {
+          "termId": "00000000-0000-7000-8000-0000000004b1",
+          "months": 12,
+          "isFeatured": false,
+          "prices": [
+            {
+              "currency": "USD",
+              "listPrice": 42.0,
+              "price": 42.0,
+              "monthlyPrice": 3.5,
+              "steps": [
+                {
+                  "price": 42.0,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            },
+            {
+              "currency": "EUR",
+              "listPrice": 38.64,
+              "price": 38.64,
+              "monthlyPrice": 3.22,
+              "steps": [
+                {
+                  "price": 38.64,
+                  "termCount": 1
+                }
+              ],
+              "promotionLabel": null,
+              "promotionLabelTranslations": {},
+              "priorPrice": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

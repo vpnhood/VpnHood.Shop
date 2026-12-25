@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { Footer } from '../theme/footer';
 import { TopBar } from '../theme/top-bar';
 import { SHOP_CONFIG } from './core/config';
+import { SHOP_PREVIEW } from './core/preview/preview-link';
 import { TranslatePipe } from './core/i18n/t.pipe';
 import { Notice } from './core/notice';
 import { ShopStore } from './core/shop/shop-store';
@@ -26,6 +27,7 @@ export class App {
   protected readonly shop = inject(ShopStore);
   protected readonly notice = inject(Notice);
   private readonly config = inject(SHOP_CONFIG);
+  private readonly preview = inject(SHOP_PREVIEW);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   constructor() {
@@ -43,7 +45,9 @@ export class App {
         path = next;
         if (!moved) return;
         this.notice.problem.set(null);
-        this.main().nativeElement.focus({ preventScroll: true });
+        this.notice.note.set(null);
+        // a preview is moved by the page that frames it, whose own form keeps the keyboard
+        if (!this.preview) this.main().nativeElement.focus({ preventScroll: true });
       });
   }
 

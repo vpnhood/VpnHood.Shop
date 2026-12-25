@@ -1,35 +1,66 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DesignStore } from '../../core/design/design-store';
 import { I18n } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
-import { plansOf } from './plans-view';
+import { Status } from '../../ui/status';
+import { plansOf, rowsOf } from './plans-view';
 
 /**
- * The shop's first page: its products, each with its terms as cards. From a code's own page it is where more time for
- * that code is chosen: `?renew=` names the order the code came with, and `?product=` what it was.
+ * The shop's first page: its products, laid out as the shop's design has it. Cards show each product with its terms; rows
+ * show a product a line, for a shop with many, and a line leads to the product's own page (`/products/<id>`), which is
+ * this page for that product alone. From a code's own page it is where more time for that code is chosen: `?renew=`
+ * names the order the code came with, and `?product=` what it was.
  */
 @Component({
   selector: 'shop-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, Icon],
+  imports: [RouterLink, TranslatePipe, Icon, Status],
   host: { class: 'view' },
   templateUrl: './plans-page.html',
 })
 export class PlansPage {
   readonly renew = input<string>();
+  /** The one product the page is for: of a product's own address, or of the code that is renewed. */
   readonly product = input<string>();
 
   protected readonly shop = inject(ShopStore);
   private readonly i18n = inject(I18n);
+  private readonly designs = inject(DesignStore);
+
+  /**
+   * How the page lays the products out. One product's terms are cards, whatever the shop's design says of a list: on
+   * that product's own page, and in a shop that has one product alone. A shop that is not known yet is drawn as the
+   * design has it.
+   */
+  protected readonly layout = computed(() => {
+    const isList = !this.product() && (this.shop.shop()?.products.length ?? 2) > 1;
+    return isList ? this.designs.design().choice('plans.layout') : 'cards';
+  });
 
   protected readonly products = computed(() => {
     const shop = this.shop.shop();
     const currency = this.shop.currency();
-    const productId = this.renew() ? this.product() : undefined;
-    return shop && currency ? plansOf(shop, currency, this.i18n, productId) : [];
+    return shop && currency && this.layout() === 'cards' ? plansOf(shop, currency, this.i18n, this.product()) : [];
   });
+
+  protected readonly rows = computed(() => {
+    const shop = this.shop.shop();
+    const currency = this.shop.currency();
+    return shop && currency && this.layout() === 'rows' ? rowsOf(shop, currency, this.i18n) : [];
+  });
+
+  /** A product's own address whose product the shop doesn't sell: an old link, or a mistyped one. */
+  protected readonly missing = computed(() => {
+    const shop = this.shop.shop();
+    const productId = this.product();
+    return !!shop && !!productId && !this.renew() && !shop.products.some((product) => product.productId === productId);
+  });
+
+  /** Whether this is one product's own page, which leads back to all of them. */
+  protected readonly ownPage = computed(() => !!this.product() && !this.renew());
 
   /** What the checkout is told with the term: the code it is for, if one runs on. */
   protected readonly checkoutParams = computed(() => {
@@ -43,11 +74,17 @@ export class PlansPage {
     return products.length === 1 ? (products[0] ?? null) : null;
   });
 
-  /** Nothing the shop sells renews by itself: said once, under it all. */
-  protected readonly allPayOnce = computed(() => this.products().length > 0 && this.products().every((product) => product.payOnce));
+  /** Nothing the page shows is there to buy: in this currency, or at all. */
+  protected readonly isEmpty = computed(() => this.products().length === 0 && this.rows().length === 0);
+
+  /** Of each product the page shows, whether its codes never renew by themselves. */
+  private readonly payOnce = computed(() => (this.layout() === 'rows' ? this.rows() : this.products()).map((shown) => shown.payOnce));
+
+  /** Nothing shown renews by itself: said once, under it all. */
+  protected readonly allPayOnce = computed(() => this.payOnce().length > 0 && this.payOnce().every((payOnce) => payOnce));
 
   /** Something shown can renew by itself: where that is chosen is said once, under it all. */
-  protected readonly canAnyRenew = computed(() => this.products().some((product) => !product.payOnce));
+  protected readonly canAnyRenew = computed(() => this.payOnce().some((payOnce) => !payOnce));
 
   /**
    * The cards that stand in while the shop loads: as many as the first product had at the last visit. A first term
@@ -57,6 +94,9 @@ export class PlansPage {
     monthly: index > 0,
     promotion: this.shop.shape.promotion && index === this.shop.shape.terms - 1,
   }));
+
+  /** The lines that stand in while a shop with rows loads. */
+  protected readonly skeletonRows = [0, 1, 2, 3];
 
   protected chooseCurrency(event: Event): void {
     this.shop.chooseCurrency((event.target as HTMLInputElement | HTMLSelectElement).value);

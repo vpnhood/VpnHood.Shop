@@ -7,7 +7,10 @@ It is a small Angular app that becomes plain static files. It runs on any static
 it calls only the customer API ([docs/customer-api.md](docs/customer-api.md)). One build serves any shop: which shop it
 shows is written in one small file beside the page.
 
-It is made to be forked. A seller changes the colours, the logo, the words and the frame in one folder,
+A shop gets a look of its own without a line of code: its **design**, a small file beside the page, picks a ready-made
+look, light or dark, and how the plans are laid out ([A shop's design](#a-shops-design)).
+
+It is also made to be forked. A seller changes the colours, the logo, the words and the frame in one folder,
 [`src/theme`](src/theme), and keeps taking updates without conflicts.
 
 - **The plans** (`/`): the shop's products, each with its terms as cards.
@@ -86,7 +89,8 @@ so your fork takes every update of the shop without conflicts.
 
 | File | What it holds |
 | --- | --- |
-| `tokens.css` | the design tokens: colours of the light and the dark look, radius, spacing, fonts |
+| `tokens.css` | the design tokens: colours of the light and the dark look, each by name, radius, spacing, fonts |
+| `themes.css` | the ready-made looks that a design picks from, each a set of values over the tokens |
 | `brand-mark.ts` | the brand's mark in the top bar: the shop's icon, on a dark page the one for dark pages, else the first letter of its name |
 | `top-bar.ts`, `top-bar.html` | the top bar |
 | `footer.ts` | the footer |
@@ -105,6 +109,45 @@ How the colours work:
 
 Styles are plain CSS files, and no component has styles of its own: the page's security policy allows no inline
 style. Put new rules in `custom.css`.
+
+## A shop's design
+
+A shop's look beyond its colour and icon is its design: a file, `shop.design.json`, beside the page. Without one the
+shop looks as it always did.
+
+```json
+{
+  "format": 1,
+  "settings": {
+    "theme.preset": "soft",
+    "theme.mode": "dark",
+    "plans.layout": "rows"
+  }
+}
+```
+
+| Setting | Options | What it does |
+| --- | --- | --- |
+| `theme.preset` | `classic`, `soft` | a ready-made look: surfaces, lines, shadows and corners ([`src/theme/themes.css`](src/theme/themes.css)) |
+| `theme.mode` | `auto`, `light`, `dark` | the visitor's own system, or one look for everybody |
+| `plans.layout` | `cards`, `rows` | each product with its terms as cards, or a product a line, for a shop with many. A line leads to the product's own page, `/products/<id>` |
+
+- **What can be chosen is one list**, [`src/design/schema.json`](src/design/schema.json): groups of settings, each with
+  its kind, its default and, for a choice, its options. The build hands it out as `design/schema.json`, with the labels of
+  its settings as `design/labels/<language>.json`: a tool that edits designs makes its form from the build itself.
+- **The kinds:** `choice` (one of the listed options), `toggle` (`true` or `false`), `color` (`#rrggbb`), `url` (an https
+  address, at the sites that its setting names) and `text`, a seller's own words with the same in other languages:
+  `{ "text": "…", "translations": { "fa": "…" } }`.
+- **It is read as a stranger's.** A setting that the file doesn't name has its default. A value that is not what its kind
+  allows is passed over, and so is an id that the build doesn't know: a design made for a later build is read by an
+  earlier one. A design that can't be read, or does not come within three seconds, keeps nobody from the plans.
+- **Nothing in it is a style, a script or markup.** A choice that the styles read becomes an attribute of the page's root
+  (`data-theme="soft"`), and a text is shown as text.
+- **Kept for good:** a setting's id, a choice's options and what they mean stay as they are once released, so a design
+  that was written once goes on working. Something that works another way gets an id of its own.
+
+A new option is its entry in `schema.json`, its label in `labels/en.json`, and what it does: in the styles, by its
+attribute, or in a page, by `inject(DesignStore).design()`.
 
 ## Languages
 
@@ -203,6 +246,21 @@ and to the API's only.
 
    In a browser the app sets the tab's title and icon from the shop by itself.
 
+5. **The shop's design, where it has one:** `shop.design.json` beside the page, as the build's own empty one is. A service
+   that keeps its shops' designs writes the design into the page instead: the first frame then has the shop's look, the
+   page asks for no second file, and a page and its design are never two versions.
+
+   ```html
+   <html lang="en" dir="ltr" data-theme="soft" data-mode="dark">
+     <head>
+       …
+       <script type="application/json" id="shop-design">{"format":1,"settings":{"theme.preset":"soft","theme.mode":"dark"}}</script>
+     </head>
+   ```
+
+   The attributes are the design's choices that the styles read, each as the list names it (`attribute`), and none for
+   a choice at its default. In the data, write `<` as `\u003c`. `tools/serve.mjs` does both for its `design` option.
+
 For a shop under a path, such as `https://example.com/shop/`, build with `npx ng build --base-href /shop/`.
 
 On **Cloudflare Pages** and **Netlify** points 1 to 3 need nothing more: both answer `index.html` for an unknown path of
@@ -249,6 +307,27 @@ server {
 
 `tools/serve.mjs` does the same in a few lines of Node; `npm run preview` runs it.
 
+## A preview
+
+The same files can be a preview: the shop in a frame of a page that designs it, showing what that page says. A preview
+is no shop. It calls nobody: the shop, its design and its language come by message, and nobody signs in or pays there.
+
+- **Its host** answers `shop.config.json` with the pages that may frame it, by their origins, and sends
+  `Content-Security-Policy: frame-ancestors` with those origins where a shop's host sends `'none'`:
+
+  ```json
+  { "preview": { "parents": ["https://console.example.com"] } }
+  ```
+
+  `PREVIEW_PARENTS=http://localhost:5292 npm run preview` serves the build that way here.
+- **The messages** are in [`src/app/core/preview/preview-link.ts`](src/app/core/preview/preview-link.ts). The preview says
+  `ready`; the page answers `open`, with what the customer API says of the shop, a design and a language; then `design`,
+  `shop`, `language`, `look` and `page` change what shows, and the preview says which page is `shown`. A message counts
+  only from the window that frames the preview, at an origin that its configuration names.
+- **Samples:** `sample: "one"`, `"three"` or `"twelve"` shows a catalogue of that many products in the place of the shop's
+  own ([`src/design/samples`](src/design/samples)), to try a layout on.
+- **An address of its own**, never a shop's: a shop's host forbids every frame, and a shop's own file names no parent.
+
 ## Security
 
 - **The page's own policy.** `index.html` carries a Content-Security-Policy: scripts and styles come from the page's
@@ -270,7 +349,8 @@ server {
 
 ```bash
 npm test          # unit tests (Vitest): the choice of the language and the fall-back to English, prices and
-                  # codes, the wait for an order, the brand's colours, the security policy, the sign-in on a call
+                  # codes, the wait for an order, the brand's colours, the security policy, the sign-in on a call,
+                  # a design read as a stranger's, a preview's messages
 npm run lint
 npm run build && npm run walk
 ```
@@ -284,6 +364,10 @@ once: `npx playwright install chromium`.
 - It writes to the shop: a question with files, its number, the answer and its dot, closed and written on again, and one about an order.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
+- It shows the shop in a design: another look, a shop that is always light or always dark, the plans as lines, a design
+  that can't be read, one that never comes, and one that the page itself carries.
+- It frames a preview from the one page that may, tells it a shop, a sample, a design, a language and a page, and checks
+  that it called nobody and that the shop itself shows in no frame.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.
 - It fails for a page wider than the screen, for an error in the browser's log, for text under a contrast of 4.5:1,
   and for a bright frame in a dark system (or a dark one in a light system) from the first frame on.
@@ -297,16 +381,19 @@ that word in their name; `--no-pictures` runs the checks alone; `--port 4320` se
 
 ```text
 public/shop.config.json     which shop the page shows
+public/shop.design.json     the shop's design: an empty one, which a host replaces
+src/design/                 what a design can choose (schema.json), its labels, and the samples a preview shows
 src/index.html              the page's start: its policy, and its frame before any script runs
 src/styles.css              every style, as plain files in one order
 src/theme/                  what a shop changes (see "Make it yours")
 src/dictionary/             the texts, one file for each language
 src/styles/                 the shop's own styles: base, controls, pages
-src/app/core/               the API and its types, the sign-in, the shop, the languages, formats, the wait for an order, support
+src/app/core/               the API and its types, the sign-in, the shop, the languages, formats, the wait for an order, support,
+                            the design and the look it gives the page, the preview
 src/app/ui/                 the few controls: icons, a menu, a page that is one message
 src/app/pages/              the plans, the checkout, an order, the codes, support, the sign-in's pages, "not here"
 tools/mock-api.mjs          the mock of the customer API, with its tickets in mock-tickets.mjs
-tools/serve.mjs             a static host for the build
+tools/serve.mjs             a static host for the build: as a shop, as a shop with its design in the page, or as a preview
 tools/walk.mjs              the browser walk
 tools/missing-words.mjs     the texts a language lacks
 docs/customer-api.md        the customer API's contract

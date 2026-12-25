@@ -15,6 +15,12 @@
       </shop-status>
     }
     @default {
+      @if (notice.note(); as note) {
+        <p class="notice app-notice" role="status">
+          <shop-icon name="info" />
+          <span>{{ note | t }}</span>
+        </p>
+      }
       @if (notice.problem(); as problem) {
         <p class="notice notice--danger app-notice" role="alert">
           <shop-icon name="warning" />

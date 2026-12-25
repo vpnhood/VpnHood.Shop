@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "languages": ["en", "ar", "de", "es", "fa", "fr", "hi", "it", "pt", "pt-BR", "ru", "tr", "zh"],
+  "groups": [
+    {
+      "id": "theme",
+      "page": "plans",
+      "settings": [
+        {
+          "id": "theme.preset",
+          "kind": "choice",
+          "default": "classic",
+          "options": ["classic", "soft"],
+          "attribute": "data-theme"
+        },
+        {
+          "id": "theme.mode",
+          "kind": "choice",
+          "default": "auto",
+          "options": ["auto", "light", "dark"],
+          "attribute": "data-mode"
+        }
+      ]
+    },
+    {
+      "id": "plans",
+      "page": "plans",
+      "settings": [
+        {
+          "id": "plans.layout",
+          "kind": "choice",
+          "default": "cards",
+          "options": ["cards", "rows"]
+        }
+      ]
+    }
+  ]
+}

@@ -2,8 +2,8 @@ import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { Shop } from '../api/models';
 import { readProblem } from '../api/problem';
 import { ShopApi } from '../api/shop-api';
-import { applyBrand } from '../brand/brand';
 import { SHOP_CONFIG } from '../config';
+import { Look } from '../design/look';
 import { applyContentSecurityPolicy, contentSecurityPolicy } from '../security/csp';
 import { safeUrl } from '../security/safe-url';
 import { readStored, store } from '../util/storage';
@@ -43,6 +43,7 @@ export class ShopStore {
   private readonly api = inject(ShopApi);
   private readonly config = inject(SHOP_CONFIG);
   private readonly document = inject(DOCUMENT);
+  private readonly look = inject(Look);
   private readonly chosenCurrency = signal(readStored('local', CURRENCY_KEY));
   private reading: Promise<Shop | null> | null = null;
 
@@ -100,7 +101,7 @@ export class ShopStore {
 
       // Before anything of the shop is drawn: from here on the page calls the API and the sign-in only.
       applyContentSecurityPolicy(this.document, contentSecurityPolicy(this.document.baseURI, this.config.apiUrl, shop.signIn.issuer));
-      applyBrand(this.document, shop);
+      this.look.applyBrand(shop);
       store('local', SHAPE_KEY, JSON.stringify(shapeOf(shop)));
       this.state.set({ kind: 'ready', shop });
       return shop;

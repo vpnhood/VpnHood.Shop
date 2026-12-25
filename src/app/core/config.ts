@@ -28,16 +28,53 @@ export function parseShopConfig(value: unknown, base: string): ShopConfig | null
   return { apiUrl: `${url.origin}${url.pathname}`.replace(/\/+$/, ''), shopId: shopId.trim() };
 }
 
-export async function loadShopConfig(): Promise<ShopConfig | null> {
+/**
+ * A preview's configuration, in the place of a shop's: the pages that may frame this one and say what it shows, by
+ * their origins. Only what serves a preview writes it; a shop's own file names no parent, and its host forbids every frame.
+ */
+export interface PreviewConfig {
+  readonly parents: readonly string[];
+}
+
+export function parsePreviewConfig(value: unknown): PreviewConfig | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const preview = (value as Record<string, unknown>)['preview'];
+  if (typeof preview !== 'object' || preview === null) return null;
+  const given = (preview as Record<string, unknown>)['parents'];
+  if (!Array.isArray(given)) return null;
+
+  const parents = given.flatMap((parent: unknown): string[] => {
+    if (typeof parent !== 'string') return [];
+    try {
+      const url = new URL(parent);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? [url.origin] : [];
+    } catch {
+      return [];
+    }
+  });
+  return parents.length > 0 ? { parents } : null;
+}
+
+/** What the file beside the page said: a shop to show, or a preview to be, or neither where it can't be read. */
+export interface StartFile {
+  readonly config: ShopConfig | null;
+  readonly preview: PreviewConfig | null;
+}
+
+export async function loadStartFile(): Promise<StartFile> {
   try {
     const response = await fetch(new URL(CONFIG_FILE, document.baseURI));
     if (!response.ok) throw new Error(`${CONFIG_FILE} answered ${response.status}`);
-    const config = parseShopConfig(await response.json(), document.baseURI);
+    const file: unknown = await response.json();
+    const preview = parsePreviewConfig(file);
+    if (preview) return { config: null, preview };
+
+    const config = parseShopConfig(file, document.baseURI);
     if (!config) throw new Error(`${CONFIG_FILE} needs "apiUrl" and "shopId"`);
-    return config;
+    return { config, preview: null };
   } catch (error) {
     // for whoever hosts the shop: the visitor sees the page that offers "Try again"
     console.error('The shop cannot start without its configuration.', error);
-    return null;
+    return { config: null, preview: null };
   }
 }

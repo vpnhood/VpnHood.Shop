@@ -4,10 +4,12 @@
  * carries the security headers the README names. Plain Node, nothing to install.
  *
  *   npm run build && node tools/serve.mjs        the shop on http://localhost:4310
+ *   PREVIEW_PARENTS=http://localhost:5292 node tools/serve.mjs
+ *                                                the same files as a preview, which only that page may frame
  *
  * It is for a look at the real build and for the browser walk, not for production: put the files on a static host.
  */
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,20 +38,44 @@ export const SECURITY_HEADERS = {
   'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=()',
 };
 
+/**
+ * What a host of a preview sends instead: the pages that may frame it are named, and nobody else may. A preview is no
+ * shop: it shows what the page that frames it says, and nobody buys or signs in there (README.md, "A preview").
+ */
+export function previewHeaders(parents) {
+  const { 'X-Frame-Options': _, ...headers } = SECURITY_HEADERS;
+  return { ...headers, 'Content-Security-Policy': `frame-ancestors ${parents.join(' ')}` };
+}
+
+/**
+ * A shop's design as its page carries it (README.md, "A shop's design"): data that no browser runs, with nothing in it
+ * that could end the block early. A page with it asks for no `shop.design.json`.
+ */
+export const designBlock = (design) =>
+  `<script type="application/json" id="shop-design">${JSON.stringify(design).replace(/</g, '\\u003c')}</script>`;
+
 /** A file the build named by its content can be kept for good; every other one is asked for again each time. */
 const isHashed = (path) => /-[A-Za-z0-9_-]{8}\.(js|css)$/.test(path);
 
 /**
  * Starts the static server.
- * @param {{ port?: number, root?: string }} [options]
+ * @param {{ port?: number, root?: string, preview?: { parents: string[] }, design?: object }} [options] `preview` serves
+ * the files as a preview: its `shop.config.json` names the pages that may frame it, by their origins. `design` is written
+ * into the page, as a service does that keeps its shops' designs.
  */
 export async function startStatic(options = {}) {
   const port = options.port ?? DEFAULT_PORT;
   const root = resolve(options.root ?? fileURLToPath(new URL('../dist', import.meta.url)));
   if (!existsSync(join(root, 'index.html'))) throw new Error(`No build in ${root}: run "npm run build" first.`);
 
+  const headers = options.preview ? previewHeaders(options.preview.parents) : SECURITY_HEADERS;
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+    if (options.preview && path === '/shop.config.json') {
+      res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-cache', ...headers });
+      res.end(JSON.stringify({ preview: options.preview }));
+      return;
+    }
     let file = normalize(join(root, path));
     // never a file from outside the build
     if (!file.startsWith(root + sep) && file !== root) file = root;
@@ -57,7 +83,7 @@ export async function startStatic(options = {}) {
     if (!existsSync(file) || !statSync(file).isFile()) {
       if (extname(path)) {
         // a missing file stays missing: a wrong script must not come back as the page
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
         res.end('Not found');
         return;
       }
@@ -68,9 +94,11 @@ export async function startStatic(options = {}) {
     res.writeHead(status, {
       'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
       'Cache-Control': isHashed(file) ? 'public, max-age=31536000, immutable' : 'no-cache',
-      ...SECURITY_HEADERS,
+      ...headers,
     });
     if (status !== 200 || req.method === 'HEAD') res.end();
+    else if (options.design && file === join(root, 'index.html'))
+      res.end(readFileSync(file, 'utf8').replace('</head>', `  ${designBlock(options.design)}\n  </head>`));
     else createReadStream(file).pipe(res);
   });
 
@@ -92,8 +120,14 @@ export async function startStatic(options = {}) {
 // Run as a program: `node tools/serve.mjs`
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
-    const shop = await startStatic({ port: Number(process.env.PORT ?? DEFAULT_PORT) });
-    console.log(`The built shop is on ${shop.url}`);
+    const parents = (process.env.PREVIEW_PARENTS ?? '').split(/[\s,]+/).filter(Boolean);
+    const shop = await startStatic({
+      port: Number(process.env.PORT ?? DEFAULT_PORT),
+      ...(parents.length > 0 ? { preview: { parents } } : {}),
+    });
+    console.log(
+      parents.length > 0 ? `The built shop is a preview on ${shop.url}, for ${parents.join(', ')}` : `The built shop is on ${shop.url}`,
+    );
   } catch (error) {
     console.error(error.code === 'EADDRINUSE' ? 'The port is in use: is the shop running already?' : error.message);
     process.exit(1);

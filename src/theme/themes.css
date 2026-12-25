@@ -1,0 +1,41 @@
+/*
+ * The ready-made looks. A shop's design picks one (`data-theme` on the page's root); Classic is tokens.css as it
+ * stands, and needs nothing here.
+ *
+ * A look names values alone: the surfaces and colours of each of the two looks (`…-light`, `…-dark`), the lines, the
+ * shadows and the corners. It never says which of light and dark shows: tokens.css decides that, in one place. The
+ * brand's own colours are made to read on whatever surfaces a look has (src/app/core/brand).
+ *
+ * A new look: its block here, its name among the options of "theme.preset" in src/design/schema.json, and its label
+ * in src/design/labels.
+ */
+
+/* Soft: more of the brand in the surfaces, rounder corners, larger and softer shadows, fainter lines */
+:root[data-theme='soft'] {
+  --shop-page-light: #f1f3f9;
+  --shop-soft-light: #e6e9f4;
+  --shop-well-light: #eaedf5;
+  --shop-page-dark: #0e1015;
+  --shop-surface-dark: #191c24;
+  --shop-soft-dark: #2a3040;
+  --shop-well-dark: #0f1116;
+  --shop-shadow-light: 0 2px 6px rgb(20 24 40 / 5%), 0 24px 48px -24px rgb(20 24 40 / 24%);
+  --shop-line-plain-light: #e6e8ee;
+  --shop-line-plain-dark: #252a34;
+  --shop-radius-s: 12px;
+  --shop-radius-m: 16px;
+  --shop-radius-l: 28px;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root[data-theme='soft'] {
+    --shop-page-light: color-mix(in srgb, var(--shop-brand) 9%, #f5f6fa);
+    --shop-soft-light: color-mix(in srgb, var(--shop-brand) 16%, #ffffff);
+    --shop-well-light: color-mix(in srgb, var(--shop-brand) 9%, #eef0f6);
+    --shop-page-dark: color-mix(in srgb, var(--shop-brand) 9%, #0d0f13);
+    --shop-surface-dark: color-mix(in srgb, var(--shop-brand) 10%, #181b22);
+    --shop-soft-dark: color-mix(in srgb, var(--shop-brand) 26%, var(--shop-surface-dark));
+    --shop-well-dark: color-mix(in srgb, var(--shop-brand) 8%, #0f1115);
+    --shop-line: color-mix(in srgb, var(--shop-text) 9%, transparent);
+  }
+}

@@ -13,13 +13,15 @@
  * It buys a code as a customer does (plans, the code WELCOME, sign in, pay, the code shown, My codes), has one renew by
  * itself, as is chosen on the payment page, and stops it, pays once for another and renews it by hand, goes down the
  * unhappy paths, and takes a picture of every page: light and dark, a phone's width and a desktop's, English and Persian
- * (a few test lines, tools/fixtures). Every look at a page also checks that the page is no wider than the screen, that
- * its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log that a step did
- * not ask for fails the walk.
+ * (a few test lines, tools/fixtures). It shows the shop in a design of its own (another look, always light or dark, the
+ * plans as lines) and as a preview in a frame. Every look at a page also checks that the page is no wider than the
+ * screen, that its text reads at 4.5:1, and, in a dark system, that the page is dark. An error in the browser's log that
+ * a step did not ask for fails the walk.
  *
  * It needs Playwright's own Chromium once: npx playwright install chromium
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -166,7 +168,8 @@ async function open({ size = PHONE, scheme = 'light', language = 'en', folder = 
   await context.route('**/dictionary/fa.json', (route) => route.fulfill({ contentType: 'application/json', body: PERSIAN_WORDS }));
 
   const page = await context.newPage();
-  const visit = { context, page, scheme, folder, log: [], elsewhere: new Set() };
+  // `shows` is the look the page is to have: the system's, unless a step sets the one that its shop keeps to
+  const visit = { context, page, scheme, shows: scheme, folder, log: [], elsewhere: new Set() };
   const origins = [new URL(shopUrl).origin, new URL(mock.url).origin];
   page.on('console', (message) => {
     if (message.type() === 'error') visit.log.push(`${message.text()} (${message.location().url})`);
@@ -222,10 +225,10 @@ async function look(visit, name) {
   const path = withPictures && name ? join(out, visit.folder, `${name}.png`) : undefined;
   if (path) mkdirSync(join(out, visit.folder), { recursive: true });
   const picture = await page.screenshot({ fullPage: true, animations: 'disabled', path });
-  if (visit.scheme === 'dark') {
-    const bright = brightShare(picture);
-    check(bright < 0.25, `${where}: ${(bright * 100).toFixed(0)}% of the page is bright in a dark system`);
-  }
+  const bright = brightShare(picture);
+  if (visit.shows === 'dark') check(bright < 0.25, `${where}: ${(bright * 100).toFixed(0)}% of the page is bright, where it is to be dark`);
+  else if (visit.shows !== visit.scheme)
+    check(bright > 0.5, `${where}: only ${(bright * 100).toFixed(0)}% of the page is bright, where it is to be light`);
 }
 
 /**
@@ -1677,6 +1680,353 @@ async function anotherBrand() {
   }
 }
 
+// --- a shop's design ---------------------------------------------------------------------------------------------------
+
+/** Serves a design in the place of the build's empty one, as a host of the shop's would. */
+const withDesign = (context, settings) => context.route('**/shop.design.json', (route) => route.fulfill({ json: { format: 1, settings } }));
+
+const rootAttribute = (page, name) => page.evaluate((attribute) => document.documentElement.getAttribute(attribute), name);
+const rootToken = (page, name) => page.evaluate((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim(), name);
+
+/** The dark look is written twice in tokens.css, for the system's and for a shop that keeps to it: the same lines. */
+function darkLookIsOne() {
+  const tokens = readFileSync(here('../src/theme/tokens.css'), 'utf8');
+  const bySystem = /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-mode='light'\]\) \{([^}]*)\}/.exec(tokens)?.[1];
+  const byShop = /\n:root\[data-mode='dark'\] \{([^}]*--shop-page:[^}]*)\}/.exec(tokens)?.[1];
+  const lines = (block) =>
+    (block ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  check(lines(bySystem).length > 10, "tokens.css has the dark look for a visitor's system");
+  check(
+    JSON.stringify(lines(bySystem)) === JSON.stringify(lines(byShop)),
+    'The two blocks of the dark look in tokens.css are the same lines',
+  );
+}
+
+async function designedLooks() {
+  darkLookIsOne();
+
+  // another ready-made look, in both systems: its own surfaces and corners, the brand's colour still readable on them
+  for (const scheme of ['light', 'dark']) {
+    const visit = await open({ scheme, folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.preset': 'soft' });
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await rootAttribute(page, 'data-theme')) === 'soft', "The look is on the page's root, where the styles read it");
+    check((await rootToken(page, '--shop-radius-l')) === '28px', 'The look has its own corners');
+    await look(visit, `soft-plans-${scheme}`);
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+    await page.locator('.pay__button').waitFor();
+    await look(visit, `soft-checkout-${scheme}`);
+    await close(visit);
+  }
+
+  // a shop that keeps to one look, in a system of the other
+  for (const [mode, scheme] of [
+    ['dark', 'light'],
+    ['light', 'dark'],
+  ]) {
+    const visit = await open({ scheme, folder: 'design' });
+    visit.shows = mode;
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.mode': mode });
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await rootAttribute(page, 'data-mode')) === mode, `The shop is always ${mode}`);
+    const bars = await page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => meta.content));
+    check(bars.length === 2 && bars[0] === bars[1], `The browser's bars take the one look's colour in either system: ${bars.join(', ')}`);
+    await look(visit, `always-${mode}-plans`);
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+    await page.locator('.pay__button').waitFor();
+    await look(visit, `always-${mode}-checkout`);
+    await close(visit);
+  }
+
+  // an icon for dark pages shows where the shop is always dark, and the tab's keeps to the system, as the tab strip does
+  mock.set('icon', 'two');
+  {
+    const visit = await open({ scheme: 'light' });
+    visit.shows = 'dark';
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.mode': 'dark' });
+    await page.goto(shopUrl);
+    await plans(page);
+    const mark = page.locator('.brand-mark__image');
+    await pictureLoads(mark);
+    check(
+      (await mark.evaluate((image) => image.currentSrc)).includes('/icons/dark'),
+      'A shop that is always dark shows its icon for dark pages',
+    );
+    const tab = await page.evaluate(() => document.querySelector('link[rel="icon"]')?.getAttribute('href') ?? '');
+    check(tab.includes('/icons/light'), `The tab's icon goes by the system, which is light: ${tab}`);
+    await close(visit);
+  }
+
+  // what a later build's design holds, and what is no design at all: the default look, and a shop that sells
+  for (const body of [
+    JSON.stringify({ format: 9, settings: { 'theme.preset': 'neon', 'theme.mode': 7, 'plans.columns': 3 } }),
+    'no design',
+    '[]',
+  ]) {
+    const visit = await open();
+    const { page } = visit;
+    await visit.context.route('**/shop.design.json', (route) => route.fulfill({ contentType: 'application/json', body }));
+    await page.goto(shopUrl);
+    await plans(page);
+    check(
+      (await rootAttribute(page, 'data-theme')) === null && (await rootAttribute(page, 'data-mode')) === null,
+      'The default look stands',
+    );
+    await close(visit);
+  }
+
+  // a design that does not come: the shop waits three seconds for it, and then shows in the default look
+  {
+    const visit = await open();
+    const { page } = visit;
+    await visit.context.route('**/shop.design.json', () => undefined);
+    const started = Date.now();
+    await page.goto(shopUrl);
+    await plans(page);
+    check(Date.now() - started < 6000, 'A design that does not come keeps nobody from the plans');
+    await close(visit);
+  }
+
+  // a page that carries its design, as one that a service wrote for its shop: no file is asked for
+  const carrying = await startStatic({
+    port: Number(new URL(shopUrl).port) + 8,
+    design: { format: 1, settings: { 'theme.preset': 'soft' }, note: '</script><script>window.__ran = true</script>' },
+  });
+  try {
+    const visit = await open();
+    const { page } = visit;
+    let asked = false;
+    await visit.context.route('**/shop.design.json', (route) => {
+      asked = true;
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(carrying.url);
+    await plans(page);
+    check((await rootAttribute(page, 'data-theme')) === 'soft', 'The design in the page itself is the one that shows');
+    check(!asked, 'A page that carries its design asks for no file');
+    check((await page.evaluate(() => window.__ran)) === undefined, 'Nothing in a design runs');
+    await close(visit, { elsewhere: [new RegExp(`^${carrying.url}/`)] });
+  } finally {
+    await carrying.close();
+  }
+}
+
+/** A shop with many products, as lines: each leads to its own page, or straight to the checkout. */
+async function plansAsRows() {
+  const more = (id, name, description, terms) => ({
+    productId: `01a28bb9-d0a1-7c11-9a01-3f5b8e2c4${id}0`,
+    name,
+    nameTranslations: {},
+    description,
+    descriptionTranslations: {},
+    terms: terms.map(([months, usd], index) => ({
+      termId: `01a28bb9-d0a1-7c11-9a01-3f5b8e2c4${id}${index + 1}`,
+      months,
+      isFeatured: false,
+      list: { USD: usd, EUR: Math.round(usd * 92) / 100 },
+    })),
+  });
+  const longList = () =>
+    mock.shop.products.push(
+      more('e3', 'Travel', 'One month on up to 3 devices.', [[1, 4]]),
+      more('e4', 'Streaming', 'The locations that streaming works best from.', [
+        [1, 6],
+        [6, 30],
+        [12, 54],
+      ]),
+      more('e5', 'Team 25', 'One code for a team of up to 25 devices.', [
+        [1, 19],
+        [12, 180],
+      ]),
+      more('e6', 'Router', 'One router, and every device behind it.', [
+        [12, 60],
+        [24, 99],
+      ]),
+    );
+
+  longList();
+  const visit = await open({ folder: 'design' });
+  const { page } = visit;
+  await withDesign(visit.context, { 'plans.layout': 'rows' });
+  await page.goto(shopUrl);
+  await page.locator('.row__action').first().waitFor();
+  check((await page.locator('.row').count()) === 6, 'Every product is a line');
+  check((await page.locator('.term').count()) === 0, 'No cards beside the lines');
+  const premium = page.locator('.row', { hasText: 'Premium' }).first();
+  check(
+    (await premium.locator('.row__lead').innerText()) === 'From $5.00',
+    "A line says the least that one of the product's lengths costs",
+  );
+  check((await premium.locator('.row__detail').innerText()) === '1 month', 'and the length that this is the price of');
+  const travel = page.locator('.row', { hasText: 'Travel' });
+  check((await travel.locator('.row__lead').innerText()) === '$4.00', 'A product of one length says its price, with no "from"');
+  await look(visit, 'rows-plans');
+
+  // a line leads to the product's own page: its lengths as cards, and the way back
+  await premium.locator('.row__action').click();
+  await page.waitForURL(/\/products\//);
+  await plans(page);
+  check((await text(page, '.plans__title')) === 'Premium', "A product's page is under its name");
+  check((await page.locator('.term').count()) === 3, 'with its lengths as cards');
+  await look(visit, 'rows-product');
+  await page.locator('.plans__back a').click();
+  await page.locator('.row__action').first().waitFor();
+
+  // a product of one length leads straight to the checkout
+  await travel.locator('.row__action').click();
+  await page.waitForURL(/\/checkout\//);
+  await page.locator('.pay__button').waitFor();
+  check((await text(page, '.summary__product')) === 'Travel', 'A product of one length goes straight to its checkout');
+
+  // a product that the shop does not sell: an old link
+  await page.goto(`${shopUrl}/products/01a28bb9-d0a1-7c11-9a01-3f5b8e2c4fff`);
+  await page.locator('.status__title').waitFor();
+  check((await page.locator('.term, .row').count()) === 0, 'A product that is not there has no plans: the page says that it leads nowhere');
+  await close(visit);
+
+  // the lines at a desktop's width, dark, and in Persian
+  for (const variant of [
+    { size: DESKTOP, scheme: 'dark', folder: 'design', name: 'rows-desktop-dark' },
+    { size: PHONE, scheme: 'light', language: 'fa', folder: 'design', name: 'rows-phone-fa' },
+  ]) {
+    const { name, ...options } = variant;
+    const other = await open(options);
+    await withDesign(other.context, { 'plans.layout': 'rows', 'theme.preset': 'soft' });
+    await other.page.goto(shopUrl);
+    await other.page.locator('.row__action').first().waitFor();
+    await look(other, name);
+    await close(other);
+  }
+}
+
+/** A preview: the same files at an address that one page may frame, which says what it shows. Nothing reaches a service. */
+async function previewInAFrame() {
+  // The page that frames the preview, at an address of its own: a browser lets a page that it was only handed, with no
+  // server behind it, call nothing on this machine. "/framed" tries to frame the shop itself.
+  const port = Number(new URL(shopUrl).port);
+  const designer = createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(
+      req.url === '/framed'
+        ? `<!doctype html><title>Framed</title><iframe id="shop" src="${shopUrl}/"></iframe>`
+        : '<!doctype html><title>Designer</title><body style="margin:0"><iframe id="shop" title="Shop" style="width:420px;height:780px;border:0"></iframe>',
+    );
+  });
+  await new Promise((done, fail) => designer.once('error', fail).listen(port + 9, done));
+  const parent = `http://localhost:${port + 9}`;
+  const preview = await startStatic({ port: port + 7, preview: { parents: [parent] } });
+  const context = await browser.newContext({ viewport: DESKTOP, colorScheme: 'light' });
+  context.setDefaultTimeout(15_000);
+  const page = await context.newPage();
+  const log = [];
+  const asked = new Set();
+  page.on('console', (message) => {
+    if (message.type() === 'error') log.push(`${message.text()} (${message.location().url})`);
+  });
+  page.on('pageerror', (error) => log.push(`uncaught: ${error.message}`));
+  page.on('request', (request) => asked.add(new URL(request.url()).origin));
+  try {
+    await page.goto(`${parent}/designer`);
+    const tell = (message) =>
+      page.evaluate(
+        ([to, data]) => document.querySelector('#shop').contentWindow.postMessage({ channel: 'shop-preview', ...data }, to),
+        [preview.url, message],
+      );
+
+    // the preview says that it is there, with nothing in it; then it is told what to show
+    const ready = page.evaluate(
+      () =>
+        new Promise((done, fail) => {
+          addEventListener('message', (event) => done({ origin: event.origin, data: event.data }), { once: true });
+          setTimeout(() => fail(new Error('The preview never said that it is there')), 10_000);
+        }),
+    );
+    await page.evaluate((address) => (document.querySelector('#shop').src = address), `${preview.url}/`);
+    const said = await ready;
+    check(
+      said.origin === preview.url && said.data.type === 'ready' && said.data.format === 1,
+      `The preview says that it is there: ${JSON.stringify(said)}`,
+    );
+
+    const shop = await (await fetch(`${mock.url}/api/shops/${mock.shop.shopId}`)).json();
+    await tell({ type: 'open', shop, sample: 'three', design: { format: 1, settings: { 'theme.preset': 'soft' } }, language: 'en' });
+    const frame = page.frameLocator('#shop');
+    await frame.locator('a.term__action').first().waitFor();
+    check((await frame.locator('.brand__name').innerText()) === 'Falcon VPN', "The preview shows the shop's own name");
+    check((await frame.locator('.product').count()) === 3, 'with the products of the sample that was named');
+    check((await frame.locator('html').getAttribute('data-theme')) === 'soft', 'in the design that it was given');
+
+    // another design, at once and with nothing loaded anew
+    await tell({ type: 'design', design: { format: 1, settings: { 'plans.layout': 'rows', 'theme.mode': 'dark' } } });
+    await frame.locator('.row__action').first().waitFor();
+    check((await frame.locator('.row').count()) === 3, 'A new design shows at once: the plans as lines');
+    check((await frame.locator('html').getAttribute('data-theme')) === null, 'and what the new design no longer names is gone');
+    check((await frame.locator('html').getAttribute('data-mode')) === 'dark', 'A preview shows a shop that is always dark');
+
+    // another catalogue, another language, another page
+    await tell({ type: 'shop', shop, sample: 'twelve' });
+    await frame.locator('.row').nth(11).waitFor();
+    await tell({ type: 'language', language: 'fa' });
+    await frame.locator('html[dir="rtl"]').waitFor();
+    await tell({ type: 'language', language: 'en' });
+    await frame.locator('html[dir="ltr"]').waitFor();
+    await tell({ type: 'page', page: 'checkout' });
+    await frame.locator('.pay__button').waitFor();
+    check((await frame.locator('.summary__product').innerText()) === 'Basic', "The checkout of the shop's first product and length");
+
+    // nobody signs in or pays at a preview: the page says so, and stays
+    await frame.locator('.pay__button').click();
+    await frame.locator('.app-notice').waitFor();
+    check(
+      (await frame.locator('.app-notice').innerText()).includes('This is a preview'),
+      'A step that would leave the preview says that it is one',
+    );
+    check((await frame.locator('.pay__button').count()) === 1, 'and the page stays');
+
+    // the shop's own products, as the page that frames it handed them over
+    await tell({ type: 'shop', shop });
+    await tell({ type: 'page', page: 'plans' });
+    await frame.locator('.row').first().waitFor();
+    check((await frame.locator('.row').count()) === 2, "The shop's own products show where no sample is named");
+
+    // nothing was asked of anybody but the preview's own files, and the page that frames it
+    const others = [...asked].filter((origin) => origin !== preview.url && origin !== parent);
+    check(others.length === 0, `A preview calls nobody: ${others.join(', ')}`);
+    check(log.length === 0, `The browser's log has an error:\n${log.join('\n')}`);
+
+    // a preview's address by itself, with nobody to say what it shows: there is no shop there
+    const alone = await context.newPage();
+    await alone.goto(preview.url);
+    await alone.locator('.status__title').waitFor();
+    await alone.close();
+
+    // and the shop itself is framed by nobody
+    const framed = await context.newPage();
+    await framed.goto(`${parent}/framed`);
+    await sleep(1000);
+    const shown = await framed
+      .frameLocator('#shop')
+      .locator('.brand__name')
+      .count()
+      .catch(() => 0);
+    check(shown === 0, 'The shop itself shows in no frame');
+    await framed.close();
+  } finally {
+    await context.close();
+    await preview.close();
+    await new Promise((done) => designer.close(done));
+    designer.closeAllConnections();
+  }
+}
+
 async function securityPolicy() {
   const visit = await open();
   const { page } = visit;
@@ -1986,6 +2336,13 @@ try {
   await step("the shop's app: a card for each device, the visitor's own first; a command copied; an app elsewhere, or none", appsPage);
   await step('support: a question with files, its number, the answer and its sign, closed and written on again', supportPages);
   await step('another brand: a pale colour, a broken icon, one product, one currency', anotherBrand);
+  await step(
+    "a shop's design: another look, a shop that keeps to light or to dark, a design that can't be read, one in the page itself",
+    designedLooks,
+  );
+  await step("the plans as lines: a product's own page, one length straight to the checkout, a product that is gone", plansAsRows);
+  if (!overDevServer)
+    await step('a preview: framed by the one page that may, shown what that page says, and calling nobody', previewInAFrame);
   await step("the security policy: only the page's own files, the API and the sign-in", securityPolicy);
   if (!overDevServer) await step('dark in a dark system and light in a light one, from the first frame', rightLookFromTheFirstFrame);
 

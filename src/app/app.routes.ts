@@ -10,6 +10,8 @@ import { PlansPage } from './pages/plans/plans-page';
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', component: PlansPage },
+  // one product's own page, with its lengths: where a row of a long list leads
+  { path: 'products/:product', component: PlansPage },
   {
     path: 'download',
     title: pageTitle('title.download'),

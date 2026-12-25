@@ -3,6 +3,8 @@
  * Content-Security-Policy allows no inline style, and a shop restyles itself in src/theme alone.
  */
 @import './theme/tokens.css';
+/* the ready-made looks, each over the tokens */
+@import './theme/themes.css';
 @import './styles/base.css';
 @import './styles/controls.css';
 @import './styles/pages.css';

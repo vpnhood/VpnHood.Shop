@@ -1,4 +1,4 @@
-import { parseShopConfig } from './config';
+import { parsePreviewConfig, parseShopConfig } from './config';
 
 const PAGE = 'https://shop.example.com/';
 
@@ -34,5 +34,29 @@ describe('parseShopConfig', () => {
   it('takes a web address only', () => {
     expect(parseShopConfig({ apiUrl: 'javascript:alert(1)', shopId: 'a' }, PAGE)).toBeNull();
     expect(parseShopConfig({ apiUrl: 'ftp://example.com', shopId: 'a' }, PAGE)).toBeNull();
+  });
+});
+
+describe('parsePreviewConfig', () => {
+  it('names the pages that may frame a preview, by their origins', () => {
+    expect(parsePreviewConfig({ preview: { parents: ['https://console.example.com/design?x=1', 'http://localhost:5292'] } })).toEqual({
+      parents: ['https://console.example.com', 'http://localhost:5292'],
+    });
+  });
+
+  it("is none for a shop's own file, and for one that names nobody who could frame it", () => {
+    for (const file of [
+      null,
+      'text',
+      {},
+      { apiUrl: 'https://api.example.com', shopId: 'a' },
+      { preview: true },
+      { preview: {} },
+      { preview: { parents: 'https://console.example.com' } },
+      { preview: { parents: [] } },
+      { preview: { parents: [7, '*', 'javascript:alert(1)', 'console.example.com'] } },
+    ]) {
+      expect(parsePreviewConfig(file)).toBeNull();
+    }
   });
 });

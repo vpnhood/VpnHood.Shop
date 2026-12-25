@@ -182,7 +182,7 @@
   flex: none;
   inline-size: 32px;
   block-size: 32px;
-  border-radius: 9px;
+  border-radius: calc(var(--shop-radius-m) - 3px);
 }
 
 /* the seller's own picture as it is: a clear one takes no corners of ours */

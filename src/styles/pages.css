@@ -197,6 +197,80 @@
   }
 }
 
+/*
+ * The plans as lines, for a shop with many products (the design's "plans.layout"): a product's name and words, where its
+ * prices begin, and the way on. One under the other on a phone, side by side where there is room.
+ */
+.rows {
+  display: grid;
+  gap: var(--shop-space-3);
+  max-inline-size: 840px;
+  margin-inline: auto;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--shop-space-3);
+  padding: var(--shop-space-4) var(--shop-space-5);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-l);
+  background: var(--shop-surface);
+  box-shadow: var(--shop-shadow);
+}
+
+.row__name {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.row__about {
+  margin-block-start: var(--shop-space-1);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.row__lead {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.row__detail {
+  color: var(--shop-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.row__promo {
+  margin-block-start: var(--shop-space-2);
+}
+
+/* a product's own page leads back to all of them */
+.plans__back {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--shop-space-5);
+}
+
+@media (min-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--shop-space-5);
+  }
+
+  .row__price {
+    text-align: end;
+  }
+
+  .row__action {
+    min-inline-size: 128px;
+  }
+}
+
 /* --- the app ------------------------------------------------------------------------------------------------------- */
 
 .download__head {
@@ -212,7 +286,7 @@
   inline-size: 88px;
   block-size: 88px;
   margin-block-end: var(--shop-space-3);
-  border-radius: 22px;
+  border-radius: calc(var(--shop-radius-l) + 2px);
   font-size: 2.75rem;
 }
 
@@ -811,6 +885,22 @@ a.order-row:focus-visible {
 
 .product__note-skeleton {
   inline-size: min(100%, 320px);
+}
+
+.row__name-skeleton {
+  inline-size: 140px;
+}
+
+.row__about-skeleton {
+  inline-size: min(100%, 260px);
+}
+
+.row__lead-skeleton {
+  inline-size: 150px;
+}
+
+.row__detail-skeleton {
+  inline-size: 120px;
 }
 
 .download__title-skeleton {

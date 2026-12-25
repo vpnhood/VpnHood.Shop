@@ -1,4 +1,4 @@
-import { Shop, Term, TermPrice } from '../../core/api/models';
+import { Product, Shop, Term, TermPrice } from '../../core/api/models';
 import { strikePrice } from '../../core/format/format';
 import { renewalTerms } from '../../core/format/renewal';
 import { I18n } from '../../core/i18n/i18n';
@@ -31,9 +31,38 @@ export interface ProductView {
   readonly payOnce: boolean;
 }
 
+/** A product as one line of a long list: its name, and where its prices begin. */
+export interface RowView {
+  readonly productId: string;
+  readonly name: string;
+  readonly description: string | null;
+  /** The length that costs the least. */
+  readonly termId: string;
+  /** Whether that is the only length it is sold for: its line then leads straight to the checkout. */
+  readonly single: boolean;
+  /** "From $5.00", or the price itself for a product of one length. */
+  readonly lead: string;
+  /** The length that the lead is the price of: "1 month". */
+  readonly detail: string;
+  /** The promotion's own words, where that length has one. */
+  readonly promotion: string | null;
+  /** What that length costs once an offer is over; null where the price stays, or nothing renews. */
+  readonly after: string | null;
+  /** Its codes never renew by themselves. */
+  readonly payOnce: boolean;
+}
+
 interface Priced {
   readonly term: Term;
   readonly price: TermPrice;
+}
+
+/** A product's terms that have a price in the currency, each with that price. */
+function pricedTerms(product: Product, currency: string): Priced[] {
+  return product.terms.flatMap((term): Priced[] => {
+    const price = term.prices.find((p) => p.currency === currency);
+    return price ? [{ term, price }] : [];
+  });
 }
 
 /**
@@ -49,10 +78,7 @@ export function plansOf(
   const products: ProductView[] = [];
   for (const product of shop.products) {
     if (productId && product.productId !== productId) continue;
-    const priced = product.terms.flatMap((term): Priced[] => {
-      const price = term.prices.find((p) => p.currency === currency);
-      return price ? [{ term, price }] : [];
-    });
+    const priced = pricedTerms(product, currency);
     if (priced.length === 0) continue;
 
     const anyFeatured = priced.some(({ term }) => term.isFeatured);
@@ -78,6 +104,37 @@ export function plansOf(
     });
   }
   return products;
+}
+
+/**
+ * The products as lines, for a shop with many: each with the least that one of its lengths costs, and that length. No
+ * price a month here: an offer's free months are in a price a month and not in a term's length, so the two side by side
+ * would not add up. A product without a price in the currency is left out.
+ */
+export function rowsOf(shop: Shop, currency: string, i18n: Pick<I18n, 'money' | 'months' | 'number' | 'pick' | 't'>): RowView[] {
+  const rows: RowView[] = [];
+  for (const product of shop.products) {
+    const [first, ...others] = pricedTerms(product, currency);
+    if (!first) continue;
+
+    // the first of two that cost the same: the shorter one, as the terms come by their length
+    const least = others.reduce((best, next) => (next.price.price < best.price.price ? next : best), first);
+    const single = others.length === 0;
+    const price = i18n.money(least.price.price, currency);
+    rows.push({
+      productId: product.productId,
+      name: i18n.pick(product.name, product.nameTranslations),
+      description: product.description ? i18n.pick(product.description, product.descriptionTranslations) : null,
+      termId: least.term.termId,
+      single,
+      lead: single ? price : i18n.t('plans.from', { price }),
+      detail: i18n.months(least.term.months),
+      promotion: least.price.promotionLabel ? i18n.pick(least.price.promotionLabel, least.price.promotionLabelTranslations) : null,
+      after: product.canAutoRenew ? afterOf(least.term, least.price, i18n) : null,
+      payOnce: !product.canAutoRenew,
+    });
+  }
+  return rows;
 }
 
 /** What each term costs once an offer is over. */

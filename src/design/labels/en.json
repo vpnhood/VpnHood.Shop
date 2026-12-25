@@ -1,0 +1,17 @@
+{
+  "group.theme": "Theme",
+  "theme.preset": "Look",
+  "theme.preset.help": "A ready-made look: the page's surfaces, lines, shadows and corners. Your brand's colour goes with each.",
+  "theme.preset.classic": "Classic",
+  "theme.preset.soft": "Soft",
+  "theme.mode": "Light or dark",
+  "theme.mode.help": "Most shops follow their visitor's device.",
+  "theme.mode.auto": "As the visitor's device",
+  "theme.mode.light": "Always light",
+  "theme.mode.dark": "Always dark",
+  "group.plans": "Plans",
+  "plans.layout": "Layout",
+  "plans.layout.help": "Cards suit a few products. Rows suit a long list: each product is a line, and its lengths are on its own page.",
+  "plans.layout.cards": "Cards",
+  "plans.layout.rows": "Rows"
+}

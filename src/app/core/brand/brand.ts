@@ -1,28 +1,67 @@
 import { Shop } from '../api/models';
 import { safeUrl } from '../security/safe-url';
-import { DEFAULT_BRAND, Rgb, Surfaces, brandPalette, brandProperties, defaultSurfaces, parseHexColor, toHex } from './brand-color';
+import {
+  BrandPalette,
+  DEFAULT_BRAND,
+  Rgb,
+  Surfaces,
+  brandPalette,
+  brandProperties,
+  defaultSurfaces,
+  parseHexColor,
+  toHex,
+} from './brand-color';
 
-/** Gives the page the shop's brand: its colour through the whole look, and its mark on the browser's tab. */
-export function applyBrand(document: Document, shop: Pick<Shop, 'name' | 'color' | 'iconUrl' | 'darkIconUrl'>): void {
+/** The brand's colours as the page has them: its readable forms, and the surfaces they were made to read on. */
+export interface BrandColors {
+  readonly palette: BrandPalette;
+  readonly surfaces: { readonly light: Surfaces; readonly dark: Surfaces };
+}
+
+/** Which look the shop keeps to: the visitor's own, or one of the two for everybody. */
+export type LookMode = 'auto' | 'light' | 'dark';
+
+/**
+ * Gives the page the brand's colour through the whole look. The surfaces are measured on the page as it is, so this
+ * runs after the shop's design is on the page, and again when the design changes.
+ */
+export function applyBrandColors(document: Document, color: string | null | undefined): BrandColors {
   const root = document.documentElement;
 
   // The colour itself first: the surfaces measured next are mixed from it. A shop without one takes the theme's.
-  const own = parseHexColor(shop.color);
+  const own = parseHexColor(color);
   if (own) root.style.setProperty('--shop-brand', toHex(own));
   else root.style.removeProperty('--shop-brand');
   const brand = own ?? measure(document, ['--shop-brand'])[0] ?? (parseHexColor(DEFAULT_BRAND) as Rgb);
   const surfaces = measureSurfaces(document, brand);
   const palette = brandPalette(brand, surfaces);
   for (const [name, value] of Object.entries(brandProperties(palette))) root.style.setProperty(name, value);
+  return { palette, surfaces };
+}
 
-  // the browser's own bars take the page's colour, in both looks
-  setThemeColor(document, 'light', toHex(surfaces.light.page));
-  setThemeColor(document, 'dark', toHex(surfaces.dark.page));
+/**
+ * The browser's own bars take the page's colour: in both looks where the shop follows its visitor's system, and in the
+ * one look that a shop keeps to.
+ */
+export function applyBarColors(document: Document, surfaces: BrandColors['surfaces'], mode: LookMode): void {
+  setThemeColor(document, 'light', toHex((mode === 'dark' ? surfaces.dark : surfaces.light).page));
+  setThemeColor(document, 'dark', toHex((mode === 'light' ? surfaces.light : surfaces.dark).page));
+}
 
+/**
+ * Puts the brand's mark on the browser's tab and on a phone's home screen. `isDark` is the look of what stands around
+ * the mark there: the browser's own tab strip, which follows the visitor's system.
+ */
+export function applyBrandMark(
+  document: Document,
+  shop: Pick<Shop, 'name' | 'iconUrl' | 'darkIconUrl'>,
+  palette: BrandPalette,
+  isDark: boolean,
+): void {
   const icon = iconAddress(document, shop.iconUrl, true);
   const darkIcon = iconAddress(document, shop.darkIconUrl, true);
   const letter = letterIcon(initialOf(shop.name), palette.light.fill, palette.light.onFill);
-  watchDarkLook(document, (isDark) => setLink(document, 'icon', (isDark ? darkIcon : null) ?? icon ?? letter));
+  setLink(document, 'icon', (isDark ? darkIcon : null) ?? icon ?? letter);
 
   // for a phone's home screen, which asks for a large one
   const large = iconAddress(document, shop.iconUrl, false);
@@ -31,6 +70,8 @@ export function applyBrand(document: Document, shop: Pick<Shop, 'name' | 'color'
 
 /** Where the page gets an icon of the shop's: the whole one, or the small copy for a bar or a tab. Null for a shop without one. */
 export function iconAddress(document: Document, address: string | null | undefined, isSmall: boolean): string | null {
+  // a picture handed over as data, as a preview is given its shop's icon: no address to ask, and nothing a browser runs
+  if (address && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(address)) return address;
   const safe = safeUrl(address, document.baseURI);
   if (safe === null || !isSmall) return safe;
   const small = new URL(safe);
@@ -129,13 +170,6 @@ function setLink(document: Document, rel: 'icon' | 'apple-touch-icon', address: 
     document.head.append(link);
   }
   link.href = address;
-}
-
-/** Tells whether the visitor's system is dark, now and each time that changes. */
-function watchDarkLook(document: Document, tell: (isDark: boolean) => void): void {
-  const query = document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
-  tell(query?.matches ?? false);
-  query?.addEventListener('change', (event) => tell(event.matches));
 }
 
 /** The mark of a shop without an icon, for the browser's tab: its first letter on its colour. */

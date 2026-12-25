@@ -5,6 +5,8 @@ import { Customer } from '../api/models';
 import { readProblem } from '../api/problem';
 import { ShopApi } from '../api/shop-api';
 import { I18n } from '../i18n/i18n';
+import { Notice } from '../notice';
+import { SHOP_PREVIEW } from '../preview/preview-link';
 import { safeReturnPath } from '../security/safe-url';
 import { ShopStore } from '../shop/shop-store';
 import { readStored, store } from '../util/storage';
@@ -49,6 +51,8 @@ export class AuthService {
   private readonly i18n = inject(I18n);
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
+  private readonly preview = inject(SHOP_PREVIEW);
+  private readonly notice = inject(Notice);
 
   private library: Promise<typeof import('oidc-client-ts')> | null = null;
   private managing: Promise<UserManager> | null = null;
@@ -76,6 +80,11 @@ export class AuthService {
    * The promise ends only if the visitor comes back without having signed in.
    */
   async signIn(options: { returnTo?: string; replace?: boolean } = {}): Promise<void> {
+    // nobody signs in at a preview: the page says so, and stays
+    if (this.preview) {
+      this.notice.note.set('preview.no_step');
+      return;
+    }
     const manager = await this.manager();
     const here = this.location.path(true) || '/';
     await manager.signinRedirect({
@@ -166,6 +175,7 @@ export class AuthService {
    * service's own description are fetched ahead, so the button answers at once.
    */
   warmUp(): void {
+    if (this.preview) return;
     this.manager()
       .then((manager) => manager.metadataService.getMetadata())
       .catch(() => undefined);
