@@ -67,6 +67,7 @@ whatever SHOP does, a shop's own pages can do too.
               "currency": "USD",
               "listPrice": 5.00,
               "price": 4.00,
+              "months": 1,
               "monthlyPrice": 4.00,
               "steps": [ { "price": 4.00, "termCount": 1 }, { "price": 5.00, "termCount": null } ],
               "promotionLabel": "Launch: 20% off",
@@ -105,7 +106,9 @@ whatever SHOP does, a shop's own pages can do too.
   `price` is what a new customer pays without a code; `listPrice` the price before a promotion; `promotionLabel` the
   promotion's own words, null without one; `priorPrice` is set when the price is a reduction announced to everyone: the
   lowest price of the 30 days before it, which the reduction is shown against.
-- `months`: how long the code works. A product is sold for each length once.
+- `months`: how long the code works. A product is sold for each length once. A price has `months` of its own: how long the
+  code works for that price, the term's months and those a promotion adds. `monthlyPrice` is `price` over them, so a page
+  that leads with a price a month says them with it.
 - `canAutoRenew`: whether a code of the product may renew by itself. The shop's page doesn't ask for it: the customer chooses
   on the payment page. "Recurring Payment" charges them again before each term ends, until they cancel; "One-Time Payment"
   is paid once, and the code ends with its term. Where no payment method can be kept, the payment page has the one payment
@@ -127,11 +130,16 @@ whatever SHOP does, a shop's own pages can do too.
   "currency": "USD", "listPrice": 5.00, "price": 4.00, "months": 1, "monthlyPrice": 4.00, "canAutoRenew": true,
   "steps": [ { "price": 4.00, "termCount": 1 }, { "price": 5.00, "termCount": null } ],
   "promotionId": "01a2...", "promotionLabel": "Launch: 20% off", "promotionLabelTranslations": {},
-  "codeOutcome": "Applied", "priorPrice": null
+  "codeOutcome": "Applied", "codeSaving": 1.00, "codeMonths": 0, "priorPrice": null
 }
 ```
 
 `months` is how long the first payment's term is: the term's own months, and those an offer adds to it.
+
+`codeSaving` and `codeMonths` are what an applied code changed: how much less is paid, and how many months more the code
+works, than without it. An offer for everyone may give a part of what the code gives, so neither is the code's whole
+reduction, and a code that lowers the price where such an offer added months has fewer months. Both are null when no code is
+applied.
 
 `codeOutcome` is null when no code was sent, else one of `Applied`, `Unknown`, `NotStarted`, `Ended`, `UsedUp`,
 `NotForThisPurchase`, `NotForThisBuyer`, `NotBetter`. A code that is not applied changes nothing else in the answer. A

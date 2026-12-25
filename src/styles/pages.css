@@ -579,6 +579,13 @@
   text-align: end;
 }
 
+/* what an applied code changed: the money less, the months more */
+.totals__row--code .totals__value {
+  color: var(--shop-success);
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
 .totals__row--total .totals__label {
   color: var(--shop-text);
   font-weight: 700;

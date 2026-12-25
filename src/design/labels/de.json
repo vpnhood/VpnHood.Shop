@@ -35,7 +35,7 @@
   "plans.saving.none": "Nicht anzeigen",
   "plans.saving.percent": "In Prozent",
   "plans.badge": "Text der besten Wahl",
-  "plans.badge.help": "Was der Shop auf die Laufzeit schreibt, die Sie als beste Wahl markiert haben.",
+  "plans.badge.help": "Was der Shop auf die Laufzeit schreibt, die Sie als beste Wahl markiert haben. „Bestes Angebot“ steht nur dort, wo keine andere Laufzeit pro Monat weniger kostet: Auf einer anderen schreibt der Shop „Empfohlen“.",
   "plans.badge.best_value": "Bestes Angebot",
   "plans.badge.recommended": "Empfohlen",
   "plans.badge.none": "Kein Text",

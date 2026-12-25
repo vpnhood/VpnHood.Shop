@@ -88,8 +88,10 @@ describe('plansOf', () => {
       price: '$5.00',
       was: null,
       monthly: null,
+      lead: null,
       promotion: null,
       saving: null,
+      cheapest: false,
       after: null,
       strong: false,
     });
@@ -162,10 +164,20 @@ describe('plansOf', () => {
     expect(ids('sold-no-more')).toEqual([]);
   });
 
+  /** A product whose lengths are told by their months, what each costs a month by the list, and what it costs a month today. */
+  const lengths = (...terms: [months: number, listMonthly: number, monthlyPrice?: number][]) =>
+    shop([
+      {
+        ...premium,
+        terms: terms.map(([months, listMonthly, monthlyPrice = listMonthly]) =>
+          term(`t${months}`, months, [price('USD', listMonthly * months, { price: monthlyPrice * months, monthlyPrice })]),
+        ),
+      },
+    ]);
+
   it('says of a longer length how much less it costs a month than the shortest one, and never more than is true', () => {
-    const lengths = (...terms: [number, number][]) =>
-      shop([{ ...premium, terms: terms.map(([months, monthlyPrice]) => term(`t${months}`, months, [price('USD', 0, { monthlyPrice })])) }]);
-    const savings = (...terms: [number, number][]) => plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.saving);
+    const savings = (...terms: Parameters<typeof lengths>) =>
+      plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.saving);
 
     expect(savings([1, 5], [3, 4.5], [12, 2.8])).toEqual([null, 'Save 10%', 'Save 44%']);
     // 3.34 of 5 is 33.2% less: a third would be more than is true
@@ -177,9 +189,52 @@ describe('plansOf', () => {
     expect(savings([1, 0], [12, 0])).toEqual([null, null]);
   });
 
+  it('holds a saving to the list and to today, and says the smaller: an offer on either length leaves nothing standing that is not there', () => {
+    const savings = (...terms: Parameters<typeof lengths>) =>
+      plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.saving);
+
+    // an offer on the long length: 3.50 a month by the list is 30% less, 2.80 today would be 44%
+    expect(savings([1, 5], [12, 3.5, 2.8])).toEqual([null, 'Save 30%']);
+    // an offer on the short length: today 3.50 is 12.5% less than its 4.00, though 30% less than the list's 5.00
+    expect(savings([1, 5, 4], [12, 3.5])).toEqual([null, 'Save 12%']);
+    // an offer that makes the short length the cheaper one a month leaves no saving at all
+    expect(savings([1, 5, 3], [12, 3.5])).toEqual([null, null]);
+  });
+
+  it('names the length that the savings are held against, where a length saves', () => {
+    expect(plansOf(lengths([1, 5], [12, 3.5]), 'USD', page())[0]?.savingAgainst).toBe('1 month');
+    expect(plansOf(lengths([3, 4], [12, 3]), 'USD', page())[0]?.savingAgainst).toBe('3 months');
+    expect(plansOf(lengths([1, 5], [12, 5]), 'USD', page())[0]?.savingAgainst).toBeNull();
+    expect(plansOf(lengths([12, 3]), 'USD', page())[0]?.savingAgainst).toBeNull();
+  });
+
   it("writes a saving in the page's language", () => {
     const [product] = plansOf(shop([premium]), 'USD', page('de'));
-    expect(product?.terms[1]?.saving).toBe('Save 44\u00a0%');
+    expect(product?.terms[1]?.saving).toBe('Save 30\u00a0%');
+  });
+
+  it('knows the lengths that no other costs less a month than: "Best value" is true of them alone', () => {
+    const cheapest = (...terms: Parameters<typeof lengths>) =>
+      plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.cheapest);
+
+    expect(cheapest([1, 5], [3, 4.5], [12, 2.8])).toEqual([false, false, true]);
+    // by what it costs today, not by the list
+    expect(cheapest([1, 5, 2], [12, 3.5])).toEqual([true, false]);
+    expect(cheapest([1, 5], [12, 5])).toEqual([true, true]);
+    expect(cheapest([12, 3])).toEqual([true]);
+  });
+
+  it('leads a card with the price a month only where the price says how many months it is for', () => {
+    const sold = (months: number, facts: Partial<TermPrice>) =>
+      plansOf(shop([{ ...premium, terms: [term('one', months, [price('USD', 42, facts)])] }]), 'USD', page())[0]?.terms[0]?.lead;
+
+    expect(sold(12, { price: 33.6, monthlyPrice: 2.8, months: 12 })).toEqual({ monthly: '$2.80', paid: 'You pay $33.60 for 12 months' });
+    // months that an offer adds are in the price's months, and said with what is paid
+    expect(sold(12, { price: 33.6, monthlyPrice: 2.24, months: 15 })).toEqual({ monthly: '$2.24', paid: 'You pay $33.60 for 15 months' });
+    // one month costs what it costs a month
+    expect(sold(1, { price: 5, monthlyPrice: 5, months: 1 })).toEqual({ monthly: '$5.00', paid: null });
+    // an API that does not say the months: the card leads with what is paid, as ever
+    expect(sold(12, { price: 33.6, monthlyPrice: 2.8 })).toBeNull();
   });
 
   it("shows the API's texts and the formats in the page's language", () => {
@@ -214,14 +269,38 @@ describe('rowsOf', () => {
     ]);
   });
 
-  it('leads with the least that a length costs a month, where the prices lead with that', () => {
-    const rows = rowsOf(shop([premium, family, travel, year]), 'USD', page(), true);
+  it('leads with the least that a length costs a month, where the prices lead with that and say their months', () => {
+    const known = (product: typeof premium) => ({
+      ...product,
+      terms: product.terms.map((sold) => ({ ...sold, prices: sold.prices.map((listed) => ({ ...listed, months: sold.months })) })),
+    });
+    const rows = rowsOf(shop([known(premium), known(family), known(travel), known(year)]), 'USD', page(), true);
     expect(rows.map((row) => [row.name, row.lead, row.detail, row.termId])).toEqual([
       ['Premium', 'From $2.80 a month', '12 months', 'twelve'],
       ['Family', 'From $6.25 a month', '24 months', 'f24'],
       // one month costs what it costs a month: its price says both
       ['Travel', '$4.00', '1 month', 'v1'],
       ['Year', '$3.00 a month', '12 months', 'y12'],
+    ]);
+  });
+
+  it('says the months that a price a month is over, with those an offer adds', () => {
+    const offered = {
+      ...year,
+      terms: [
+        term('y12', 12, [price('USD', 36, { monthlyPrice: 2.4, months: 15 })]),
+        term('y24', 24, [price('USD', 60, { monthlyPrice: 2.5, months: 24 })]),
+      ],
+    };
+    const [row] = rowsOf(shop([offered]), 'USD', page(), true);
+    expect([row?.lead, row?.detail, row?.termId]).toEqual(['From $2.40 a month', '15 months', 'y12']);
+  });
+
+  it('leads with what is paid where no price says its months, as a price a month says nothing without them', () => {
+    const rows = rowsOf(shop([premium, year]), 'USD', page(), true);
+    expect(rows.map((row) => [row.name, row.lead, row.detail])).toEqual([
+      ['Premium', 'From $5.00', '1 month'],
+      ['Year', '$36.00', '12 months'],
     ]);
   });
 });

@@ -6,7 +6,7 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
-import { plansOf, rowsOf } from './plans-view';
+import { TermView, plansOf, rowsOf } from './plans-view';
 
 /** How long a promotion code can be: what the checkout's box takes. */
 const PROMO_MAX_LENGTH = 64;
@@ -44,18 +44,6 @@ export class PlansPage {
   protected readonly layout = computed(() => {
     const isList = !this.product() && (this.shop.shop()?.products.length ?? 2) > 1;
     return isList ? this.designs.design().choice('plans.layout') : 'cards';
-  });
-
-  /** The words on the featured plan, as the shop's design has them; null for a design that wants none. */
-  protected readonly badge = computed<WordKey | null>(() => {
-    switch (this.designs.design().choice('plans.badge')) {
-      case 'recommended':
-        return 'plans.recommended';
-      case 'none':
-        return null;
-      default:
-        return 'plans.best_value';
-    }
   });
 
   /** Whether a length leads with its price a month, and what is paid stands under it: the shop's design says. */
@@ -139,6 +127,21 @@ export class PlansPage {
 
   /** The lines that stand in while a shop with rows loads. */
   protected readonly skeletonRows = [0, 1, 2, 3];
+
+  /**
+   * The words on a featured term, as the shop's design has them; null for a design that wants none. "Best value" stands
+   * only where it is true, on a length that no other of its product costs less a month than: another one is recommended.
+   */
+  protected badgeOf(term: TermView): WordKey | null {
+    switch (this.designs.design().choice('plans.badge')) {
+      case 'none':
+        return null;
+      case 'recommended':
+        return 'plans.recommended';
+      default:
+        return term.cheapest ? 'plans.best_value' : 'plans.recommended';
+    }
+  }
 
   protected chooseCurrency(event: Event): void {
     this.shop.chooseCurrency((event.target as HTMLInputElement | HTMLSelectElement).value);

@@ -41,7 +41,7 @@ export function quoteOf(shop: Shop | null, request: QuoteRequest): Quote | null 
     if (!term || !price) continue;
     return {
       ...price,
-      months: term.months,
+      months: price.months ?? term.months,
       canAutoRenew: product.canAutoRenew,
       promotionId: null,
       codeOutcome: null,

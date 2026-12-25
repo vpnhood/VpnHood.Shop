@@ -35,7 +35,7 @@
   "plans.saving.none": "Non mostrare",
   "plans.saving.percent": "In percentuale",
   "plans.badge": "Testo del piano consigliato",
-  "plans.badge.help": "Quello che il negozio scrive sulla durata che hai contrassegnato come Consigliato.",
+  "plans.badge.help": "Quello che il negozio scrive sulla durata che hai contrassegnato come Consigliato. «Più conveniente» compare solo dove nessun'altra durata costa meno al mese: su un'altra il negozio scrive «Consigliato».",
   "plans.badge.best_value": "Più conveniente",
   "plans.badge.recommended": "Consigliato",
   "plans.badge.none": "Nessun testo",

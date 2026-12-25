@@ -108,6 +108,14 @@ function sampleCodes() {
       off: 0.1,
       product: 'Family',
     },
+    // months more at the term's own price
+    LONGER: {
+      promotionId: '01a28bb9-e2c4-7d10-8b6f-5a7c9e1f3b04',
+      label: 'Longer: 3 months free',
+      labelTranslations: {},
+      off: 0,
+      months: 3,
+    },
     SOON: { outcome: 'NotStarted' },
     ENDED: { outcome: 'Ended' },
     USEDUP: { outcome: 'UsedUp' },
@@ -348,14 +356,18 @@ export async function startMock(options = {}) {
 
     const had = root ? memory.orders.filter((o) => o.paidAt !== null && rootOf(o) === root).map((o) => o.promotionId) : [];
     let price = listPrice;
+    let extraMonths = 0;
     let promotion = null;
     let priorPrice = null;
     if (switches.promotion === 'on' && shop.launch.termIds.includes(term.termId) && !had.includes(shop.launch.promotionId)) {
       price = money(listPrice * (1 - shop.launch.off));
+      extraMonths = shop.launch.months ?? 0;
       promotion = shop.launch;
       // the lowest price of the 30 days before the reduction: here the list price
       priorPrice = listPrice;
     }
+    // what the buyer gets without a code, which an applied one is held against
+    const other = { price, months: term.months + extraMonths };
 
     let codeOutcome = null;
     const typed = typeof code === 'string' ? code.trim().toUpperCase() : '';
@@ -365,10 +377,13 @@ export async function startMock(options = {}) {
       else if (found.outcome) codeOutcome = found.outcome;
       else if (found.product && found.product !== product.name) codeOutcome = 'NotForThisPurchase';
       else if (had.includes(found.promotionId)) codeOutcome = 'UsedUp';
-      else if (money(listPrice * (1 - found.off)) >= price) codeOutcome = 'NotBetter';
+      // the lowest price wins, then the most months
+      else if (money(listPrice * (1 - found.off)) > price) codeOutcome = 'NotBetter';
+      else if (money(listPrice * (1 - found.off)) === price && (found.months ?? 0) <= extraMonths) codeOutcome = 'NotBetter';
       else {
         codeOutcome = 'Applied';
         price = money(listPrice * (1 - found.off));
+        extraMonths = found.months ?? 0;
         promotion = found;
         // a code is one buyer's reduction, not one announced to everyone
         priorPrice = null;
@@ -384,18 +399,21 @@ export async function startMock(options = {}) {
           ]
         : [{ price, termCount: canAutoRenew() ? null : 1 }];
 
+    const months = term.months + extraMonths;
     return {
       currency,
       listPrice,
       price,
-      months: term.months,
-      monthlyPrice: money(price / term.months),
+      months,
+      monthlyPrice: money(price / months),
       canAutoRenew: canAutoRenew(),
       steps,
       promotionId: promotion?.promotionId ?? null,
       promotionLabel: promotion?.label ?? null,
       promotionLabelTranslations: promotion?.labelTranslations ?? {},
       codeOutcome,
+      codeSaving: codeOutcome === 'Applied' ? money(other.price - price) : null,
+      codeMonths: codeOutcome === 'Applied' ? months - other.months : null,
       priorPrice,
     };
   }
@@ -444,6 +462,7 @@ export async function startMock(options = {}) {
               currency: price.currency,
               listPrice: price.listPrice,
               price: price.price,
+              months: price.months,
               monthlyPrice: price.monthlyPrice,
               steps: price.steps,
               promotionLabel: price.promotionLabel,

@@ -14,14 +14,28 @@ export interface TermView {
   readonly was: string | null;
   /** The price a month, for a term longer than one. */
   readonly monthly: string | null;
+  /**
+   * What the card leads with in a shop whose prices lead with the price a month. Null where the API does not say how many
+   * months the price is for: the card then leads with what is paid, as ever.
+   */
+  readonly lead: LeadView | null;
   /** The promotion's own words. */
   readonly promotion: string | null;
-  /** "Save 44%": how much less it costs a month than the product's shortest length; null where it costs no less. */
+  /** "Save 30%": how much less it costs a month than the product's shortest length; null where it costs no less. */
   readonly saving: string | null;
+  /** No other length of the product costs less a month: "Best value" is true of it. */
+  readonly cheapest: boolean;
   /** What each term costs once an offer is over; null where the price stays, or nothing renews. */
   readonly after: string | null;
   /** Whether its button is the filled one: the featured term's, or every term's where none is featured. */
   readonly strong: boolean;
+}
+
+/** A price a month that leads a card, with what is paid for it. */
+export interface LeadView {
+  readonly monthly: string;
+  /** "You pay $33.60 for 15 months"; null for a price that is for one month, which says both. */
+  readonly paid: string | null;
 }
 
 export interface ProductView {
@@ -29,6 +43,8 @@ export interface ProductView {
   readonly name: string;
   readonly description: string | null;
   readonly terms: readonly TermView[];
+  /** The length that the savings of the others are held against, "1 month"; null where none saves. */
+  readonly savingAgainst: string | null;
   /** Its codes never renew by themselves: said once under the cards. */
   readonly payOnce: boolean;
 }
@@ -44,7 +60,7 @@ export interface RowView {
   readonly single: boolean;
   /** "From $5.00", or the price itself for a product of one length; a month, where the shop's prices lead with that. */
   readonly lead: string;
-  /** The length that the lead is the price of: "1 month". */
+  /** The length that the lead is the price of: "1 month"; with a price a month, the months that it is over. */
   readonly detail: string;
   /** The promotion's own words, where that length has one. */
   readonly promotion: string | null;
@@ -84,26 +100,33 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
     const anyFeatured = priced.some(({ term }) => term.isFeatured);
     // the terms come by their length: the first is the one that the longer ones are held against
     const [shortest] = priced;
+    const least = Math.min(...priced.map(({ price }) => price.monthlyPrice));
+    const terms = priced.map((sold): TermView => {
+      const { term, price } = sold;
+      const was = strikePrice(price);
+      return {
+        termId: term.termId,
+        duration: i18n.months(term.months),
+        featured: term.isFeatured,
+        price: i18n.money(price.price, currency),
+        was: was === null ? null : i18n.money(was, currency),
+        monthly: term.months > 1 ? i18n.money(price.monthlyPrice, currency) : null,
+        lead: leadOf(price, currency, i18n),
+        promotion: price.promotionLabel ? i18n.pick(price.promotionLabel, price.promotionLabelTranslations) : null,
+        saving: shortest ? savingOf(sold, shortest, i18n) : null,
+        cheapest: price.monthlyPrice <= least,
+        after: product.canAutoRenew ? afterOf(term, price, i18n) : null,
+        strong: term.isFeatured || !anyFeatured,
+      };
+    });
+
     products.push({
       productId: product.productId,
       name: i18n.pick(product.name, product.nameTranslations),
       description: product.description ? i18n.pick(product.description, product.descriptionTranslations) : null,
       payOnce: !product.canAutoRenew,
-      terms: priced.map(({ term, price }) => {
-        const was = strikePrice(price);
-        return {
-          termId: term.termId,
-          duration: i18n.months(term.months),
-          featured: term.isFeatured,
-          price: i18n.money(price.price, currency),
-          was: was === null ? null : i18n.money(was, currency),
-          monthly: term.months > 1 ? i18n.money(price.monthlyPrice, currency) : null,
-          promotion: price.promotionLabel ? i18n.pick(price.promotionLabel, price.promotionLabelTranslations) : null,
-          saving: shortest ? savingOf({ term, price }, shortest, i18n) : null,
-          after: product.canAutoRenew ? afterOf(term, price, i18n) : null,
-          strong: term.isFeatured || !anyFeatured,
-        };
-      }),
+      terms,
+      savingAgainst: shortest && terms.some((term) => term.saving) ? i18n.months(shortest.term.months) : null,
     });
   }
   return products;
@@ -111,27 +134,32 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
 
 /**
  * The products as lines, for a shop with many: each with the least that one of its lengths costs, and that length. With
- * `monthly`, a shop whose prices lead with the price a month, it is the least that one of them costs a month. A product
- * without a price in the currency is left out.
+ * `monthly`, a shop whose prices lead with the price a month, it is the least that one of them costs a month, with the
+ * months that this is over: of the lengths whose price says its months, as a price a month says nothing without them.
+ * A product without a price in the currency is left out.
  */
 export function rowsOf(shop: Shop, currency: string, i18n: PageFormats, monthly = false): RowView[] {
   const rows: RowView[] = [];
   for (const product of shop.products) {
-    const [first, ...others] = pricedTerms(product, currency);
+    const priced = pricedTerms(product, currency);
+    const [first, ...others] = priced;
     if (!first) continue;
 
-    // the first of two that cost the same: the shorter one, as the terms come by their length
-    const cost = ({ price }: Priced): number => (monthly ? price.monthlyPrice : price.price);
-    const least = others.reduce((best, next) => (cost(next) < cost(best) ? next : best), first);
     const single = others.length === 0;
+    const [known, ...otherKnown] = monthly ? priced.filter(({ price }) => price.months !== undefined) : [];
+    // the first of two that cost the same: the shorter one, as the terms come by their length
+    const least = known
+      ? otherKnown.reduce((best, next) => (next.price.monthlyPrice < best.price.monthlyPrice ? next : best), known)
+      : others.reduce((best, next) => (next.price.price < best.price.price ? next : best), first);
+    const months = known ? (least.price.months ?? least.term.months) : least.term.months;
     rows.push({
       productId: product.productId,
       name: i18n.pick(product.name, product.nameTranslations),
       description: product.description ? i18n.pick(product.description, product.descriptionTranslations) : null,
       termId: least.term.termId,
       single,
-      lead: leadOf(least, single, monthly, currency, i18n),
-      detail: i18n.months(least.term.months),
+      lead: rowLeadOf(least, single, known !== undefined && months > 1, currency, i18n),
+      detail: i18n.months(months),
       promotion: least.price.promotionLabel ? i18n.pick(least.price.promotionLabel, least.price.promotionLabelTranslations) : null,
       after: product.canAutoRenew ? afterOf(least.term, least.price, i18n) : null,
       payOnce: !product.canAutoRenew,
@@ -140,29 +168,51 @@ export function rowsOf(shop: Shop, currency: string, i18n: PageFormats, monthly 
   return rows;
 }
 
-/** Where a line's prices begin: the least of its lengths, as what is paid or as what that makes a month. */
-function leadOf(least: Priced, single: boolean, monthly: boolean, currency: string, i18n: PageFormats): string {
-  // one month costs what it costs a month: its price says both
-  if (!monthly || (single && least.term.months === 1)) {
-    const price = i18n.money(least.price.price, currency);
-    return single ? price : i18n.t('plans.from', { price });
+/**
+ * What a card leads with where the prices lead with the price a month: that price, and what is paid for how many months.
+ * Null for a price that does not say its months: a promotion may add some, and a price a month beside the term's own
+ * length would then not add up to what is paid.
+ */
+function leadOf(price: TermPrice, currency: string, i18n: PageFormats): LeadView | null {
+  if (price.months === undefined) return null;
+
+  const paid = { price: i18n.money(price.price, currency), duration: i18n.months(price.months) };
+  return {
+    monthly: i18n.money(price.monthlyPrice, currency),
+    // one month costs what it costs a month: its price says both
+    paid: price.months > 1 ? i18n.t('plans.you_pay_for', paid) : null,
+  };
+}
+
+/** Where a line's prices begin: the least of its lengths, as what is paid or, `monthly`, as what that makes a month. */
+function rowLeadOf(least: Priced, single: boolean, monthly: boolean, currency: string, i18n: PageFormats): string {
+  if (monthly) {
+    const price = i18n.money(least.price.monthlyPrice, currency);
+    return i18n.t(single ? 'plans.per_month' : 'plans.from_per_month', { price });
   }
 
-  const price = i18n.money(least.price.monthlyPrice, currency);
-  return i18n.t(single ? 'plans.per_month' : 'plans.from_per_month', { price });
+  const price = i18n.money(least.price.price, currency);
+  return single ? price : i18n.t('plans.from', { price });
 }
 
 /**
- * How much less a length costs a month than the product's shortest one, in whole per cent and never rounded up; null
- * where it costs no less.
+ * How much less a length costs a month than the product's shortest one: by the list's prices and by today's, the smaller
+ * of the two, in whole per cent and never rounded up. So an offer on either length leaves no saving standing that is not
+ * there without it, and none that is gone with it. Null where the length saves nothing.
  */
 function savingOf(longer: Priced, shortest: Priced, i18n: PageFormats): string | null {
-  const reference = shortest.price.monthlyPrice;
-  if (longer.term.months <= shortest.term.months || reference <= 0) return null;
+  if (longer.term.months <= shortest.term.months) return null;
 
+  const byList = shareLess(longer.price.listPrice / longer.term.months, shortest.price.listPrice / shortest.term.months);
+  const byToday = shareLess(longer.price.monthlyPrice, shortest.price.monthlyPrice);
   // a hair's breadth is added before the fraction is cut: 10% must not come out of the division as 9.999…
-  const percent = Math.floor(((reference - longer.price.monthlyPrice) / reference) * 100 + 1e-9);
+  const percent = Math.floor(Math.min(byList, byToday) * 100 + 1e-9);
   return percent >= 1 ? i18n.t('plans.save', { percent: i18n.percent(percent) }) : null;
+}
+
+/** How much less a price is than the one it is held against, as a share of that one; nothing where that one is nothing. */
+function shareLess(price: number, reference: number): number {
+  return reference > 0 ? (reference - price) / reference : 0;
 }
 
 /** What each term costs once an offer is over. */

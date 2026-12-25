@@ -35,7 +35,7 @@
   "plans.saving.none": "No se muestra",
   "plans.saving.percent": "En porcentaje",
   "plans.badge": "Texto del plan recomendado",
-  "plans.badge.help": "Lo que la tienda escribe en la duración que marcaste como Recomendado.",
+  "plans.badge.help": "Lo que la tienda escribe en la duración que marcaste como Recomendado. «Mejor oferta» aparece solo donde ninguna otra duración cuesta menos al mes: en otra, la tienda escribe «Recomendado».",
   "plans.badge.best_value": "Mejor oferta",
   "plans.badge.recommended": "Recomendado",
   "plans.badge.none": "Sin texto",

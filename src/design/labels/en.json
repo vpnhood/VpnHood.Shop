@@ -35,7 +35,7 @@
   "plans.saving.none": "Not shown",
   "plans.saving.percent": "As a percentage",
   "plans.badge": "Words on the best pick",
-  "plans.badge.help": "What the shop writes on the length that you marked as Best pick.",
+  "plans.badge.help": "What the shop writes on the length that you marked as Best pick. “Best value” stands only where no other length costs less a month: on another one the shop writes “Recommended”.",
   "plans.badge.best_value": "Best value",
   "plans.badge.recommended": "Recommended",
   "plans.badge.none": "No words",

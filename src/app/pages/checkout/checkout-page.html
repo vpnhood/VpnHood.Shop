@@ -76,6 +76,19 @@
             </dd>
           </div>
         }
+        @if (codeLine(); as line) {
+          <div class="totals__row totals__row--code">
+            <dt class="totals__label">{{ line.label }}</dt>
+            <dd class="totals__value">
+              @if (line.saving; as saving) {
+                <span class="ltr" dir="ltr">{{ saving }}</span>
+              }
+              @if (line.months; as months) {
+                <span>{{ months }}</span>
+              }
+            </dd>
+          </div>
+        }
         <div class="totals__row totals__row--total">
           <dt class="totals__label">{{ 'checkout.total' | t }}</dt>
           <dd class="totals__value">

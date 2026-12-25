@@ -18,6 +18,7 @@
               "currency": "USD",
               "listPrice": 5.0,
               "price": 5.0,
+              "months": 1,
               "monthlyPrice": 5.0,
               "steps": [
                 {
@@ -33,6 +34,7 @@
               "currency": "EUR",
               "listPrice": 4.6,
               "price": 4.6,
+              "months": 1,
               "monthlyPrice": 4.6,
               "steps": [
                 {
@@ -55,6 +57,7 @@
               "currency": "USD",
               "listPrice": 13.5,
               "price": 13.5,
+              "months": 3,
               "monthlyPrice": 4.5,
               "steps": [
                 {
@@ -70,6 +73,7 @@
               "currency": "EUR",
               "listPrice": 12.42,
               "price": 12.42,
+              "months": 3,
               "monthlyPrice": 4.14,
               "steps": [
                 {
@@ -92,6 +96,7 @@
               "currency": "USD",
               "listPrice": 42.0,
               "price": 33.6,
+              "months": 12,
               "monthlyPrice": 2.8,
               "steps": [
                 {
@@ -111,6 +116,7 @@
               "currency": "EUR",
               "listPrice": 38.64,
               "price": 30.91,
+              "months": 12,
               "monthlyPrice": 2.58,
               "steps": [
                 {

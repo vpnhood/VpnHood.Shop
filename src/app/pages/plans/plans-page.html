@@ -96,26 +96,26 @@
         <ul class="terms" role="list">
           @for (term of product.terms; track term.termId) {
             <li class="term" [class.term--featured]="term.featured">
-              @if (term.featured ? badge() : null; as words) {
+              @if (term.featured ? badgeOf(term) : null; as words) {
                 <span class="pill pill--solid term__badge">{{ words | t }}</span>
               }
               <p class="term__name" role="heading" [attr.aria-level]="only() ? 2 : 3" [id]="'term-' + term.termId">{{ term.duration }}</p>
-              @if (monthlyFirst()) {
-                <!-- the price a month leads, set large inside its own sentence; what is paid stands under it -->
+              @if (monthlyFirst() ? term.lead : null; as lead) {
+                <!-- the price a month leads, set large inside its own sentence; what is paid, and for how long, stands under it -->
                 <p class="term__price">
                   <bdi class="term__lead"
-                    >{{ monthlyWords().before }}<span class="price ltr" dir="ltr">{{ term.monthly ?? term.price }}</span
+                    >{{ monthlyWords().before }}<span class="price ltr" dir="ltr">{{ lead.monthly }}</span
                     >{{ monthlyWords().after }}</bdi
                   >
                   <!-- one month's price is what is paid: the price it is shown against stands beside it, as ever -->
-                  @if (term.monthly ? null : term.was; as was) {
+                  @if (lead.paid ? null : term.was; as was) {
                     <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
                     <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
                   }
                 </p>
                 <p class="term__monthly">
-                  @if (term.monthly) {
-                    {{ 'plans.you_pay' | t: { price: term.price } }}
+                  @if (lead.paid; as paid) {
+                    {{ paid }}
                     @if (term.was; as was) {
                       <s class="price-was price-was--line ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
                       <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
@@ -162,6 +162,9 @@
           }
         </ul>
 
+        @if (showsSaving() ? product.savingAgainst : null; as against) {
+          <p class="product__note">{{ 'plans.saving_note' | t: { duration: against } }}</p>
+        }
         <!-- said under each product only where the products differ in it -->
         @if (product.payOnce && !allPayOnce()) {
           <p class="product__note">{{ 'plans.pay_once' | t }}</p>

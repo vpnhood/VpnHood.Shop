@@ -35,7 +35,7 @@
   "plans.saving.none": "Não mostrar",
   "plans.saving.percent": "Em porcentagem",
   "plans.badge": "Texto do plano recomendado",
-  "plans.badge.help": "O que a loja escreve na duração que você marcou como Recomendado.",
+  "plans.badge.help": "O que a loja escreve na duração que você marcou como Recomendado. “Melhor custo-benefício” só aparece onde nenhuma outra duração custa menos por mês: em outra, a loja escreve “Recomendado”.",
   "plans.badge.best_value": "Melhor custo-benefício",
   "plans.badge.recommended": "Recomendado",
   "plans.badge.none": "Sem texto",

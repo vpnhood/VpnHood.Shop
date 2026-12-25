@@ -35,7 +35,7 @@
   "plans.saving.none": "لا يظهر",
   "plans.saving.percent": "كنسبة مئوية",
   "plans.badge": "نص الخيار الأفضل",
-  "plans.badge.help": "ما يكتبه المتجر على المدة التي حدّدتها كخيار أفضل.",
+  "plans.badge.help": "ما يكتبه المتجر على المدة التي حدّدتها كخيار أفضل. تظهر «أفضل قيمة» فقط حيث لا توجد مدة أخرى أقل تكلفة شهريًا: وعلى غيرها يكتب المتجر «موصى به».",
   "plans.badge.best_value": "أفضل قيمة",
   "plans.badge.recommended": "موصى به",
   "plans.badge.none": "بلا نص",

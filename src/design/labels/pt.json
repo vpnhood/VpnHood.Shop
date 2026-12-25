@@ -35,7 +35,7 @@
   "plans.saving.none": "Não mostrar",
   "plans.saving.percent": "Em percentagem",
   "plans.badge": "Texto do plano recomendado",
-  "plans.badge.help": "O que a loja escreve na duração que marcou como Recomendado.",
+  "plans.badge.help": "O que a loja escreve na duração que marcou como Recomendado. «Mais vantajoso» só aparece onde nenhuma outra duração custa menos por mês: noutra, a loja escreve «Recomendado».",
   "plans.badge.best_value": "Mais vantajoso",
   "plans.badge.recommended": "Recomendado",
   "plans.badge.none": "Sem texto",

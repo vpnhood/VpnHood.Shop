@@ -819,6 +819,21 @@ async function promotionCodes() {
   check((await text(page, '.totals__row--total .price')) === '$33.60', 'The better price stays');
   await look(visit);
 
+  // an applied code has a line of its own in the sums: the money it saves, or the months it adds
+  const codeLine = async () => (await text(page, '.totals__row--code')).replace(/\s+/g, ' ');
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__button').waitFor();
+  check((await page.locator('.totals__row--code').count()) === 0, 'Without a code the sums have no line of one');
+  await tryCode('WELCOME');
+  check((await codeLine()) === 'Code WELCOME -$0.50', `A code that lowers the price says by how much: ${await codeLine()}`);
+  await look(visit, 'code-saves');
+  await tryCode('LONGER');
+  check((await codeLine()) === 'Code LONGER 3 months more', `A code that adds months says how many: ${await codeLine()}`);
+  check((await text(page, '.totals__row--total .price')) === '$5.00', 'and the price stays');
+  await look(visit, 'code-adds-months');
+  await tryCode('NOPE');
+  check((await page.locator('.totals__row--code').count()) === 0, 'A code that is not applied has no line');
+
   // an applied code can be taken off again
   await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}?promo=WELCOME`);
   await page.locator('.notice--success').waitFor();
@@ -1953,7 +1968,10 @@ async function designedPrices() {
     check((await text(twelve, '.term__lead')) === '$2.80 a month', 'A length leads with what it costs a month');
     check((await text(twelve, '.term__lead .price')) === '$2.80', 'with the price itself set large');
     const under = await text(twelve, '.term__monthly');
-    check(under.includes('You pay $33.60') && under.includes('$42.00'), `What is paid stands under it, with the price before: ${under}`);
+    check(
+      under.includes('You pay $33.60 for 12 months') && under.includes('$42.00'),
+      `What is paid, and for how long, stands under it, with the price before: ${under}`,
+    );
     check((await text(one, '.term__lead')) === '$5.00 a month', "One month's price is its price a month");
     check(!(await one.locator('.term__monthly').isVisible()), 'and nothing more is said under it');
     await look(visit, 'price-monthly');
@@ -1969,10 +1987,67 @@ async function designedPrices() {
     await plans(page);
     check((await card(page, 0).locator('.pill--success').count()) === 0, 'The shortest length saves nothing against itself');
     check((await text(card(page, 1), '.pill--success')) === 'Save 10%', 'Three months at $4.50 a month save 10% against $5.00');
-    check((await text(card(page, 2), '.pill--success')) === 'Save 44%', 'Twelve months at $2.80 a month save 44%');
+    check(
+      (await text(card(page, 2), '.pill--success')) === 'Save 30%',
+      "Twelve months save 30% by the list's prices: the offer on them, which would make it 44% today, is no part of it",
+    );
     const family = page.locator('.product', { hasText: 'Family' }).first();
     check((await text(family, '.pill--success')) === 'Save 22%', '$7.00 a month against $9.00 is 22%, never rounded up');
+    const notes = await page.locator('.product__note').allInnerTexts();
+    check(
+      notes.filter((note) => note === 'Savings are compared with buying 1 month at a time.').length === 2,
+      `Each product says what its savings are against: ${notes.join(' | ')}`,
+    );
     await look(visit, 'saving');
+    await close(visit);
+  }
+
+  // an offer that adds months: the price a month is over all of them, and the card says how many what is paid is for
+  mock.shop.launch.months = 3;
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.price': 'monthly', 'plans.saving': 'percent' });
+    await page.goto(shopUrl);
+    await plans(page);
+    const twelve = card(page, 2);
+    check((await text(twelve, '.term__lead')) === '$2.24 a month', 'With three months more, $33.60 is $2.24 a month');
+    check((await text(twelve, '.term__monthly')).includes('You pay $33.60 for 15 months'), 'and the card says that it is for 15 months');
+    check((await text(twelve, '.pill--success')) === 'Save 30%', 'The saving stays what the list gives: the offer adds nothing to it');
+    await look(visit, 'price-monthly-months-more');
+    await close(visit);
+  }
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.layout': 'rows', 'plans.price': 'monthly' });
+    await page.goto(shopUrl);
+    await page.locator('.row__action').first().waitFor();
+    const premium = page.locator('.row', { hasText: 'Premium' }).first();
+    check((await text(premium, '.row__lead')) === 'From $2.24 a month', 'A line leads with the same price a month');
+    check((await text(premium, '.row__detail')) === '15 months', 'and names the months that it is over');
+    await close(visit);
+  }
+  mock.shop.launch.months = 0;
+
+  // "Best value" stands only where it is true: a featured length that costs more a month than another is recommended
+  {
+    const [, three, twelve] = mock.shop.products[0].terms;
+    three.isFeatured = true;
+    twelve.isFeatured = false;
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await page.goto(shopUrl);
+    await plans(page);
+    check(
+      (await text(card(page, 1), '.term__badge')) === 'Recommended',
+      'A featured length that is not the cheapest a month is recommended, and not called the best value',
+    );
+    check(
+      (await text(page.locator('.product', { hasText: 'Family' }).first(), '.term__badge')) === 'Best value',
+      'The cheapest one keeps the words',
+    );
+    await look(visit, 'badge-where-it-is-true');
     await close(visit);
   }
 
@@ -2010,8 +2085,8 @@ async function codeInALink() {
   await page.goto(`${shopUrl}/?promo=WELCOME`);
   await plans(page);
   check(
-    (await text(page, '.plans__promo')) === 'Your code WELCOME is applied at the checkout.',
-    'The plans say that the code of the link goes along',
+    (await text(page, '.plans__promo')) === 'Your code WELCOME is checked at the checkout.',
+    'The plans say that the code of the link goes along, and nothing of what it gives: the checkout finds that out',
   );
   await look(visit, 'plans-with-a-code');
   await page.locator('a.term__action').first().click();

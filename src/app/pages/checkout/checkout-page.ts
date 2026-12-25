@@ -152,6 +152,26 @@ export class CheckoutPage {
     };
   });
 
+  /**
+   * What an applied code changed, as a line of its own in the sums: the money it saves, and the months it adds. Null
+   * while the API has not said it of the price that shows, and for a code that changes neither.
+   */
+  protected readonly codeLine = computed(() => {
+    const checked = this.checked();
+    const quote = this.quoted()?.quote;
+    const currency = this.currency();
+    if (checked?.result !== 'Applied' || !quote || quote !== this.facts() || !currency) return null;
+
+    const saving = quote.codeSaving ?? 0;
+    const months = quote.codeMonths ?? 0;
+    if (saving <= 0 && months <= 0) return null;
+    return {
+      label: this.i18n.t('checkout.code_line', { code: this.i18n.ltr(checked.code) }),
+      saving: saving > 0 ? this.i18n.money(-saving, currency) : null,
+      months: months > 0 ? this.i18n.t('checkout.code_months', { duration: this.i18n.months(months) }) : null,
+    };
+  });
+
   protected readonly canApply = computed(() => this.typed().trim() !== '' && !this.quoting());
 
   /**

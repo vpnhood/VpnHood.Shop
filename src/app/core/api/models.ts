@@ -91,6 +91,7 @@ export interface PriceFacts {
   readonly listPrice: number;
   /** What the customer pays. */
   readonly price: number;
+  /** What that makes a month, over the months that the price is for. */
   readonly monthlyPrice: number;
   /** Every payment of a code that renews by itself, in order: what each costs once an offer is over. */
   readonly steps: readonly PriceStep[];
@@ -107,7 +108,14 @@ export interface PriceStep {
   readonly termCount: number | null;
 }
 
-export type TermPrice = PriceFacts;
+/** A term's price in one currency, as the shop lists it. */
+export interface TermPrice extends PriceFacts {
+  /**
+   * How long the code works for the price: the term's months, and those a promotion adds. The price a month is over
+   * them. An API that does not say them yet leaves a page nothing to lead with a price a month by.
+   */
+  readonly months?: number;
+}
 
 export interface QuoteRequest {
   readonly termId: string;
@@ -127,6 +135,9 @@ export interface Quote extends PriceFacts {
   readonly promotionId: string | null;
   /** Null when no code was sent. */
   readonly codeOutcome: CodeOutcome | null;
+  /** What an applied code changed: how much less is paid, and how many months more the code works, than without it. */
+  readonly codeSaving?: number | null;
+  readonly codeMonths?: number | null;
 }
 
 export interface Customer {

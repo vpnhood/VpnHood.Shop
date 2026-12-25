@@ -35,7 +35,7 @@
   "plans.saving.none": "Ne pas afficher",
   "plans.saving.percent": "En pourcentage",
   "plans.badge": "Texte du meilleur choix",
-  "plans.badge.help": "Ce que la boutique écrit sur la durée que vous avez marquée comme meilleur choix.",
+  "plans.badge.help": "Ce que la boutique écrit sur la durée que vous avez marquée comme meilleur choix. « Meilleure offre » ne s'affiche que là où aucune autre durée ne coûte moins par mois : sur une autre, la boutique écrit « Recommandé ».",
   "plans.badge.best_value": "Meilleure offre",
   "plans.badge.recommended": "Recommandé",
   "plans.badge.none": "Aucun texte",
