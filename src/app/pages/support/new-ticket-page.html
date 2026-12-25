@@ -13,14 +13,25 @@
       <h1 class="page-title support__title">{{ 'support.new' | t }}</h1>
       <p class="support__about">{{ 'support.new_text' | t: { shop: open.name } }}</p>
       <div class="card">
-        @if (aboutText(); as words) {
+        @if (choices().length > 0) {
           <div class="card__part">
-            <p class="order__label">{{ 'support.about_order' | t }}</p>
-            <p>{{ words }}</p>
+            <label class="field__label" for="about-order">{{ 'support.about_label' | t }}</label>
+            <select id="about-order" class="select support__order" (change)="choose($event)">
+              <option value="" [selected]="aboutId() === ''">{{ 'support.about_other' | t }}</option>
+              @for (choice of choices(); track choice.orderId) {
+                <option [value]="choice.orderId" [selected]="aboutId() === choice.orderId">{{ choice.text }}</option>
+              }
+            </select>
           </div>
         }
         <div class="card__part">
-          <shop-composer [customerId]="customer.customerId" [about]="'new' + (order() ?? '')" [shopName]="open.name" [sender]="send" />
+          <shop-composer
+            [customerId]="customer.customerId"
+            [about]="'new' + (order() ?? '')"
+            [detail]="aboutId()"
+            [shopName]="open.name"
+            [sender]="send"
+          />
         </div>
       </div>
       <div class="support__foot">

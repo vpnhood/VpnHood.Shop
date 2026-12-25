@@ -102,7 +102,10 @@
         <div class="card__part">
           @if (view.isClosed && !support.isHere()) {
             <p class="composer__closed">{{ 'support.refused_off' | t }}</p>
-            <shop-support-elsewhere />
+            <shop-support-elsewhere look="primary" />
+          } @else if (view.isWaiting && !isWriting()) {
+            <!-- the shop has the word: a whole empty box would ask the customer to write again -->
+            <button type="button" class="button button--outline button--wide" (click)="write()">{{ 'support.add' | t }}</button>
           } @else {
             @if (view.isClosed) {
               <p class="composer__closed">{{ 'support.closed_help' | t }}</p>
@@ -120,7 +123,7 @@
 
     <div class="support__foot">
       <a class="button button--quiet" routerLink="/support">{{ 'support.all' | t }}</a>
-      @if (!view.isClosed) {
+      @if (view.isAnswered && !view.isClosed) {
         <button type="button" class="button button--quiet" [attr.aria-disabled]="closing()" (click)="close()">
           {{ 'support.close' | t }}
         </button>

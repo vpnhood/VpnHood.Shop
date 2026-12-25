@@ -39,6 +39,8 @@ export class Composer {
   /** Whose message it is, and what it is on: what an unsent one is kept by. */
   readonly customerId = input.required<string>();
   readonly about = input.required<string>();
+  /** What goes with it from beside the box: with another one it is another message. */
+  readonly detail = input('');
   /** The shop's name, which a warning says. */
   readonly shopName = input.required<string>();
   /** Sends the message, on what it was written on; a failure is told here, and the message stays. */
@@ -90,6 +92,10 @@ export class Composer {
         this.files.set([]);
         this.forgetFaults();
       });
+    });
+    effect(() => {
+      this.detail();
+      this.requestId = null;
     });
   }
 

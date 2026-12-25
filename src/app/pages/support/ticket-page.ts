@@ -3,6 +3,8 @@ import {
   Component,
   DOCUMENT,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -19,6 +21,7 @@ import { AuthService, SignInNeeded } from '../../core/auth/auth';
 import { I18n, WordKey } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
+import { readDraft } from '../../core/support/drafts';
 import { SupportStore } from '../../core/support/support-store';
 import { isPicture, pictureAddress } from '../../core/support/ticket-files';
 import { ticketLabel, ticketRefusal } from '../../core/support/ticket-texts';
@@ -40,6 +43,7 @@ export class TicketPage {
 
   private readonly api = inject(ShopApi);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18n);
   protected readonly auth = inject(AuthService);
   protected readonly shop = inject(ShopStore);
@@ -52,6 +56,9 @@ export class TicketPage {
   /** It was opened on the page that led here, which is told until its first answer comes. */
   protected readonly isSent = signal(inject(Router).currentNavigation()?.extras.state?.['isSent'] === true);
   protected readonly closing = signal(false);
+
+  /** The customer adds something while the shop has still to answer. */
+  protected readonly isWriting = signal(false);
   protected readonly problem = signal<WordKey | null>(null);
 
   /** The file that is on its way, by its id. */
@@ -66,6 +73,7 @@ export class TicketPage {
       ticket,
       label: ticketLabel({ state: ticket.state, hasNewAnswer: false }),
       isClosed: ticket.state === 'Closed',
+      isWaiting: ticket.state !== 'Closed' && ticket.state !== 'Answered',
       isAnswered: messages.some((message) => message.isFromStaff),
       messages: messages.map((message) => ({
         id: message.messageId,
@@ -81,9 +89,12 @@ export class TicketPage {
 
   constructor() {
     effect(() => {
-      this.ticketNumber();
+      const ticketNumber = this.ticketNumber();
       untracked(() => {
+        const customer = this.auth.customer();
         this.conversation.set(null);
+        // what they began to write is still there
+        this.isWriting.set(customer !== null && readDraft(customer.customerId, ticketNumber) !== '');
         void this.load();
       });
     });
@@ -109,7 +120,13 @@ export class TicketPage {
     if (ticketNumber !== this.ticketNumber()) return;
     this.show(conversation);
     this.isSent.set(false);
+    this.isWriting.set(false);
   };
+
+  protected write(): void {
+    this.isWriting.set(true);
+    afterNextRender(() => this.document.getElementById('message-text')?.focus(), { injector: this.injector });
+  }
 
   protected async close(): Promise<void> {
     const conversation = this.conversation();

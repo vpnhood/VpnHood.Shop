@@ -66,7 +66,7 @@
               <span class="order-row__main">
                 <span class="order-row__title support__subject" dir="auto">{{ row.subject }}</span>
                 <span class="order-row__meta">
-                  <span class="ltr" dir="ltr">{{ row.ticketNumber }}</span> · {{ row.date }}
+                  {{ row.date }} · <span class="ltr" dir="ltr">{{ row.ticketNumber }}</span>
                 </span>
               </span>
               <span [class]="'pill pill--' + row.label.tone">{{ row.label.text | t }}</span>

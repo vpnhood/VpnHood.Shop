@@ -148,8 +148,11 @@ takes it as `lang` (`core/order/payment-page.ts`). Their look follows the custom
 
 Whether the customers write to the shop here is the seller's choice in VpnHood! SELLER (Shop, "Support tickets").
 
-- A question is a ticket with a number, `KQX-482913`, which both sides call it by. It has no subject to fill in: that is the beginning
-  of the message. From an order's page it is about that order.
+- A question is a ticket with a number, `KQX-482913`, which both sides call it by; to the customer it is a "request". It has no subject to
+  fill in: that is the beginning of the message. The customer chooses which of their orders it is about, so that nobody types a code to say
+  which; from an order's page that one is chosen.
+- While the shop has still to answer, the box is folded: "Add to your message". "My problem is solved" closes a request that the shop has
+  answered.
 - What is typed is kept in the tab until it is sent, through a failure and a new sign-in too. A message is sent once, also after a double
   click or a lost answer.
 - A photo is drawn again in the browser before it goes, so it leaves without the place it was taken at, and a picture of more than

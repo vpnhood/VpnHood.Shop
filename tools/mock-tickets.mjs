@@ -9,6 +9,9 @@ const MAX_TEXT = 10_000;
 const MAX_FILES = 5;
 const MAX_FILES_SIZE = 10 * 1024 * 1024;
 
+/** A premium code, in groups or not: the API leaves it out of a subject that it makes of the first words. */
+const CODE = /(?<!\d)\d(?:[\s-]?\d){19}(?!\d)/g;
+
 /** The longest request with files that the mock reads: they come in base64. */
 export const TICKET_BODY_SIZE = 15_000_000;
 
@@ -144,7 +147,7 @@ export function createTickets() {
       const written = ticket ?? {
         ticketNumber: number(),
         customerId: customer.customerId,
-        subject: body.subject ?? text.split('\n')[0].slice(0, 80),
+        subject: body.subject ?? text.split('\n')[0].replace(CODE, '…').slice(0, 80),
         state: 'New',
         createdTime,
         lastMessageTime: createdTime,

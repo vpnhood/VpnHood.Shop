@@ -41,6 +41,10 @@
   margin-block-start: var(--shop-space-4);
 }
 
+.support__order {
+  inline-size: 100%;
+}
+
 /* --- the box a message is written in ---------------------------------------------------------------------------------- */
 
 .composer {

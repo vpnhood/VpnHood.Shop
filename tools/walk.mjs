@@ -1457,7 +1457,7 @@ async function supportPages() {
   await look(visit);
   await page.locator('.status .button--primary').click();
   await continueAsSara(page);
-  await page.locator('.status__title', { hasText: 'No tickets yet' }).waitFor();
+  await page.locator('.status__title', { hasText: 'Need help?' }).waitFor();
   check(new URL(page.url()).pathname === '/support', 'The sign-in comes back to Support');
   await page.locator('.status .button--primary').click();
   await page.waitForURL(`${shopUrl}/support/new`);
@@ -1493,7 +1493,7 @@ async function supportPages() {
   // a refusal leaves everything where it was
   mock.set('tickets', 'too-many');
   await sendButton(page).click();
-  await page.locator('shop-composer .notice--danger', { hasText: 'You have too many open tickets.' }).waitFor();
+  await page.locator('shop-composer .notice--danger', { hasText: 'You have too many open requests.' }).waitFor();
   check((await messageBox(page).inputValue()) === words && (await rows.count()) === 2, 'A refused message stays, with its files');
   await look(visit);
 
@@ -1515,12 +1515,28 @@ async function supportPages() {
   await page.waitForURL(onTicket);
   const number = new URL(page.url()).pathname.split('/').pop();
   await page.locator('.notice--success', { hasText: 'Your message is sent.' }).waitFor();
-  check((await text(page, '.ticket__facts')).includes(`Ticket ${number}`), "The ticket's number is told");
+  check((await text(page, '.ticket__facts')).includes(`Request ${number}`), 'Its number is told');
   check((await text(page, '.ticket__facts .pill')) === 'Waiting for an answer', 'It waits for an answer');
   check((await page.locator('.chat__message').count()) === 1, 'The message is there once');
   check((await text(page, '.chat__text')) === words, 'as it was typed, line by line');
-  check((await messageBox(page).inputValue()) === '', 'and the box is empty again');
+  check((await text(page, '.ticket__subject')) === 'My code … stopped.', 'and its title has no code in it');
+
+  // The shop has the word now: no empty box asks them to write again, and nothing closes what nobody has answered.
+  const add = page.locator('button', { hasText: 'Add to your message' });
+  await add.waitFor();
+  check((await messageBox(page).count()) === 0, 'The box is folded while the shop has still to answer');
+  const closeButton = page.locator('.support__foot button', { hasText: 'My problem is solved' });
+  check((await closeButton.count()) === 0, 'What nobody has answered is not closed');
   await look(visit);
+  await add.click();
+  await messageBox(page).waitFor();
+  check(await messageBox(page).evaluate((box) => box === document.activeElement), 'Opened, the box has the focus');
+  check((await messageBox(page).inputValue()) === '', 'and is empty');
+  await messageBox(page).fill('What I forgot');
+  await page.reload();
+  await messageBox(page).waitFor();
+  check((await messageBox(page).inputValue()) === 'What I forgot', 'What they began to add is there again, with its box');
+  await messageBox(page).fill('');
 
   // a picture opens here; any other file is saved
   await page.locator('.files__open', { hasText: 'photo.jpg' }).click();
@@ -1563,7 +1579,6 @@ async function supportPages() {
   await sendButton(page).click();
   await page.locator('.chat__message').nth(4).waitFor();
   mock.act('answer-tickets');
-  const closeButton = page.locator('.support__foot button', { hasText: 'Close ticket' });
   await closeButton.click();
   await page.locator('.ticket__notice', { hasText: 'A new answer came in meanwhile.' }).waitFor();
   check((await page.locator('.chat__message').count()) === 6, 'An answer that came meanwhile is shown, and the ticket stays open');
@@ -1571,7 +1586,7 @@ async function supportPages() {
   await closeButton.click();
   await page.locator('.ticket__facts .pill', { hasText: 'Closed' }).waitFor();
   check((await page.locator('.ticket__notice').count()) === 0, 'Read, it is closed');
-  check((await text(page, '.composer__closed')).startsWith('This ticket is closed.'), 'A closed ticket says how it goes on');
+  check((await text(page, '.composer__closed')).startsWith('This request is closed.'), 'A closed one says how it goes on');
   await look(visit);
   await messageBox(page).fill('It stopped again.');
   await sendButton(page).click();
@@ -1583,8 +1598,10 @@ async function supportPages() {
   await toPaymentPage(page);
   await atPaymentPage(page, 'cancel');
   await page.locator('.order__back a', { hasText: 'Get help with this order' }).click();
-  await page.locator('.card__part', { hasText: 'About your order' }).waitFor();
-  check((await text(page, '.card__part')).includes('Premium · 1 month'), 'The new ticket says which order it is about');
+  // chosen for them, among what they bought, and theirs to change: nobody has to type a code to say which one
+  const order = page.locator('#about-order');
+  await order.locator('option[selected], option:checked', { hasText: 'Premium · 1 month' }).waitFor({ state: 'attached' });
+  check((await order.locator('option').first().innerText()) === 'Something else', 'It can be about something else');
   await look(visit);
   await messageBox(page).fill('I paid, and it still waits.');
   await sendButton(page).click();
@@ -1600,10 +1617,10 @@ async function supportPages() {
 
   // an address of nobody's ticket, and a service that is away
   await page.goto(`${shopUrl}/support/ABC-123456`);
-  await page.locator('.status__title', { hasText: "We can't find this ticket" }).waitFor();
+  await page.locator('.status__title', { hasText: "We can't find this request" }).waitFor();
   mock.set('tickets', 'away');
   await page.goto(`${shopUrl}/support`);
-  await page.locator('.status__title', { hasText: "We can't show your tickets right now" }).waitFor();
+  await page.locator('.status__title', { hasText: "We can't show your requests right now" }).waitFor();
   await look(visit);
 
   // a shop that helps elsewhere: its own address alone, in the footer too; what was written stays to be read
@@ -1612,7 +1629,8 @@ async function supportPages() {
   await page.locator('a.order-row').first().waitFor();
   check((await page.locator('.support__head .button').count()) === 0, 'A shop that takes no new ticket offers none');
   await page.goto(`${shopUrl}/support/new`);
-  await page.locator('.status__text', { hasText: 'Falcon VPN helps you on a page of its own.' }).waitFor();
+  await page.locator('.status__text', { hasText: 'Falcon VPN has its own support.' }).waitFor();
+  check((await text(page, 'shop-support-elsewhere')) === 'Contact Falcon VPN', 'and leads there by one button');
   const footer = page.locator('.footer__link', { hasText: 'Support' });
   check((await footer.getAttribute('href')) === 'https://example.com/support', 'The footer leads to its own address');
 
@@ -1620,7 +1638,7 @@ async function supportPages() {
   mock.act('close-tickets');
   await page.goto(`${shopUrl}/support`);
   await page.locator('a.order-row').first().click();
-  await page.locator('.composer__closed', { hasText: 'The shop takes no new tickets here now.' }).waitFor();
+  await page.locator('.composer__closed', { hasText: 'The shop takes no new requests here now.' }).waitFor();
   check((await page.locator('shop-composer').count()) === 0, 'A closed ticket has no box while the shop helps elsewhere');
   await look(visit);
   await close(visit, { expect: [refusal(401), refusal(400), refusal(404), refusal(409), refusal(503)] });
@@ -1888,7 +1906,7 @@ async function pictures(variant) {
   );
   await page.locator('#message-files').setInputFiles({ name: 'screen.png', mimeType: 'image/png', buffer: await page.screenshot() });
   await page.locator('shop-composer .files__item').waitFor();
-  await page.locator('.card__part').nth(1).waitFor();
+  await page.locator('#about-order').waitFor();
   await shot('17-new-ticket');
   await sendButton(page).click();
   await page.waitForURL(onTicket);

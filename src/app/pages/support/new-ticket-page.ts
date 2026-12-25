@@ -12,7 +12,10 @@ import { Status } from '../../ui/status';
 import { Composer } from './composer';
 import { SupportElsewhere } from './support-elsewhere';
 
-/** A new ticket: one box for the message, and the order it is about where the customer came from one. */
+/** How many of the customer's orders they choose among: the last ones, as people ask about what they bought lately. */
+const ORDER_COUNT = 20;
+
+/** A new ticket: which order it is about, so that nobody types a code to say which, and one box for the message. */
 @Component({
   selector: 'shop-new-ticket-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,7 +24,7 @@ import { SupportElsewhere } from './support-elsewhere';
   templateUrl: './new-ticket-page.html',
 })
 export class NewTicketPage {
-  /** The order it is about, from the address (`?order=`). */
+  /** The order the customer came from (`?order=`), which is chosen until they choose another. */
   readonly order = input<string>();
 
   private readonly api = inject(ShopApi);
@@ -31,39 +34,54 @@ export class NewTicketPage {
   protected readonly shop = inject(ShopStore);
   protected readonly support = inject(SupportStore);
 
-  /** The order as the shop knows it: one that is not this customer's is left out. */
-  private readonly about = signal<Order | null>(null);
-  private asking: Promise<Order | null> = Promise.resolve(null);
+  private readonly orders = signal<readonly Order[]>([]);
+  private asking: Promise<void> = Promise.resolve();
 
-  protected readonly aboutText = computed(() => {
-    const order = this.about();
-    if (!order) return null;
-    const product = orderProductName(order, this.shop.shop(), (text, translations) => this.i18n.pick(text, translations));
-    return `${product} · ${this.i18n.months(order.months)} · ${this.i18n.date(order.createdTime, 'medium')}`;
-  });
+  /** The order that is chosen; empty for something else. */
+  protected readonly aboutId = signal('');
+  protected readonly choices = computed(() =>
+    this.orders().map((order) => {
+      const product = orderProductName(order, this.shop.shop(), (text, translations) => this.i18n.pick(text, translations));
+      const text = `${product} · ${this.i18n.months(order.months)} · ${this.i18n.date(order.createdTime, 'medium')}`;
+      return { orderId: order.orderId, text };
+    }),
+  );
 
   constructor() {
     effect(() => {
       const [orderId, customer] = [this.order(), this.auth.customer()];
       untracked(() => {
-        this.about.set(null);
-        this.asking = orderId && customer ? this.api.orderById(orderId).catch(() => null) : Promise.resolve(null);
-        const asked = this.asking;
-        void asked.then((order) => {
-          if (asked === this.asking) this.about.set(order);
-        });
+        this.orders.set([]);
+        this.aboutId.set('');
+        this.asking = customer ? this.readOrders(customer.customerId, orderId ?? '') : Promise.resolve();
       });
     });
   }
 
+  protected choose(event: Event): void {
+    this.aboutId.set((event.target as HTMLSelectElement).value);
+  }
+
   protected readonly send = async (message: TicketMessageRequest): Promise<void> => {
-    const order = await this.asking;
-    const { ticket } = await this.api.openTicket(order ? { ...message, aboutId: order.orderId } : message);
+    await this.asking;
+    const aboutId = this.aboutId();
+    const { ticket } = await this.api.openTicket(aboutId ? { ...message, aboutId } : message);
     // in place of this page: Back from the ticket leads to where the customer came from, not to an empty box
     void this.router.navigate(['/support', ticket.ticketNumber], { replaceUrl: true, state: { isSent: true } });
   };
 
   protected signIn(): void {
     void this.auth.signIn().catch(() => undefined);
+  }
+
+  /** The page stands without them: an order that is not this customer's, or orders that can't be read, are left out. */
+  private async readOrders(customerId: string, orderId: string): Promise<void> {
+    const [latest, own] = await Promise.all([
+      this.api.orders(ORDER_COUNT).catch((): Order[] => []),
+      orderId ? this.api.orderById(orderId).catch(() => null) : null,
+    ]);
+    if (customerId !== this.auth.customer()?.customerId || orderId !== (this.order() ?? '')) return;
+    this.orders.set(own && !latest.some((order) => order.orderId === own.orderId) ? [own, ...latest] : latest);
+    this.aboutId.set(own?.orderId ?? '');
   }
 }

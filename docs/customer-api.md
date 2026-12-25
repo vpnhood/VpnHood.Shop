@@ -393,7 +393,7 @@ whose `hasTickets` is false takes no new ticket, nor a message on a closed one; 
 
 - `requestId`: a GUID the page makes for this message. Sent again with the same id, the same ticket is answered, so a double
   click or a lost answer never writes twice.
-- `subject`: up to 250 characters. Left out, it is the beginning of the text.
+- `subject`: up to 250 characters. Left out, it is the beginning of the text, without a premium code that is in it.
 - `aboutId`: the customer's order it is about, or null.
 - `text`: 1 to 10,000 characters.
 - `files`: up to 5, of 10 MB together: pictures (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`), `.pdf`, `.txt` and `.log`. A file has to be what
