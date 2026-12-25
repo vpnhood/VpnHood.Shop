@@ -4,7 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { Quote, QuoteRequest, Shop } from '../api/models';
 import { SHOP_CONFIG } from '../config';
 import { Notice } from '../notice';
-import { SHOP_PREVIEW } from './preview-link';
+import { SHOP_PREVIEW } from './shop-preview';
 
 /**
  * A preview's customer API: the shop that the preview was told to show, and a price worked out from it. No call of a

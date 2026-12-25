@@ -170,7 +170,7 @@ describe('plansOf', () => {
       {
         ...premium,
         terms: terms.map(([months, listMonthly, monthlyPrice = listMonthly]) =>
-          term(`t${months}`, months, [price('USD', listMonthly * months, { price: monthlyPrice * months, monthlyPrice })]),
+          term(`t${months}`, months, [price('USD', listMonthly * months, { price: monthlyPrice * months, monthlyPrice, months })]),
         ),
       },
     ]);
@@ -224,8 +224,30 @@ describe('plansOf', () => {
   });
 
   it("writes a saving in the page's language", () => {
-    const [product] = plansOf(shop([premium]), 'USD', page('de'));
+    const [product] = plansOf(lengths([1, 5], [12, 3.5]), 'USD', page('de'));
     expect(product?.terms[1]?.saving).toBe('Save 30\u00a0%');
+  });
+
+  it('says nothing of a saving or of the cheapest where a price does not say its months: a guess could turn a loss into a saving', () => {
+    // one month for $10 with a month more of an offer's, which is $5 a month; a year for $96 is $8 a month, and no saving
+    const month = price('USD', 10, { price: 10, monthlyPrice: 5 });
+    const year = price('USD', 96, { price: 96, monthlyPrice: 8 });
+    const sold = shop([{ ...premium, terms: [term('m', 1, [month]), term('y', 12, [year], { isFeatured: true })] }]);
+    const [product] = plansOf(sold, 'USD', page());
+    expect(product?.terms.map((shown) => [shown.saving, shown.cheapest])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
+    expect(product?.savingAgainst).toBeNull();
+
+    // with the months said, the year is seen to cost more a month, and the month is the cheaper one today; by the list it is not
+    const told = shop([
+      { ...premium, terms: [term('m', 1, [{ ...month, months: 2 }]), term('y', 12, [{ ...year, months: 12 }], { isFeatured: true })] },
+    ]);
+    expect(plansOf(told, 'USD', page())[0]?.terms.map((shown) => [shown.saving, shown.cheapest])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
   });
 
   it('knows the lengths that no other costs less a month than, today and by the list: "Best value" is true of them alone', () => {
@@ -240,6 +262,8 @@ describe('plansOf', () => {
     expect(cheapest([1, 5], [12, 3.5, 2.8], [24, 3])).toEqual([false, false, false]);
     expect(cheapest([1, 5], [12, 3.5, 2.8], [24, 3.6])).toEqual([false, true, false]);
     expect(cheapest([1, 5], [12, 5])).toEqual([true, true]);
+    // $3.30 over three months is no less a month than $1.10, whatever the division's last digit says
+    expect(cheapest([1, 1.1], [3, 1.1])).toEqual([true, true]);
     expect(cheapest([12, 3])).toEqual([true]);
   });
 

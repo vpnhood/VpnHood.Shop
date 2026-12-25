@@ -16,24 +16,23 @@ import { Design } from './core/design/design';
 import { SHOP_DESIGN } from './core/design/design-store';
 import { Look } from './core/design/look';
 import { I18n } from './core/i18n/i18n';
-import { Preview } from './core/preview/preview';
-import { previewBackend } from './core/preview/preview-backend';
-import { PreviewLink, SHOP_PREVIEW } from './core/preview/preview-link';
+import type { OpenPreview } from './core/preview/preview-start';
+import { SHOP_PREVIEW } from './core/preview/shop-preview';
 import { ShopStore } from './core/shop/shop-store';
 import { ShopTitle } from './core/title';
 
 /**
  * The app for one shop: `config` is what `shop.config.json` held, null where it could not be read, and `design` the
- * shop's design, or the default look. `preview` is the link to the page that frames a preview, which then says what
- * the app shows; null in a shop.
+ * shop's design, or the default look. `preview` is what a preview brings, where the page that frames it says what the
+ * app shows; null in a shop, whose page loads nothing of a preview's code.
  */
-export function appConfig(config: ShopConfig | null, design: Design, preview: PreviewLink | null = null): ApplicationConfig {
+export function appConfig(config: ShopConfig | null, design: Design, preview: OpenPreview | null = null): ApplicationConfig {
   return {
     providers: [
       provideBrowserGlobalErrorListeners(),
       { provide: SHOP_CONFIG, useValue: config },
       { provide: SHOP_DESIGN, useValue: design },
-      { provide: SHOP_PREVIEW, useValue: preview },
+      { provide: SHOP_PREVIEW, useValue: preview?.link ?? null },
       provideRouter(
         routes,
         // a route's parameters and its query reach the page as inputs
@@ -44,7 +43,7 @@ export function appConfig(config: ShopConfig | null, design: Design, preview: Pr
       { provide: TitleStrategy, useClass: ShopTitle },
       // HttpClient uses fetch, Angular's default
       // a preview answers its calls itself: none of them leaves the page
-      provideHttpClient(withInterceptors([authInterceptor, previewBackend])),
+      provideHttpClient(withInterceptors(preview ? [authInterceptor, preview.backend] : [authInterceptor])),
       provideAppInitializer(() => {
         const i18n = inject(I18n);
         const shop = inject(ShopStore);
@@ -55,8 +54,8 @@ export function appConfig(config: ShopConfig | null, design: Design, preview: Pr
         void shop.load();
         void auth.restore();
         // The language's words do come first: a page must not show in English and then change.
-        const preview = inject(Preview);
-        return i18n.start().then(() => preview.start());
+        const previewer = preview ? inject(preview.service) : null;
+        return i18n.start().then(() => previewer?.start());
       }),
     ],
   };

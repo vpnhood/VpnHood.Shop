@@ -7,7 +7,8 @@ import { Observable, firstValueFrom, of } from 'rxjs';
 import { Shop } from '../api/models';
 import { SHOP_CONFIG } from '../config';
 import { previewBackend, quoteOf } from './preview-backend';
-import { PreviewLink, SHOP_PREVIEW } from './preview-link';
+import { PreviewLink } from './preview-link';
+import { SHOP_PREVIEW } from './shop-preview';
 
 const shopOf = (sample: object): Shop =>
   ({

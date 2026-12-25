@@ -345,6 +345,8 @@ is no shop. It calls nobody: the shop, its design and its language come by messa
 - **Samples:** `sample: "one"`, `"three"` or `"twelve"` shows a catalogue of that many products in the place of the shop's
   own ([`src/design/samples`](src/design/samples)), to try a layout on.
 - **An address of its own**, never a shop's: a shop's host forbids every frame, and a shop's own file names no parent.
+- **Its code is a file of its own**, which a page loads only once its configuration names a parent
+  ([`preview-start.ts`](src/app/core/preview/preview-start.ts)): a shop's customers never get it.
 
 ## Security
 

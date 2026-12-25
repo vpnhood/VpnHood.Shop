@@ -7,7 +7,8 @@ import { Look } from '../design/look';
 import { I18n } from '../i18n/i18n';
 import { Notice } from '../notice';
 import { ShopStore } from '../shop/shop-store';
-import { PreviewChange, PreviewPage, SHOP_PREVIEW, readPreviewShop } from './preview-link';
+import { PreviewChange, PreviewPage, readPreviewShop } from './preview-link';
+import { SHOP_PREVIEW } from './shop-preview';
 
 /** Does what the page that frames a preview says: another design, another shop, another language, another page. */
 @Injectable({ providedIn: 'root' })
@@ -70,14 +71,29 @@ export class Preview {
         this.look.showSystem(change.look);
         return;
       case 'page':
-        await this.router.navigateByUrl(this.addressOf(change.page));
+        // already on such a page, as another product's checkout that its person walked to: the shop stays there
+        if (!this.isOn(change.page)) await this.router.navigateByUrl(this.addressOf(change.page));
     }
   }
 
   private async followCatalogue(): Promise<void> {
+    if (this.isOn('checkout')) await this.router.navigateByUrl(this.addressOf('checkout'));
+    else if (this.isOn('product')) await this.router.navigateByUrl(this.addressOf('product'));
+  }
+
+  /** Whether the page that shows is of that kind, whichever product or length it is of. */
+  private isOn(page: PreviewPage): boolean {
     const path = this.router.url.split(/[?#]/)[0] ?? '';
-    if (path.startsWith('/checkout/')) await this.router.navigateByUrl(this.addressOf('checkout'));
-    else if (path.startsWith('/products/')) await this.router.navigateByUrl(this.addressOf('product'));
+    switch (page) {
+      case 'plans':
+        return path === '/';
+      case 'product':
+        return path.startsWith('/products/');
+      case 'checkout':
+        return path.startsWith('/checkout/');
+      case 'download':
+        return path === '/download';
+    }
   }
 
   /** A page's address in the shop that is shown: of its first product and that product's first length, where a page needs one. */

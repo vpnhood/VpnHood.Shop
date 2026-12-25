@@ -6,7 +6,7 @@ import { readProblem } from '../api/problem';
 import { ShopApi } from '../api/shop-api';
 import { I18n } from '../i18n/i18n';
 import { Notice } from '../notice';
-import { SHOP_PREVIEW } from '../preview/preview-link';
+import { SHOP_PREVIEW } from '../preview/shop-preview';
 import { safeReturnPath } from '../security/safe-url';
 import { ShopStore } from '../shop/shop-store';
 import { readStored, store } from '../util/storage';

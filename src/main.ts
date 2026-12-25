@@ -2,9 +2,8 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { App } from './app/app';
 import { appConfig } from './app/app.config';
 import { loadStartFile } from './app/core/config';
-import { DEFAULT_DESIGN, readDesign } from './app/core/design/design';
+import { DEFAULT_DESIGN } from './app/core/design/design';
 import { loadShopDesign } from './app/core/design/design-store';
-import { PREVIEW_CONFIG, PreviewLink, readPreviewShop } from './app/core/preview/preview-link';
 
 /**
  * The configuration and the design are read before the app starts: one build serves any shop, in that shop's own look.
@@ -18,17 +17,11 @@ async function start(): Promise<void> {
     return;
   }
 
-  const link = new PreviewLink(window, file.preview.parents);
-  const open = await link.open();
-  if (!open) {
-    // nobody frames the page, or nobody said what to show: there is no shop here
-    await bootstrapApplication(App, appConfig(null, DEFAULT_DESIGN));
-    return;
-  }
-  link.language = open.language;
-  link.look = open.look;
-  link.shop = await readPreviewShop(open.shop, open.sample, document.baseURI).catch(() => null);
-  await bootstrapApplication(App, appConfig(PREVIEW_CONFIG(document.baseURI), readDesign(open.design), link));
+  // a preview's code comes only where a page is one: no customer of a shop loads it
+  const { openPreview } = await import('./app/core/preview/preview-start');
+  const preview = await openPreview(window, file.preview.parents);
+  // nobody frames the page, or nobody said what to show: there is no shop here
+  await bootstrapApplication(App, preview ? appConfig(preview.config, preview.design, preview) : appConfig(null, DEFAULT_DESIGN));
 }
 
 start().catch((error: unknown) => console.error(error));

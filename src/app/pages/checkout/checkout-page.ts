@@ -176,7 +176,8 @@ export class CheckoutPage {
       label: this.i18n.t('checkout.code_line', { code: this.i18n.ltr(checked.code) }),
       promotion: quote.promotionLabel ? this.i18n.pick(quote.promotionLabel, quote.promotionLabelTranslations) : null,
       base: this.i18n.money(base, currency),
-      was: reference > base ? this.i18n.money(reference, currency) : null,
+      // 8.20 and 1.10 make a hair less than 9.30 as a computer adds them: such a price is not struck against itself
+      was: reference - base > 1e-6 ? this.i18n.money(reference, currency) : null,
       saving: saving > 0 ? this.i18n.money(-saving, currency) : null,
       months: months > 0 ? this.i18n.t('checkout.code_months', { duration }) : null,
       fewer: months < 0 ? this.i18n.t('checkout.code_months_fewer', { duration }) : null,

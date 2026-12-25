@@ -103,8 +103,10 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
     const anyFeatured = priced.some(({ term }) => term.isFeatured);
     // the terms come by their length: the first is the one that the longer ones are held against
     const [shortest] = priced;
-    // the least that a length costs a month, today and by the list: "Best value" is held to both, as a saving is
-    const least = Math.min(...priced.map(monthlyOf));
+    // The least that a length costs a month, today and by the list: "Best value" is held to both, as a saving is. Where a
+    // price does not say its months, what a month costs is not known, and no length is called the cheapest.
+    const rates = priced.map(monthlyOf);
+    const least = rates.includes(null) ? null : Math.min(...rates.filter((rate) => rate !== null));
     const leastByList = Math.min(...priced.map(listMonthlyOf));
     const terms = priced.map((sold): TermView => {
       const { term, price } = sold;
@@ -119,7 +121,7 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
         lead: leadOf(price, currency, i18n),
         promotion: price.promotionLabel ? i18n.pick(price.promotionLabel, price.promotionLabelTranslations) : null,
         saving: shortest ? savingOf(sold, shortest, i18n) : null,
-        cheapest: monthlyOf(sold) <= least && listMonthlyOf(sold) <= leastByList,
+        cheapest: least !== null && (monthlyOf(sold) ?? Infinity) <= least + SAME && listMonthlyOf(sold) <= leastByList + SAME,
         after: product.canAutoRenew ? afterOf(term, price, i18n) : null,
         strong: term.isFeatured || !anyFeatured,
       };
@@ -153,8 +155,9 @@ export function rowsOf(shop: Shop, currency: string, i18n: PageFormats, monthly 
     const single = others.length === 0;
     const [known, ...otherKnown] = monthly ? priced.filter(({ price }) => price.months !== undefined) : [];
     // the first of two that cost the same: the shorter one, as the terms come by their length
+    const rate = (sold: Priced): number => monthlyOf(sold) ?? Infinity;
     const least = known
-      ? otherKnown.reduce((best, next) => (monthlyOf(next) < monthlyOf(best) ? next : best), known)
+      ? otherKnown.reduce((best, next) => (rate(next) < rate(best) - SAME ? next : best), known)
       : others.reduce((best, next) => (next.price.price < best.price.price ? next : best), first);
     const months = known ? (least.price.months ?? least.term.months) : least.term.months;
     const paid = { price: i18n.money(least.price.price, currency), duration: i18n.months(months) };
@@ -214,13 +217,18 @@ function rowLeadOf(least: Priced, single: boolean, monthly: boolean, currency: s
 /**
  * How much less a length costs a month than the product's shortest one: by the list's prices and by today's, the smaller
  * of the two, in whole per cent and never rounded up. So an offer on either length leaves no saving standing that is not
- * there without it, and none that is gone with it. Null where the length saves nothing.
+ * there without it, and none that is gone with it. Null where the length saves nothing, and where a price does not say
+ * the months that it is for.
  */
 function savingOf(longer: Priced, shortest: Priced, i18n: PageFormats): string | null {
   if (longer.term.months <= shortest.term.months) return null;
 
+  // what a month costs today is known of both, or nothing is said: a guess could turn a loss into a saving
+  const [today, against] = [monthlyOf(longer), monthlyOf(shortest)];
+  if (today === null || against === null) return null;
+
   const byList = shareLess(listMonthlyOf(longer), listMonthlyOf(shortest));
-  const byToday = shareLess(monthlyOf(longer), monthlyOf(shortest));
+  const byToday = shareLess(today, against);
   // a hair's breadth is added before the fraction is cut: 10% must not come out of the division as 9.999…
   const percent = Math.floor(Math.min(byList, byToday) * 100 + 1e-9);
   return percent >= 1 ? i18n.t('plans.save', { percent: i18n.percent(percent) }) : null;
@@ -229,11 +237,15 @@ function savingOf(longer: Priced, shortest: Priced, i18n: PageFormats): string |
 /**
  * What a length costs a month, as exactly as the page knows it: what is paid, over the months that this is for. The API's
  * own price a month is rounded to the currency's coin, which is right for showing and would make 9.99% less into 10%.
- * A price that does not say its months is taken over the term's own: no fewer than it is for, so nothing is overstated.
+ * Null for a price that does not say its months: a promotion may add some, and what the term's own length gives would
+ * then be more than a month really costs, against which another length would seem to save.
  */
-function monthlyOf({ term, price }: Priced): number {
-  return price.price / (price.months ?? term.months);
+function monthlyOf({ price }: Priced): number | null {
+  return price.months === undefined ? null : price.price / price.months;
 }
+
+/** Two amounts that differ by less are the same amount: 3.30 over 3 months is no less a month than 1.10. */
+const SAME = 1e-9;
 
 /** What a length costs a month by the list's price, which no offer changes and no month is added to. */
 function listMonthlyOf({ term, price }: Priced): number {

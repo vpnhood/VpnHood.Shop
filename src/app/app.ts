@@ -5,7 +5,7 @@ import { filter } from 'rxjs';
 import { Footer } from '../theme/footer';
 import { TopBar } from '../theme/top-bar';
 import { SHOP_CONFIG } from './core/config';
-import { SHOP_PREVIEW } from './core/preview/preview-link';
+import { SHOP_PREVIEW } from './core/preview/shop-preview';
 import { TranslatePipe } from './core/i18n/t.pipe';
 import { Notice } from './core/notice';
 import { ShopStore } from './core/shop/shop-store';

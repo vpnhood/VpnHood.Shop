@@ -1,4 +1,3 @@
-import { InjectionToken } from '@angular/core';
 import { ShopConfig } from '../config';
 import { DESIGN_SCHEMA } from '../design/design-schema';
 
@@ -29,6 +28,9 @@ export type PreviewPage = (typeof PREVIEW_PAGES)[number];
 /** The samples of a shop that the build carries, by how many products each has. */
 export const PREVIEW_SAMPLES = ['one', 'three', 'twelve'] as const;
 
+/** A sample that has not come by then is given up: the preview's changes go one after the other, and none waits for good. */
+const SAMPLE_TIMEOUT_MS = 8_000;
+
 /** A page that frames the preview and has not said what to show by then is given up. */
 const OPEN_TIMEOUT_MS = 10_000;
 
@@ -52,9 +54,6 @@ export type PreviewChange =
   | { readonly type: 'language'; readonly language: string }
   | { readonly type: 'look'; readonly look: PreviewLook }
   | { readonly type: 'page'; readonly page: PreviewPage };
-
-/** The preview's link to the page that frames it; null in a shop, which is none. */
-export const SHOP_PREVIEW = new InjectionToken<PreviewLink | null>('shop.preview', { factory: () => null });
 
 /**
  * The link to the page that frames a preview. A message counts only from that page's own window, at one of the origins
@@ -164,7 +163,7 @@ export class PreviewLink {
 export async function readPreviewShop(shop: unknown, sample: string | null, base: string): Promise<unknown> {
   const known = PREVIEW_SAMPLES.find((name) => name === sample);
   if (!known || !isRecord(shop)) return shop;
-  const response = await fetch(new URL(`design/samples/${known}.json`, base));
+  const response = await fetch(new URL(`design/samples/${known}.json`, base), { signal: AbortSignal.timeout(SAMPLE_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`The sample "${known}" answered ${response.status}`);
   const catalogue: unknown = await response.json();
   return isRecord(catalogue) ? { ...shop, currencies: catalogue['currencies'], products: catalogue['products'] } : shop;
