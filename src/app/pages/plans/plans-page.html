@@ -41,6 +41,12 @@
       }
     </div>
 
+    @if (promoNote(); as note) {
+      <p class="notice plans__promo">
+        <shop-icon name="tag" /><span>{{ note }}</span>
+      </p>
+    }
+
     @if (layout() === 'rows') {
       <!-- a product a line: its name, where its prices begin, and the way to its lengths -->
       <ul class="rows" role="list">
@@ -67,6 +73,7 @@
             <a
               class="button button--tonal row__action"
               [routerLink]="row.single ? ['/checkout', row.termId] : ['/products', row.productId]"
+              [queryParams]="row.single ? checkoutParams() : plansParams()"
               [attr.aria-describedby]="'product-' + row.productId"
               >{{ 'plans.choose' | t }}</a
             >
@@ -93,21 +100,48 @@
                 <span class="pill pill--solid term__badge">{{ words | t }}</span>
               }
               <p class="term__name" role="heading" [attr.aria-level]="only() ? 2 : 3" [id]="'term-' + term.termId">{{ term.duration }}</p>
-              <p class="term__price">
-                <span class="price ltr" dir="ltr">{{ term.price }}</span>
-                @if (term.was; as was) {
-                  <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
-                  <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
-                }
-              </p>
-              <p class="term__monthly">
-                @if (term.monthly; as monthly) {
-                  {{ 'plans.per_month' | t: { price: monthly } }}
-                }
-              </p>
-              <p class="term__promo">
+              @if (monthlyFirst()) {
+                <!-- the price a month leads, set large inside its own sentence; what is paid stands under it -->
+                <p class="term__price">
+                  <bdi class="term__lead"
+                    >{{ monthlyWords().before }}<span class="price ltr" dir="ltr">{{ term.monthly ?? term.price }}</span
+                    >{{ monthlyWords().after }}</bdi
+                  >
+                  <!-- one month's price is what is paid: the price it is shown against stands beside it, as ever -->
+                  @if (term.monthly ? null : term.was; as was) {
+                    <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+                    <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+                  }
+                </p>
+                <p class="term__monthly">
+                  @if (term.monthly) {
+                    {{ 'plans.you_pay' | t: { price: term.price } }}
+                    @if (term.was; as was) {
+                      <s class="price-was price-was--line ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+                      <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+                    }
+                  }
+                </p>
+              } @else {
+                <p class="term__price">
+                  <span class="price ltr" dir="ltr">{{ term.price }}</span>
+                  @if (term.was; as was) {
+                    <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+                    <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+                  }
+                </p>
+                <p class="term__monthly">
+                  @if (term.monthly; as monthly) {
+                    {{ 'plans.per_month' | t: { price: monthly } }}
+                  }
+                </p>
+              }
+              <p class="term__promo" [class.term__promo--pills]="showsSaving()">
                 @if (term.promotion; as promotion) {
                   <span class="pill"><shop-icon name="tag" />{{ promotion }}</span>
+                }
+                @if (showsSaving() ? term.saving : null; as saving) {
+                  <span class="pill pill--success">{{ saving }}</span>
                 }
               </p>
               @if (term.after; as after) {
@@ -160,7 +194,7 @@
     }
     @if (ownPage()) {
       <div class="plans__back">
-        <a class="button button--quiet" routerLink="/">{{ 'plans.all' | t }}</a>
+        <a class="button button--quiet" routerLink="/" [queryParams]="plansParams()">{{ 'plans.all' | t }}</a>
       </div>
     }
   </div>

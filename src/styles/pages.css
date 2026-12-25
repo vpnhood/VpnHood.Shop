@@ -57,6 +57,11 @@
   letter-spacing: -0.025em;
 }
 
+/* said to a visitor who came with a promotion code */
+.plans__promo {
+  margin-block-end: var(--shop-space-5);
+}
+
 .plans__about,
 .product__about {
   grid-column: 1 / -1;
@@ -127,8 +132,32 @@
   font-size: 0.9375rem;
 }
 
+/* A price a month that leads a card: the number in a price's own size, the words of its sentence small beside it. */
+.term__lead {
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.term__lead > .price {
+  color: var(--shop-text);
+}
+
+/* the price that what is paid is shown against, in the small line under a leading price a month */
+.price-was--line {
+  margin-inline-start: var(--shop-space-2);
+  font-size: inherit;
+  line-height: inherit;
+}
+
 .term__promo {
   margin-block-start: var(--shop-space-3);
+}
+
+/* where a saving stands beside a promotion's words: the two keep apart, also on two lines */
+.term__promo--pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shop-space-2);
 }
 
 /* a line a term does not have takes no room */

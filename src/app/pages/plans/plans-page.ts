@@ -8,11 +8,15 @@ import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
 import { plansOf, rowsOf } from './plans-view';
 
+/** How long a promotion code can be: what the checkout's box takes. */
+const PROMO_MAX_LENGTH = 64;
+
 /**
  * The shop's first page: its products, laid out as the shop's design has it. Cards show each product with its terms; rows
  * show a product a line, for a shop with many, and a line leads to the product's own page (`/products/<id>`), which is
  * this page for that product alone. From a code's own page it is where more time for that code is chosen: `?renew=`
- * names the order the code came with, and `?product=` what it was.
+ * names the order the code came with, and `?product=` what it was. A promotion code in the address (`?promo=`), as in a
+ * link that a seller hands out, goes with the visitor to the checkout.
  */
 @Component({
   selector: 'shop-plans-page',
@@ -25,6 +29,8 @@ export class PlansPage {
   readonly renew = input<string>();
   /** The one product the page is for: of a product's own address, or of the code that is renewed. */
   readonly product = input<string>();
+  /** A promotion code that the visitor came with. */
+  readonly promo = input<string>();
 
   protected readonly shop = inject(ShopStore);
   private readonly i18n = inject(I18n);
@@ -52,6 +58,15 @@ export class PlansPage {
     }
   });
 
+  /** Whether a length leads with its price a month, and what is paid stands under it: the shop's design says. */
+  protected readonly monthlyFirst = computed(() => this.designs.design().choice('plans.price') === 'monthly');
+
+  /** "{price} a month" around its price, which the page sets large. */
+  protected readonly monthlyWords = computed(() => this.i18n.around('plans.per_month', 'price'));
+
+  /** Whether a longer length says what it saves against the shortest one. */
+  protected readonly showsSaving = computed(() => this.designs.design().choice('plans.saving') === 'percent');
+
   protected readonly products = computed(() => {
     const shop = this.shop.shop();
     const currency = this.shop.currency();
@@ -61,7 +76,7 @@ export class PlansPage {
   protected readonly rows = computed(() => {
     const shop = this.shop.shop();
     const currency = this.shop.currency();
-    return shop && currency && this.layout() === 'rows' ? rowsOf(shop, currency, this.i18n) : [];
+    return shop && currency && this.layout() === 'rows' ? rowsOf(shop, currency, this.i18n, this.monthlyFirst()) : [];
   });
 
   /** A product's own address whose product the shop doesn't sell: an old link, or a mistyped one. */
@@ -74,10 +89,25 @@ export class PlansPage {
   /** Whether this is one product's own page, which leads back to all of them. */
   protected readonly ownPage = computed(() => !!this.product() && !this.renew());
 
-  /** What the checkout is told with the term: the code it is for, if one runs on. */
+  /** The promotion code that the visitor came with, as a code is: no longer than the checkout's box takes. */
+  private readonly code = computed(() => this.promo()?.trim().slice(0, PROMO_MAX_LENGTH) || null);
+
+  /** Said over the plans to a visitor who came with a promotion code: the plans show the prices without it. */
+  protected readonly promoNote = computed(() => {
+    const code = this.code();
+    return code ? this.i18n.t('plans.promo_note', { code: this.i18n.ltr(code) }) : null;
+  });
+
+  /** What another page of the plans is told: the promotion code, which goes along to the checkout. */
+  protected readonly plansParams = computed(() => {
+    const promo = this.code();
+    return promo ? { promo } : {};
+  });
+
+  /** What the checkout is told with the term: the code it is for, if one runs on, and the promotion code. */
   protected readonly checkoutParams = computed(() => {
     const renew = this.renew();
-    return renew ? { renew } : {};
+    return renew ? { renew, ...this.plansParams() } : this.plansParams();
   });
 
   /** One product is the common case: the page is then that product's own, under its name. */

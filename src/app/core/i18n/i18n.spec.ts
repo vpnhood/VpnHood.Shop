@@ -112,6 +112,21 @@ describe('I18n', () => {
       expect(i18n.t('checkout.pay', {})).toBe('Pay {price}');
     });
 
+    it("come in two pieces around a value that the page sets apart, in each language's own order", async () => {
+      expect(i18n.around('checkout.pay', 'price')).toEqual({ before: 'Pay ', after: '' });
+      expect(i18n.around('plans.per_month', 'price')).toEqual({ before: '', after: ' a month' });
+      await i18n.use('fa');
+      expect(i18n.around('checkout.pay', 'price')).toEqual({ before: 'پرداخت ', after: '' });
+      // a text without the value is all before it
+      expect(i18n.around('plans.choose', 'price')).toEqual({ before: 'انتخاب', after: '' });
+    });
+
+    it('write per cent as the language does', async () => {
+      expect(i18n.percent(44)).toBe('44%');
+      await i18n.use('de');
+      expect(i18n.percent(44)).toBe('44\u00a0%');
+    });
+
     it('skip what in a dictionary is not a text', async () => {
       serveDictionaries({ de: { 'plans.choose': 7, 'plans.best_value': 'Bester Preis' } });
       await i18n.use('de');

@@ -18,7 +18,9 @@ It is also made to be forked. A seller changes the colours, the logo, the words 
 - **Download** (`/download`): the shop's own app, for every device it is there for, the visitor's own first: a store's page, a
   file with the steps to install it, or a command to copy. A shop without an app of its own has no such page, and its top bar
   leads to the address that its settings give for the app, if any.
-- **Checkout** (`/checkout/<term>`): what is bought, a box for a promotion code, one button that pays.
+- **Checkout** (`/checkout/<term>`): what is bought, a box for a promotion code, one button that pays. A code in the address
+  (`?promo=WELCOME`) is applied as if typed, and a link to the plans with it (`/?promo=WELCOME`) carries it there: a seller
+  hands out a link instead of a code to type.
 - **An order** (`/orders/<order>`): where the payment page sends the customer back. It waits for the payment, then shows
   the code with the three steps to use it.
 - **My codes** (`/orders`): the customer's orders, the newest first.
@@ -134,6 +136,8 @@ shop looks as it always did.
 | `theme.corners` | `auto`, `square`, `rounded`, `round` | the look's own corners, or these whatever the look |
 | `theme.font` | `sans`, `serif` | one of the device's own fonts: nothing is downloaded for either |
 | `plans.layout` | `cards`, `rows` | each product with its terms as cards, or a product a line, for a shop with many. A line leads to the product's own page, `/products/<id>` |
+| `plans.price` | `total`, `monthly` | what stands large on a term: what is paid, with its price a month under it, or the price a month, with what is paid under it. Lines lead with the same |
+| `plans.saving` | `none`, `percent` | a longer term says what it saves a month against the product's shortest one ("Save 44%"), in whole per cent and never rounded up |
 | `plans.badge` | `best_value`, `recommended`, `none` | the words on the featured term: "Best value", "Recommended", or its line alone |
 | `checkout.code_box` | `open`, `link` | the box for a promotion code as it always was, or behind "Have a promotion code?", for a shop that seldom gives one. It opens by itself for a visitor who comes with a code |
 
@@ -371,8 +375,9 @@ once: `npx playwright install chromium`.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
 - It shows the shop in a design: each look, a shop that is always light or always dark, corners and a font apart from
-  the look, other words on the featured term, the code's box behind a link, the plans as lines, a design that can't be
-  read, one that never comes, and one that the page itself carries.
+  the look, other words on the featured term, the code's box behind a link, the price a month first, what a longer term
+  saves, the plans as lines, a design that can't be read, one that never comes, and one that the page itself carries.
+- It comes to the plans by a link with a promotion code, and finds it applied at the checkout and kept on the way back.
 - It frames a preview from the one page that may, tells it a shop, a sample, a design, a language and a page, and checks
   that it called nobody and that the shop itself shows in no frame.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.

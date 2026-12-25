@@ -1938,6 +1938,129 @@ async function designedDetails() {
   }
 }
 
+/** How a design shows prices: the price a month first, and what a longer length saves against the shortest one. */
+async function designedPrices() {
+  const card = (page, months) => page.locator('.product', { hasText: 'Premium' }).first().locator('.term').nth(months);
+
+  // the price a month leads, set large in its own sentence; what is paid stands under it, with the price it is shown against
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.price': 'monthly' });
+    await page.goto(shopUrl);
+    await plans(page);
+    const [one, , twelve] = [card(page, 0), card(page, 1), card(page, 2)];
+    check((await text(twelve, '.term__lead')) === '$2.80 a month', 'A length leads with what it costs a month');
+    check((await text(twelve, '.term__lead .price')) === '$2.80', 'with the price itself set large');
+    const under = await text(twelve, '.term__monthly');
+    check(under.includes('You pay $33.60') && under.includes('$42.00'), `What is paid stands under it, with the price before: ${under}`);
+    check((await text(one, '.term__lead')) === '$5.00 a month', "One month's price is its price a month");
+    check(!(await one.locator('.term__monthly').isVisible()), 'and nothing more is said under it');
+    await look(visit, 'price-monthly');
+    await close(visit);
+  }
+
+  // what a longer length saves a month against the shortest one, in whole per cent
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.saving': 'percent' });
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await card(page, 0).locator('.pill--success').count()) === 0, 'The shortest length saves nothing against itself');
+    check((await text(card(page, 1), '.pill--success')) === 'Save 10%', 'Three months at $4.50 a month save 10% against $5.00');
+    check((await text(card(page, 2), '.pill--success')) === 'Save 44%', 'Twelve months at $2.80 a month save 44%');
+    const family = page.locator('.product', { hasText: 'Family' }).first();
+    check((await text(family, '.pill--success')) === 'Save 22%', '$7.00 a month against $9.00 is 22%, never rounded up');
+    await look(visit, 'saving');
+    await close(visit);
+  }
+
+  // both, on a desktop, dark, and in Persian; and as lines, which lead with the least that a length costs a month
+  for (const variant of [
+    { size: DESKTOP, scheme: 'dark', name: 'price-monthly-saving-desktop-dark' },
+    { size: PHONE, scheme: 'light', language: 'fa', name: 'price-monthly-saving-fa' },
+  ]) {
+    const { name, ...options } = variant;
+    const visit = await open({ ...options, folder: 'design' });
+    await withDesign(visit.context, { 'plans.price': 'monthly', 'plans.saving': 'percent' });
+    await visit.page.goto(shopUrl);
+    await plans(visit.page);
+    await look(visit, name);
+    await close(visit);
+  }
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'plans.layout': 'rows', 'plans.price': 'monthly' });
+    await page.goto(shopUrl);
+    await page.locator('.row__action').first().waitFor();
+    const premium = page.locator('.row', { hasText: 'Premium' }).first();
+    check((await text(premium, '.row__lead')) === 'From $2.80 a month', 'A line leads with the least that a length costs a month');
+    check((await text(premium, '.row__detail')) === '12 months', 'and names the length that costs it');
+    await look(visit, 'price-monthly-rows');
+    await close(visit);
+  }
+}
+
+/** A promotion code in a link, as a seller hands one out: it goes with the visitor from the plans to the checkout. */
+async function codeInALink() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(`${shopUrl}/?promo=WELCOME`);
+  await plans(page);
+  check(
+    (await text(page, '.plans__promo')) === 'Your code WELCOME is applied at the checkout.',
+    'The plans say that the code of the link goes along',
+  );
+  await look(visit, 'plans-with-a-code');
+  await page.locator('a.term__action').first().click();
+  await page.waitForURL(/\/checkout\//);
+  await page.locator('.notice--success').waitFor();
+  check((await text(page, '.promo__outcome')).includes('The code WELCOME is applied.'), 'The checkout applies it without a word typed');
+  check((await text(page, '.totals__row--total .price')) === '$4.50', "and the price is the code's");
+
+  // the way back to the plans keeps it, and a code that is taken off is gone from there too
+  await page.locator('.pay__back').click();
+  await plans(page);
+  check(new URL(page.url()).searchParams.get('promo') === 'WELCOME', 'Another plan is chosen with the code still there');
+  await page.locator('a.term__action').first().click();
+  await page.locator('.notice--success').waitFor();
+  await page.locator('.promo__remove').click();
+  await page.locator('.notice--success').waitFor({ state: 'detached' });
+  await page.locator('.pay__back').click();
+  await plans(page);
+  check((await page.locator('.plans__promo').count()) === 0, 'A code that was taken off goes back to no plan');
+  await close(visit);
+
+  // through a line and the product's own page, in a shop that shows its products as lines
+  {
+    const other = await open();
+    await withDesign(other.context, { 'plans.layout': 'rows' });
+    await other.page.goto(`${shopUrl}/?promo=WELCOME`);
+    await other.page.locator('.row', { hasText: 'Premium' }).first().locator('.row__action').click();
+    await other.page.waitForURL(/\/products\//);
+    await plans(other.page);
+    check((await other.page.locator('.plans__promo').count()) === 1, "A product's own page says of the code too");
+    await other.page.locator('a.term__action').first().click();
+    await other.page.locator('.notice--success').waitFor();
+    check((await text(other.page, '.totals__row--total .price')) === '$4.50', 'and its checkout applies it');
+    await close(other);
+  }
+
+  // what a link carries is shown as text, and no longer than a code can be
+  {
+    const other = await open();
+    const long = `${'<b>x</b>'.repeat(3)}${'9'.repeat(100)}`;
+    await other.page.goto(`${shopUrl}/?promo=${encodeURIComponent(long)}`);
+    await plans(other.page);
+    const said = await text(other.page, '.plans__promo');
+    check(said.includes('<b>x</b>') && !said.includes('9'.repeat(41)), `A link's code is text, cut at a code's length: ${said}`);
+    check((await other.page.locator('.plans__promo b').count()) === 0, 'Nothing of it is markup');
+    await close(other);
+  }
+}
+
 /** A shop with many products, as lines: each leads to its own page, or straight to the checkout. */
 async function plansAsRows() {
   const more = (id, name, description, terms) => ({
@@ -2465,6 +2588,8 @@ try {
     "a design's details: corners and a font apart from the look, the words on the featured plan, the code's box behind a link",
     designedDetails,
   );
+  await step('prices as a design has them: the price a month first, what a longer length saves, the same as lines', designedPrices);
+  await step('a promotion code in a link: said on the plans, applied at the checkout, kept on the way back', codeInALink);
   await step("the plans as lines: a product's own page, one length straight to the checkout, a product that is gone", plansAsRows);
   if (!overDevServer)
     await step('a preview: framed by the one page that may, shown what that page says, and calling nobody', previewInAFrame);

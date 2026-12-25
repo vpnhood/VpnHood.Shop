@@ -33,6 +33,13 @@ export function formatNumber(value: number, locale: string): string {
   return cached(`number|${locale}`, () => new Intl.NumberFormat(locale)).format(value);
 }
 
+/** A whole number of per cent, as the locale writes it: "44%", "44 %", "%44". */
+export function formatPercent(percent: number, locale: string): string {
+  return cached(`percent|${locale}`, () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })).format(
+    percent / 100,
+  );
+}
+
 /** A file's size in whole megabytes, as "146 MB", or in kilobytes below one: never torn apart at the end of a line. */
 export function formatFileSize(bytes: number, locale: string): string {
   const unit = bytes < 1_000_000 ? 'kilobyte' : 'megabyte';

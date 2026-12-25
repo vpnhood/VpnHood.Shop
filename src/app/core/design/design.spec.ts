@@ -173,6 +173,8 @@ const RELEASED: readonly SettingSchema[] = [
   { id: 'theme.corners', kind: 'choice', default: 'auto', options: ['auto', 'square', 'rounded', 'round'], attribute: 'data-corners' },
   { id: 'theme.font', kind: 'choice', default: 'sans', options: ['sans', 'serif'], attribute: 'data-font' },
   { id: 'plans.layout', kind: 'choice', default: 'cards', options: ['cards', 'rows'] },
+  { id: 'plans.price', kind: 'choice', default: 'total', options: ['total', 'monthly'] },
+  { id: 'plans.saving', kind: 'choice', default: 'none', options: ['none', 'percent'] },
   { id: 'plans.badge', kind: 'choice', default: 'best_value', options: ['best_value', 'recommended', 'none'] },
   { id: 'checkout.code_box', kind: 'choice', default: 'open', options: ['open', 'link'] },
 ];

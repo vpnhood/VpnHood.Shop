@@ -1,15 +1,16 @@
 import english from '../../../dictionary/en.json';
 import { Shop, Term, TermPrice } from '../../core/api/models';
-import { formatMoney, formatMonths, formatNumber } from '../../core/format/format';
+import { formatMoney, formatMonths, formatNumber, formatPercent } from '../../core/format/format';
 import { WordKey, WordParams } from '../../core/i18n/i18n';
 import { localized } from '../../core/i18n/languages';
-import { plansOf } from './plans-view';
+import { plansOf, rowsOf } from './plans-view';
 
 /** The page's formats, in a language. */
 const page = (language = 'en') => ({
   money: (amount: number, currency: string) => formatMoney(amount, currency, language),
   months: (count: number) => formatMonths(count, language),
   number: (value: number) => formatNumber(value, language),
+  percent: (value: number) => formatPercent(value, language),
   t: (key: WordKey, params: WordParams = {}) => english[key].replace(/\{(\w+)\}/g, (_, name: string) => String(params[name])),
   pick: (text: string, translations: Readonly<Record<string, string>> | null | undefined) => localized(text, translations, language),
 });
@@ -88,6 +89,7 @@ describe('plansOf', () => {
       was: null,
       monthly: null,
       promotion: null,
+      saving: null,
       after: null,
       strong: false,
     });
@@ -160,11 +162,66 @@ describe('plansOf', () => {
     expect(ids('sold-no-more')).toEqual([]);
   });
 
+  it('says of a longer length how much less it costs a month than the shortest one, and never more than is true', () => {
+    const lengths = (...terms: [number, number][]) =>
+      shop([{ ...premium, terms: terms.map(([months, monthlyPrice]) => term(`t${months}`, months, [price('USD', 0, { monthlyPrice })])) }]);
+    const savings = (...terms: [number, number][]) => plansOf(lengths(...terms), 'USD', page())[0]?.terms.map((shown) => shown.saving);
+
+    expect(savings([1, 5], [3, 4.5], [12, 2.8])).toEqual([null, 'Save 10%', 'Save 44%']);
+    // 3.34 of 5 is 33.2% less: a third would be more than is true
+    expect(savings([1, 5], [6, 3.34])).toEqual([null, 'Save 33%']);
+    // nothing for a length that costs as much or more a month, nor for less than a whole per cent
+    expect(savings([1, 5], [3, 5], [6, 5.5], [12, 4.96])).toEqual([null, null, null, null]);
+    // the shortest length that the shop sells is the one that the others are held against, whatever its length
+    expect(savings([3, 4], [12, 3])).toEqual([null, 'Save 25%']);
+    expect(savings([1, 0], [12, 0])).toEqual([null, null]);
+  });
+
+  it("writes a saving in the page's language", () => {
+    const [product] = plansOf(shop([premium]), 'USD', page('de'));
+    expect(product?.terms[1]?.saving).toBe('Save 44\u00a0%');
+  });
+
   it("shows the API's texts and the formats in the page's language", () => {
     const [product] = plansOf(shop([premium]), 'USD', page('fa'));
     expect(product?.name).toBe('ویژه');
     // a text without a translation stays as it is
     expect(product?.description).toBe('Every server, on up to 5 devices.');
     expect(product?.terms[1]).toMatchObject({ duration: '۱۲ ماه', promotion: 'آغاز' });
+  });
+});
+
+describe('rowsOf', () => {
+  const family = {
+    ...premium,
+    productId: 'family',
+    name: 'Family',
+    terms: [
+      term('f1', 1, [price('USD', 9)]),
+      term('f12', 12, [price('USD', 84, { monthlyPrice: 7 })]),
+      term('f24', 24, [price('USD', 150, { monthlyPrice: 6.25 })]),
+    ],
+  };
+  const travel = { ...premium, productId: 'travel', name: 'Travel', terms: [term('v1', 1, [price('USD', 4)])] };
+  const year = { ...premium, productId: 'year', name: 'Year', terms: [term('y12', 12, [price('USD', 36, { monthlyPrice: 3 })])] };
+
+  it('gives each product a line with the least that one of its lengths costs, and that length', () => {
+    const rows = rowsOf(shop([premium, family, travel]), 'USD', page());
+    expect(rows.map((row) => [row.name, row.lead, row.detail, row.single])).toEqual([
+      ['Premium', 'From $5.00', '1 month', false],
+      ['Family', 'From $9.00', '1 month', false],
+      ['Travel', '$4.00', '1 month', true],
+    ]);
+  });
+
+  it('leads with the least that a length costs a month, where the prices lead with that', () => {
+    const rows = rowsOf(shop([premium, family, travel, year]), 'USD', page(), true);
+    expect(rows.map((row) => [row.name, row.lead, row.detail, row.termId])).toEqual([
+      ['Premium', 'From $2.80 a month', '12 months', 'twelve'],
+      ['Family', 'From $6.25 a month', '24 months', 'f24'],
+      // one month costs what it costs a month: its price says both
+      ['Travel', '$4.00', '1 month', 'v1'],
+      ['Year', '$3.00 a month', '12 months', 'y12'],
+    ]);
   });
 });

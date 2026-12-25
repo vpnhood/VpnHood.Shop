@@ -166,11 +166,12 @@ export class CheckoutPage {
    */
   protected readonly waits = computed(() => this.busy() !== null || (this.quoting() && this.auth.customer() !== null));
 
-  /** The way back to the plans: to the ones that renew the same code, where one is renewed. */
+  /** The way back to the plans: to the ones that renew the same code, where one is renewed, and with the promotion code. */
   protected readonly plansParams = computed(() => {
     const renew = this.renew();
     const product = this.found()?.product.productId;
-    return renew && product ? { renew, product } : {};
+    const promo = this.promo()?.trim();
+    return { ...(renew && product ? { renew, product } : {}), ...(promo ? { promo } : {}) };
   });
 
   constructor() {

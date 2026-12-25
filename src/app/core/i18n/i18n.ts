@@ -2,7 +2,7 @@ import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import english from '../../../dictionary/en.json';
 import { THEME_TEXTS } from '../../../theme/texts';
 import { Translations } from '../api/models';
-import { formatDate, formatDateTime, formatFileSize, formatMoney, formatMonths, formatNumber } from '../format/format';
+import { formatDate, formatDateTime, formatFileSize, formatMoney, formatMonths, formatNumber, formatPercent } from '../format/format';
 import { readStored, store } from '../util/storage';
 import { ENGLISH, Language, localized, pickLanguage } from './languages';
 
@@ -10,6 +10,12 @@ import { ENGLISH, Language, localized, pickLanguage } from './languages';
 export type WordKey = keyof typeof english;
 export type Words = Readonly<Record<string, string>>;
 export type WordParams = Readonly<Record<string, string | number>>;
+
+/** A text in two pieces, around one of its values. */
+export interface WordsAround {
+  readonly before: string;
+  readonly after: string;
+}
 
 const ENGLISH_WORDS: Words = english;
 
@@ -67,11 +73,27 @@ export class I18n {
    * and English fills what the language lacks.
    */
   t(key: WordKey, params?: WordParams): string {
-    const own = THEME_TEXTS[this.language().code]?.[key] ?? this.words()[key];
-    const text = own ?? THEME_TEXTS[ENGLISH.code]?.[key] ?? ENGLISH_WORDS[key] ?? key;
+    const { text, own } = this.find(key);
     const filled = params ? text.replace(/\{(\w+)\}/g, (field, name: string) => (name in params ? String(params[name]) : field)) : text;
     // English in a right-to-left page stays one left-to-right piece: its full stop would else stand at the wrong end
-    return own === undefined ? this.ltr(filled) : filled;
+    return own ? filled : this.ltr(filled);
+  }
+
+  /**
+   * A text in two pieces, around its value `{field}`: for a page that sets that value apart, larger than the words
+   * beside it. The text stays one sentence, and each language keeps its own order of the two. The page shows the three
+   * in an element that takes its direction from them (`bdi`), so English in a right-to-left page reads as English.
+   */
+  around(key: WordKey, field: string): WordsAround {
+    const { text } = this.find(key);
+    const place = text.indexOf(`{${field}}`);
+    return place < 0 ? { before: text, after: '' } : { before: text.slice(0, place), after: text.slice(place + field.length + 2) };
+  }
+
+  /** A text as it is written, before its values; `own` says whether the page's language has it. */
+  private find(key: WordKey): { readonly text: string; readonly own: boolean } {
+    const own = THEME_TEXTS[this.language().code]?.[key] ?? this.words()[key];
+    return { text: own ?? THEME_TEXTS[ENGLISH.code]?.[key] ?? ENGLISH_WORDS[key] ?? key, own: own !== undefined };
   }
 
   /**
@@ -105,6 +127,11 @@ export class I18n {
   /** A whole number in the language's own digits. */
   number(value: number): string {
     return formatNumber(value, this.locale());
+  }
+
+  /** A whole number of per cent, such as "44%". */
+  percent(value: number): string {
+    return this.ltr(formatPercent(value, this.locale()));
   }
 
   /** A file's size, such as "146 MB". */
