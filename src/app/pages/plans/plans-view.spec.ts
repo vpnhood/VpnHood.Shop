@@ -3,7 +3,7 @@ import { Shop, Term, TermPrice } from '../../core/api/models';
 import { formatMoney, formatMonths, formatNumber, formatPercent } from '../../core/format/format';
 import { WordKey, WordParams } from '../../core/i18n/i18n';
 import { localized } from '../../core/i18n/languages';
-import { plansOf, rowsOf, soldElsewhere } from './plans-view';
+import { cardsAt, periodsOf, plansOf, rowsOf, soldElsewhere } from './plans-view';
 
 /** The page's formats, in a language. */
 const page = (language = 'en') => ({
@@ -83,6 +83,7 @@ describe('plansOf', () => {
     expect(product?.description).toBe('Every server, on up to 5 devices.');
     expect(product?.terms[0]).toEqual({
       termId: 'one',
+      months: 1,
       duration: '1 month',
       featured: false,
       price: '$5.00',
@@ -357,5 +358,90 @@ describe('soldElsewhere', () => {
     expect(soldElsewhere(shop([premium, euros, unpriced]), 'EUR')).toBe(0);
     expect(soldElsewhere(shop([premium]), 'GBP')).toBe(1);
     expect(soldElsewhere(shop([]), 'USD')).toBe(0);
+  });
+});
+
+describe('a switch of lengths', () => {
+  /** A product of lengths that are told by their months; a starred one is featured. A month costs $5, $4.50 from 3 months, $3.50 from 12. */
+  const sold = (productId: string, ...lengths: (number | `${number}*`)[]) => ({
+    ...premium,
+    productId,
+    name: productId,
+    terms: lengths.map((length) => {
+      const months = Number.parseInt(String(length), 10);
+      const monthly = months >= 12 ? 3.5 : months > 1 ? 4.5 : 5;
+      const prices = [price('USD', monthly * months, { monthlyPrice: monthly, months })];
+      return term(`${productId}-${months}`, months, prices, { isFeatured: String(length).endsWith('*') });
+    }),
+  });
+  const plans = (...products: ReturnType<typeof sold>[]) => plansOf(shop(products), 'USD', page());
+  const months = (...products: ReturnType<typeof sold>[]) => periodsOf(plans(...products))?.periods.map((period) => period.months);
+
+  it('offers the lengths that every product is sold for, the shortest first, in the words of the page', () => {
+    expect(periodsOf(plans(sold('a', 1, 3, '12*'), sold('b', 1, '12*'), sold('c', 12, 1, 24)))?.periods).toEqual([
+      { months: 1, duration: '1 month' },
+      { months: 12, duration: '12 months' },
+    ]);
+  });
+
+  it('is not there for one product, nor where the products share fewer than two lengths', () => {
+    expect(periodsOf(plans(sold('a', 1, 12)))).toBeNull();
+    expect(periodsOf(plans())).toBeNull();
+    expect(months(sold('a', 1, 12), sold('b', 12, 24))).toBeUndefined();
+    expect(months(sold('a', 1, 12), sold('b', 3, 6))).toBeUndefined();
+    expect(months(sold('a', 1, 12), sold('b', 1, 12))).toEqual([1, 12]);
+  });
+
+  it('counts the lengths that have a price in the chosen currency alone', () => {
+    const euro = sold('b', 1, 12);
+    const onlyOneInEuro = {
+      ...euro,
+      terms: euro.terms.map((sale, index) => (index === 0 ? { ...sale, prices: [...sale.prices, price('EUR', 4)] } : sale)),
+    };
+    const both = { ...euro, productId: 'c', terms: euro.terms.map((sale) => ({ ...sale, prices: [...sale.prices, price('EUR', 4)] })) };
+    expect(periodsOf(plansOf(shop([both, onlyOneInEuro]), 'EUR', page()))).toBeNull();
+    expect(periodsOf(plansOf(shop([both, onlyOneInEuro]), 'USD', page()))?.periods.length).toBe(2);
+  });
+
+  it('starts at the length that most products feature, the shorter of two that as many do, and the shortest where none is', () => {
+    const first = (...products: ReturnType<typeof sold>[]) => periodsOf(plans(...products))?.first;
+    expect(first(sold('a', 1, 12, 24), sold('b', 1, 12, 24))).toBe(1);
+    expect(first(sold('a', 1, '12*', 24), sold('b', 1, 12, 24))).toBe(12);
+    expect(first(sold('a', 1, '12*', 24), sold('b', 1, 12, '24*'), sold('c', 1, 12, '24*'))).toBe(24);
+    expect(first(sold('a', 1, '12*', 24), sold('b', 1, 12, '24*'))).toBe(12);
+    // a featured length that the products do not share is no length of the switch
+    expect(first(sold('a', 1, 12, '24*'), sold('b', 1, 12))).toBe(1);
+  });
+
+  it('shows each product at the chosen length, with that length’s own card', () => {
+    const shown = cardsAt(plans(sold('a', 1, 3, '12*'), sold('b', 1, 12)), 12);
+    expect(shown.cards.map((card) => [card.productId, card.term.termId, card.term.featured, card.term.price])).toEqual([
+      ['a', 'a-12', true, '$42.00'],
+      ['b', 'b-12', false, '$42.00'],
+    ]);
+    expect(cardsAt(plans(sold('a', 1, 12), sold('b', 1, 12)), 6).cards).toEqual([]);
+  });
+
+  it('says once what the savings are held against where that is one length, and in each card where it is not', () => {
+    const same = cardsAt(plans(sold('a', 1, 12), sold('b', 1, 12)), 12);
+    expect(same.cards.map((card) => card.term.saving)).toEqual(['Save 30%', 'Save 30%']);
+    expect(same.savingAgainst).toBe('1 month');
+    expect(same.cards.map((card) => card.savingAgainst)).toEqual([null, null]);
+
+    // one product's shortest length is three months: its saving is against that, and each card says its own
+    const mixed = cardsAt(plans(sold('a', 1, 12, 24), sold('b', 3, 12, 24)), 24);
+    expect(mixed.savingAgainst).toBeNull();
+    expect(mixed.cards.map((card) => card.term.saving)).toEqual(['Save 30%', 'Save 22%']);
+    expect(mixed.cards.map((card) => card.savingAgainst)).toEqual(['1 month', '3 months']);
+
+    // only one of them saves: what it is held against is the one length that is said, once
+    const one = cardsAt(plans(sold('a', 1, 12, 24), sold('b', 12, 24)), 24);
+    expect(one.cards.map((card) => card.term.saving)).toEqual(['Save 30%', null]);
+    expect(one.savingAgainst).toBe('1 month');
+
+    // nothing saves at the shortest length: nothing is said
+    const shortest = cardsAt(plans(sold('a', 1, 12), sold('b', 1, 12)), 1);
+    expect(shortest.savingAgainst).toBeNull();
+    expect(shortest.cards.map((card) => card.savingAgainst)).toEqual([null, null]);
   });
 });

@@ -180,7 +180,7 @@ const RELEASED: readonly SettingSchema[] = [
   { id: 'theme.font', kind: 'choice', default: 'sans', options: ['sans', 'serif'], attribute: 'data-font' },
   { id: 'theme.accent', kind: 'color' },
   { id: 'header.name', kind: 'toggle', default: true },
-  { id: 'plans.layout', kind: 'choice', default: 'cards', options: ['cards', 'rows'] },
+  { id: 'plans.layout', kind: 'choice', default: 'cards', options: ['cards', 'rows', 'switch', 'auto'] },
   { id: 'plans.price', kind: 'choice', default: 'total', options: ['total', 'monthly'] },
   { id: 'plans.saving', kind: 'choice', default: 'none', options: ['none', 'percent'] },
   { id: 'plans.badge', kind: 'choice', default: 'best_value', options: ['best_value', 'recommended', 'none'] },

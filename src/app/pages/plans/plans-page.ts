@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DesignStore } from '../../core/design/design-store';
@@ -7,22 +8,27 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
-import { TermView, plansOf, rowsOf, soldElsewhere } from './plans-view';
+import { PlansChoice } from './plans-choice';
+import { TermView, cardsAt, periodsOf, plansOf, rowsOf, soldElsewhere } from './plans-view';
 
 /** What a promotion code looks like: 3 to 40 letters and digits, with single hyphens between them. */
 const CODE = /^[A-Za-z0-9][A-Za-z0-9-]{1,38}[A-Za-z0-9]$/;
 
+/** A shop with more products than this is a long list: where its design leaves the layout to its size, it is no row of cards. */
+const FEW_PRODUCTS = 3;
+
 /**
  * The shop's first page: its products, laid out as the shop's design has it. Cards show each product with its terms; rows
  * show a product a line, for a shop with many, and a line leads to the product's own page (`/products/<id>`), which is
- * this page for that product alone. From a code's own page it is where more time for that code is chosen: `?renew=`
+ * this page for that product alone; a switch of lengths shows each product at one length, which the visitor chooses
+ * over them all. From a code's own page it is where more time for that code is chosen: `?renew=`
  * names the order the code came with, and `?product=` what it was. A promotion code in the address (`?promo=`), as in a
  * link that a seller hands out, goes with the visitor to the checkout.
  */
 @Component({
   selector: 'shop-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslatePipe, Icon, Status],
+  imports: [NgTemplateOutlet, RouterLink, TranslatePipe, Icon, Status],
   host: { class: 'view' },
   templateUrl: './plans-page.html',
 })
@@ -36,15 +42,38 @@ export class PlansPage {
   protected readonly shop = inject(ShopStore);
   private readonly i18n = inject(I18n);
   private readonly designs = inject(DesignStore);
+  private readonly choice = inject(PlansChoice);
+
+  /** Every product that the page is for, with its lengths in the chosen currency. */
+  private readonly plans = computed(() => {
+    const shop = this.shop.shop();
+    const currency = this.shop.currency();
+    return shop && currency ? plansOf(shop, currency, this.i18n, this.product()) : [];
+  });
+
+  /** The lengths that a switch could offer in the chosen currency; null where the products share fewer than two. */
+  private readonly sharedPeriods = computed(() => periodsOf(this.plans()));
 
   /**
    * How the page lays the products out. One product's terms are cards, whatever the shop's design says of a list: on
    * that product's own page, and in a shop that has one product alone. A shop that is not known yet is drawn as the
-   * design has it.
+   * design has it, and as cards where the design leaves it to the shop.
+   *
+   * A switch of lengths needs two lengths that every product is sold for. Where there are none, and where the design
+   * leaves the layout to the shop's size, a shop of a few products shows cards and a longer one rows: by the whole
+   * catalogue, never by what a currency leaves of it, so the page keeps its shape from one currency to the next.
    */
-  protected readonly layout = computed(() => {
-    const isList = !this.product() && (this.shop.shop()?.products.length ?? 2) > 1;
-    return isList ? this.designs.design().choice('plans.layout') : 'cards';
+  protected readonly layout = computed((): 'cards' | 'rows' | 'switch' => {
+    const count = this.shop.shop()?.products.length;
+    if (this.product() || (count ?? 2) <= 1) return 'cards';
+
+    const chosen = this.designs.design().choice('plans.layout');
+    if (chosen === 'rows') return 'rows';
+    if (chosen !== 'switch' && chosen !== 'auto') return 'cards';
+
+    const isLong = (count ?? 0) > FEW_PRODUCTS;
+    if (chosen === 'auto' && !isLong) return 'cards';
+    return this.sharedPeriods() ? 'switch' : isLong ? 'rows' : 'cards';
   });
 
   /** Whether a length leads with its price a month, and what is paid stands under it: the shop's design says. */
@@ -56,10 +85,30 @@ export class PlansPage {
   /** Whether a longer length says what it saves against the shortest one. */
   protected readonly showsSaving = computed(() => this.designs.design().choice('plans.saving') === 'percent');
 
-  protected readonly products = computed(() => {
-    const shop = this.shop.shop();
-    const currency = this.shop.currency();
-    return shop && currency && this.layout() === 'cards' ? plansOf(shop, currency, this.i18n, this.product()) : [];
+  protected readonly products = computed(() => (this.layout() === 'cards' ? this.plans() : []));
+
+  /**
+   * Whether a shop that is not known yet is drawn with the switch's place: its design asks for one. Most such shops get
+   * it, and their cards then stand where they stood while the shop loaded.
+   */
+  protected readonly awaitsSwitch = computed(() => !this.product() && this.designs.design().choice('plans.layout') === 'switch');
+
+  /** The lengths of the switch, where the page shows one. */
+  protected readonly periods = computed(() => (this.layout() === 'switch' ? this.sharedPeriods() : null));
+
+  /** The length that the switch shows: the visitor's own choice where the switch has it, else the one it starts with. */
+  protected readonly shownPeriod = computed(() => {
+    const periods = this.periods();
+    if (!periods) return null;
+
+    const chosen = this.choice.period();
+    return periods.periods.some((period) => period.months === chosen) ? chosen : periods.first;
+  });
+
+  /** Each product at the length that the switch shows. */
+  protected readonly cards = computed(() => {
+    const months = this.shownPeriod();
+    return months === null ? null : cardsAt(this.plans(), months);
   });
 
   protected readonly rows = computed(() => {
@@ -123,10 +172,13 @@ export class PlansPage {
   });
 
   /** Nothing the page shows is there to buy: in this currency, or at all. */
-  protected readonly isEmpty = computed(() => this.products().length === 0 && this.rows().length === 0);
+  protected readonly isEmpty = computed(() => this.products().length === 0 && this.rows().length === 0 && !this.cards()?.cards.length);
 
   /** Of each product the page shows, whether its codes never renew by themselves. */
-  private readonly payOnce = computed(() => (this.layout() === 'rows' ? this.rows() : this.products()).map((shown) => shown.payOnce));
+  private readonly payOnce = computed(() => {
+    const shown = this.layout() === 'rows' ? this.rows() : (this.cards()?.cards ?? this.products());
+    return shown.map((product) => product.payOnce);
+  });
 
   /** Nothing shown renews by itself: said once, under it all. */
   protected readonly allPayOnce = computed(() => this.payOnce().length > 0 && this.payOnce().every((payOnce) => payOnce));
@@ -163,5 +215,9 @@ export class PlansPage {
 
   protected chooseCurrency(event: Event): void {
     this.shop.chooseCurrency((event.target as HTMLInputElement | HTMLSelectElement).value);
+  }
+
+  protected choosePeriod(event: Event): void {
+    this.choice.period.set(Number((event.target as HTMLInputElement | HTMLSelectElement).value));
   }
 }

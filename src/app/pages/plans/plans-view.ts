@@ -6,6 +6,8 @@ import { I18n } from '../../core/i18n/i18n';
 /** A term as its card shows it: every text ready, in the page's language and the chosen currency. */
 export interface TermView {
   readonly termId: string;
+  /** The term's own length, in months. */
+  readonly months: number;
   /** "12 months" */
   readonly duration: string;
   readonly featured: boolean;
@@ -73,6 +75,37 @@ export interface RowView {
   readonly payOnce: boolean;
 }
 
+/** A length that a switch of lengths offers. */
+export interface PeriodView {
+  readonly months: number;
+  /** "12 months" */
+  readonly duration: string;
+}
+
+/** The lengths of a switch of lengths, the shortest first, and the one that shows before a visitor chose. */
+export interface PeriodsView {
+  readonly periods: readonly PeriodView[];
+  readonly first: number;
+}
+
+/** A product at one length: its card under a switch of lengths. */
+export interface PeriodCardView {
+  readonly productId: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly term: TermView;
+  /** The length that its saving is held against, where the cards differ in it; null where the page says it once for all. */
+  readonly savingAgainst: string | null;
+  /** Its codes never renew by themselves. */
+  readonly payOnce: boolean;
+}
+
+export interface PeriodCardsView {
+  readonly cards: readonly PeriodCardView[];
+  /** The one length that every saving shown is held against, said once under the cards; null where none saves, or they differ. */
+  readonly savingAgainst: string | null;
+}
+
 interface Priced {
   readonly term: Term;
   readonly price: TermPrice;
@@ -113,6 +146,7 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
       const was = strikePrice(price);
       return {
         termId: term.termId,
+        months: term.months,
         duration: i18n.months(term.months),
         featured: term.isFeatured,
         price: i18n.money(price.price, currency),
@@ -137,6 +171,60 @@ export function plansOf(shop: Shop, currency: string, i18n: PageFormats, product
     });
   }
   return products;
+}
+
+/** A product's term of a length; the first one, where it has two of the same. */
+function termAt(product: ProductView, months: number): TermView | undefined {
+  return product.terms.find((term) => term.months === months);
+}
+
+/**
+ * The lengths that a switch of lengths offers for these products: those that every one of them is sold for. Null for a
+ * single product, and where the products share fewer than two lengths: there is nothing to switch between then.
+ *
+ * The length that shows first is the one that most products feature, the shorter of two that as many do, and the
+ * shortest where none is featured: a visitor first sees the least that is paid, unless the seller recommends another.
+ */
+export function periodsOf(products: readonly ProductView[]): PeriodsView | null {
+  const [first, ...others] = products;
+  if (!first || others.length === 0) return null;
+
+  const periods = first.terms
+    .filter((term, index, all) => all.findIndex((other) => other.months === term.months) === index)
+    .filter((term) => others.every((product) => termAt(product, term.months)))
+    .map((term): PeriodView => ({ months: term.months, duration: term.duration }))
+    .sort((a, b) => a.months - b.months);
+  const [shortest] = periods;
+  if (!shortest || periods.length < 2) return null;
+
+  const featuredIn = (months: number): number => products.filter((product) => termAt(product, months)?.featured).length;
+  const start = periods.reduce((best, next) => (featuredIn(next.months) > featuredIn(best.months) ? next : best), shortest);
+  return { periods, first: start.months };
+}
+
+/**
+ * Each product at one length, as its card under a switch of lengths. A saving is held against the product's own shortest
+ * length: where that is the same length for every card that shows one, it is said once; where it is not, each such card
+ * says its own.
+ */
+export function cardsAt(products: readonly ProductView[], months: number): PeriodCardsView {
+  const shown = products.flatMap((product) => {
+    const term = termAt(product, months);
+    return term ? [{ product, term }] : [];
+  });
+  const against = [...new Set(shown.filter(({ term }) => term.saving).map(({ product }) => product.savingAgainst))];
+  const [common] = against;
+  return {
+    cards: shown.map(({ product, term }) => ({
+      productId: product.productId,
+      name: product.name,
+      description: product.description,
+      term,
+      savingAgainst: against.length > 1 && term.saving ? product.savingAgainst : null,
+      payOnce: product.payOnce,
+    })),
+    savingAgainst: against.length === 1 ? (common ?? null) : null,
+  };
 }
 
 /**

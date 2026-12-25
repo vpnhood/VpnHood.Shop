@@ -82,6 +82,74 @@
       </ul>
     }
 
+    @if (periods(); as switched) {
+      <!-- one switch of the lengths that every product is sold for, and each product at the chosen one -->
+      <div class="plans__periods">
+        @if (switched.periods.length <= 3) {
+          <div class="segmented" role="radiogroup" [attr.aria-label]="'plans.period' | t">
+            @for (period of switched.periods; track period.months) {
+              <label class="segmented__option">
+                <input
+                  class="segmented__input"
+                  type="radio"
+                  name="period"
+                  [value]="period.months"
+                  [checked]="period.months === shownPeriod()"
+                  (change)="choosePeriod($event)"
+                />
+                <span class="segmented__label">{{ period.duration }}</span>
+              </label>
+            }
+          </div>
+        } @else {
+          <select class="select" [attr.aria-label]="'plans.period' | t" (change)="choosePeriod($event)">
+            @for (period of switched.periods; track period.months) {
+              <option [value]="period.months" [selected]="period.months === shownPeriod()">{{ period.duration }}</option>
+            }
+          </select>
+        }
+      </div>
+      <ul class="terms" role="list">
+        @for (card of cards()?.cards; track card.productId) {
+          <li class="term" [class.term--featured]="card.term.featured">
+            @if (card.term.featured ? badgeOf(card.term) : null; as words) {
+              <span class="pill pill--solid term__badge">{{ words | t }}</span>
+            }
+            <h2 class="term__product" [id]="'product-' + card.productId">{{ card.name }}</h2>
+            @if (card.description) {
+              <p class="term__about">{{ card.description }}</p>
+            }
+            <p class="term__length">{{ card.term.duration }}</p>
+            <ng-container *ngTemplateOutlet="prices; context: { $implicit: card.term }" />
+            <!-- what a saving is held against, in the card where the cards differ in it -->
+            @if (showsSaving() ? card.savingAgainst : null; as against) {
+              <p class="term__after">{{ 'plans.saving_note' | t: { duration: against } }}</p>
+            }
+            <!-- said in a card only where the products differ in it -->
+            @if (card.payOnce && !allPayOnce()) {
+              <p class="term__after">{{ 'plans.pay_once' | t }}</p>
+            }
+            <!-- A card has one way on: its button is the filled one at every length, as no other length stands beside it. -->
+            <div class="term__foot">
+              <a
+                class="button button--primary term__action"
+                [routerLink]="['/checkout', card.term.termId]"
+                [queryParams]="checkoutParams()"
+                [attr.aria-describedby]="'product-' + card.productId"
+                >{{ 'plans.choose' | t }}</a
+              >
+              <a class="link term__more" [routerLink]="['/products', card.productId]" [queryParams]="plansParams()">{{
+                'plans.other_lengths' | t
+              }}</a>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (showsSaving() ? cards()?.savingAgainst : null; as against) {
+        <p class="product__note">{{ 'plans.saving_note' | t: { duration: against } }}</p>
+      }
+    }
+
     @for (product of products(); track product.productId) {
       <section class="product" [attr.aria-label]="product.name">
         @if (!only()) {
@@ -100,53 +168,7 @@
                 <span class="pill pill--solid term__badge">{{ words | t }}</span>
               }
               <p class="term__name" role="heading" [attr.aria-level]="only() ? 2 : 3" [id]="'term-' + term.termId">{{ term.duration }}</p>
-              @if (monthlyFirst() ? term.lead : null; as lead) {
-                <!-- the price a month leads, set large inside its own sentence; what is paid, and for how long, stands under it -->
-                <p class="term__price">
-                  <bdi class="term__lead"
-                    >{{ monthlyWords().before }}<span class="price ltr" dir="ltr">{{ lead.monthly }}</span
-                    >{{ monthlyWords().after }}</bdi
-                  >
-                  <!-- one month's price is what is paid: the price it is shown against stands beside it, as ever -->
-                  @if (lead.paid ? null : term.was; as was) {
-                    <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
-                    <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
-                  }
-                </p>
-                <p class="term__monthly">
-                  @if (lead.paid; as paid) {
-                    {{ paid }}
-                    @if (term.was; as was) {
-                      <s class="price-was price-was--line ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
-                      <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
-                    }
-                  }
-                </p>
-              } @else {
-                <p class="term__price">
-                  <span class="price ltr" dir="ltr">{{ term.price }}</span>
-                  @if (term.was; as was) {
-                    <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
-                    <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
-                  }
-                </p>
-                <p class="term__monthly">
-                  @if (term.monthly; as monthly) {
-                    {{ 'plans.per_month' | t: { price: monthly } }}
-                  }
-                </p>
-              }
-              <p class="term__promo" [class.term__promo--pills]="showsSaving()">
-                @if (term.promotion; as promotion) {
-                  <span class="pill pill--offer"><shop-icon name="tag" />{{ promotion }}</span>
-                }
-                @if (showsSaving() ? term.saving : null; as saving) {
-                  <span class="pill pill--success">{{ saving }}</span>
-                }
-              </p>
-              @if (term.after; as after) {
-                <p class="term__after">{{ after }}</p>
-              }
+              <ng-container *ngTemplateOutlet="prices; context: { $implicit: term }" />
               <div class="term__foot">
                 <a
                   class="button term__action"
@@ -233,12 +255,16 @@
   <div class="plans" aria-hidden="true">
     <div class="plans__head">
       <p class="plans__title"><span class="skeleton skeleton--text plans__title-skeleton"></span></p>
-      @if (!shop.shape.several) {
+      @if (!shop.shape.several && !awaitsSwitch()) {
         <p class="plans__about"><span class="skeleton skeleton--text plans__about-skeleton"></span></p>
       }
     </div>
+    <!-- a shop under a switch of lengths has several products, each a card under the switch, and no head of its own -->
+    @if (awaitsSwitch()) {
+      <div class="plans__periods"><span class="skeleton plans__periods-skeleton"></span></div>
+    }
     <div class="product">
-      @if (shop.shape.several) {
+      @if (shop.shape.several && !awaitsSwitch()) {
         <div class="product__head">
           <p class="product__name"><span class="skeleton skeleton--text plans__title-skeleton"></span></p>
           <p class="product__about"><span class="skeleton skeleton--text plans__about-skeleton"></span></p>
@@ -273,3 +299,54 @@
   </div>
   <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
 }
+
+<!-- What a term costs, as every card says it: the price and what it makes a month, an offer's words and a saving, and what follows an offer. -->
+<ng-template #prices let-term>
+  @if (monthlyFirst() ? term.lead : null; as lead) {
+    <!-- the price a month leads, set large inside its own sentence; what is paid, and for how long, stands under it -->
+    <p class="term__price">
+      <bdi class="term__lead"
+        >{{ monthlyWords().before }}<span class="price ltr" dir="ltr">{{ lead.monthly }}</span
+        >{{ monthlyWords().after }}</bdi
+      >
+      <!-- one month's price is what is paid: the price it is shown against stands beside it, as ever -->
+      @if (lead.paid ? null : term.was; as was) {
+        <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+        <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+      }
+    </p>
+    <p class="term__monthly">
+      @if (lead.paid; as paid) {
+        {{ paid }}
+        @if (term.was; as was) {
+          <s class="price-was price-was--line ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+          <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+        }
+      }
+    </p>
+  } @else {
+    <p class="term__price">
+      <span class="price ltr" dir="ltr">{{ term.price }}</span>
+      @if (term.was; as was) {
+        <s class="price-was ltr" dir="ltr" aria-hidden="true">{{ was }}</s>
+        <span class="sr-only">{{ 'plans.was' | t: { price: was } }}</span>
+      }
+    </p>
+    <p class="term__monthly">
+      @if (term.monthly; as monthly) {
+        {{ 'plans.per_month' | t: { price: monthly } }}
+      }
+    </p>
+  }
+  <p class="term__promo" [class.term__promo--pills]="showsSaving()">
+    @if (term.promotion; as promotion) {
+      <span class="pill pill--offer"><shop-icon name="tag" />{{ promotion }}</span>
+    }
+    @if (showsSaving() ? term.saving : null; as saving) {
+      <span class="pill pill--success">{{ saving }}</span>
+    }
+  </p>
+  @if (term.after; as after) {
+    <p class="term__after">{{ after }}</p>
+  }
+</ng-template>

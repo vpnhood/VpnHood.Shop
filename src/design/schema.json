@@ -60,7 +60,7 @@
           "id": "plans.layout",
           "kind": "choice",
           "default": "cards",
-          "options": ["cards", "rows"]
+          "options": ["cards", "rows", "switch", "auto"]
         },
         {
           "id": "plans.price",

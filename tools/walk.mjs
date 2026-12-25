@@ -2398,6 +2398,156 @@ async function plansAsRows() {
   }
 }
 
+async function plansUnderASwitch() {
+  const more = (id, name, terms) => ({
+    productId: `01a28bb9-d0a1-7c11-9a01-3f5b8e2c4${id}0`,
+    name,
+    nameTranslations: {},
+    description: `${name}, as a walk sells it.`,
+    descriptionTranslations: {},
+    terms: terms.map(([months, usd], index) => ({
+      termId: `01a28bb9-d0a1-7c11-9a01-3f5b8e2c4${id}${index + 1}`,
+      months,
+      isFeatured: false,
+      list: { USD: usd, EUR: Math.round(usd * 92) / 100 },
+    })),
+  });
+  const lengths = (page) => page.locator('.plans__periods .segmented__label').allInnerTexts();
+  const shownLength = (page) => page.locator('.plans__periods .segmented__input:checked + .segmented__label').innerText();
+  const chooseLength = (page, words) => page.locator('.plans__periods .segmented__option', { hasText: words }).locator('input').check();
+  const card = (page, name) => page.locator('.term', { has: page.locator('.term__product', { hasText: name }) });
+  const priceOf = (page, name) => card(page, name).locator('.term__price .price').innerText();
+
+  const visit = await open({ folder: 'design' });
+  const { page } = visit;
+  await withDesign(visit.context, { 'plans.layout': 'switch' });
+  await page.goto(shopUrl);
+  await plans(page);
+  check((await lengths(page)).join() === '1 month,12 months', 'The switch offers the lengths that every product is sold for, and no other');
+  check((await shownLength(page)) === '12 months', 'It starts at the length that the products feature');
+  check((await page.locator('.term').count()) === 2 && (await page.locator('.product').count()) === 0, 'Each product has one card');
+  check((await priceOf(page, 'Premium')) === '$33.60' && (await priceOf(page, 'Family')) === '$84.00', 'with its price for that length');
+  check((await card(page, 'Premium').locator('.term__length').innerText()) === '12 months', 'and a card says its length itself');
+  check((await page.locator('.term__badge').count()) === 2, 'A featured length has its mark on each card that features it');
+  check((await text(page, '.plans__title')) === 'Choose your plan', "The page is under the shop's own title, as a list of products is");
+  await look(visit, 'switch-plans');
+
+  // another length: every card changes with it
+  await chooseLength(page, '1 month');
+  await card(page, 'Premium').locator('.term__length', { hasText: '1 month' }).waitFor();
+  check(
+    (await priceOf(page, 'Premium')) === '$5.00' && (await priceOf(page, 'Family')) === '$9.00',
+    'Another length shows each product at that one',
+  );
+  check((await page.locator('.term__badge').count()) === 0, 'A length that no product features has no mark');
+  await look(visit, 'switch-month');
+
+  // a product's other lengths are on its own page, and the length that was chosen is still chosen on the way back
+  await card(page, 'Premium').locator('.term__more').click();
+  await page.waitForURL(/\/products\//);
+  await plans(page);
+  check((await text(page, '.plans__title')) === 'Premium', "Other lengths lead to the product's own page");
+  check((await page.locator('.term').count()) === 3, 'with every length of it, also one that the switch does not have');
+  await page.locator('.plans__back a').click();
+  await page.locator('.plans__periods').waitFor();
+  check((await shownLength(page)) === '1 month', 'The length that a visitor chose is still chosen when they come back');
+
+  // the card's button buys that product at that length
+  await card(page, 'Family').locator('a.term__action').click();
+  await page.waitForURL(/\/checkout\//);
+  await page.locator('.pay__button').waitFor();
+  check(page.url().includes(termOf('Family', 1)), "A card's button leads to the checkout of its product at the chosen length");
+  check((await text(page, '.summary__product')) === 'Family', 'which names the product');
+
+  // in another currency the switch is made of the lengths that are sold in it
+  await page.goto(shopUrl);
+  await plans(page);
+  await page.locator('.plans__currency .segmented__option', { hasText: 'EUR' }).locator('input').check();
+  await page.locator('.term__price .price', { hasText: '€' }).first().waitFor();
+  check((await lengths(page)).join() === '1 month,12 months', 'The switch stays where the other currency has the same lengths');
+  await close(visit);
+
+  // a promotion code of a link goes along from a card, to the checkout and to the product's own page
+  {
+    const other = await open();
+    await withDesign(other.context, { 'plans.layout': 'switch' });
+    await other.page.goto(`${shopUrl}/?promo=WELCOME`);
+    await plans(other.page);
+    const premium = card(other.page, 'Premium');
+    check(
+      (await premium.locator('a.term__action').getAttribute('href')).includes('promo=WELCOME'),
+      'A code of a link goes along to the checkout',
+    );
+    check((await premium.locator('.term__more').getAttribute('href')).includes('promo=WELCOME'), "and to the product's own page");
+    await close(other);
+  }
+
+  // products that share no two lengths have nothing to switch between: a few show as cards, a long list as lines
+  {
+    const other = await open();
+    await withDesign(other.context, { 'plans.layout': 'switch' });
+    mock.shop.products.push(more('e3', 'Travel', [[1, 4]]));
+    await other.page.goto(shopUrl);
+    await plans(other.page);
+    check((await other.page.locator('.plans__periods').count()) === 0, 'Products that share one length alone have no switch');
+    check((await other.page.locator('.product').count()) === 3, 'Three of them show as cards');
+    mock.shop.products.push(
+      more('e4', 'Router', [
+        [12, 60],
+        [24, 99],
+      ]),
+    );
+    await other.page.goto(shopUrl);
+    await other.page.locator('.row__action').first().waitFor();
+    check((await other.page.locator('.row').count()) === 4, 'and four of them as lines');
+    await close(other);
+    restoreSample();
+  }
+
+  // a design that leaves the layout to the shop's size: cards for a few products, the switch for more
+  {
+    const other = await open();
+    await withDesign(other.context, { 'plans.layout': 'auto' });
+    await other.page.goto(shopUrl);
+    await plans(other.page);
+    check(
+      (await other.page.locator('.plans__periods').count()) === 0,
+      'A shop of two products shows cards where its design leaves it to its size',
+    );
+    check((await other.page.locator('.product').count()) === 2, 'each product with all its lengths');
+    mock.shop.products.push(
+      more('e3', 'Basic', [
+        [1, 3],
+        [12, 27],
+      ]),
+      more('e4', 'Team', [
+        [1, 19],
+        [12, 180],
+      ]),
+    );
+    await other.page.goto(shopUrl);
+    await other.page.locator('.plans__periods').waitFor();
+    check((await other.page.locator('.term').count()) === 4, 'A shop of four products that share two lengths shows the switch');
+    check((await shownLength(other.page)) === '12 months', 'at the length that most of them feature');
+    await close(other);
+    restoreSample();
+  }
+
+  // the switch at a desktop's width, dark, and in Persian, with what a longer length saves
+  for (const variant of [
+    { size: DESKTOP, scheme: 'dark', folder: 'design', name: 'switch-desktop-dark' },
+    { size: PHONE, scheme: 'light', language: 'fa', folder: 'design', name: 'switch-phone-fa' },
+  ]) {
+    const { name, ...options } = variant;
+    const other = await open(options);
+    await withDesign(other.context, { 'plans.layout': 'switch', 'plans.saving': 'percent', 'theme.preset': 'soft' });
+    await other.page.goto(shopUrl);
+    await plans(other.page);
+    await look(other, name);
+    await close(other);
+  }
+}
+
 /** A preview: the same files at an address that one page may frame, which says what it shows. Nothing reaches a service. */
 async function previewInAFrame() {
   // The page that frames the preview, at an address of its own: a browser lets a page that it was only handed, with no
@@ -2924,6 +3074,10 @@ try {
   await step('prices as a design has them: the price a month first, what a longer length saves, the same as lines', designedPrices);
   await step('a promotion code in a link: said on the plans, applied at the checkout, kept on the way back', codeInALink);
   await step("the plans as lines: a product's own page, one length straight to the checkout, a product that is gone", plansAsRows);
+  await step(
+    'the plans under a switch of lengths: each product at the chosen one, a choice that is kept, cards or lines where there is nothing to switch',
+    plansUnderASwitch,
+  );
   if (!overDevServer)
     await step('a preview: framed by the one page that may, shown what that page says, and calling nobody', previewInAFrame);
   await step("the security policy: only the page's own files, the API and the sign-in", securityPolicy);

@@ -279,6 +279,49 @@
   margin-block-start: var(--shop-space-2);
 }
 
+/*
+ * The plans under a switch of lengths (the design's "plans.layout"): the switch in the page's middle, and a card for each
+ * product at the chosen length, under the product's own name.
+ */
+.plans__periods {
+  display: flex;
+  justify-content: center;
+  margin-block-end: var(--shop-space-6);
+}
+
+/* the lengths' words are longer in some languages than a narrow phone is wide: they go on to a second line there */
+.plans__periods > .segmented {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-inline-size: 100%;
+}
+
+.term__product {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.term__about {
+  margin-block-start: var(--shop-space-1);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.term__length {
+  margin-block-start: var(--shop-space-3);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* under the button that buys: the way to the product's other lengths */
+.term__more {
+  justify-self: center;
+  margin-block-start: var(--shop-space-3);
+  font-size: 0.9375rem;
+}
+
 /* a product's own page leads back to all of them */
 .plans__back {
   display: flex;
@@ -919,6 +962,13 @@ a.order-row:focus-visible {
 
 .plans__about-skeleton {
   inline-size: min(100%, 300px);
+}
+
+/* as high as the switch of lengths that it stands for */
+.plans__periods-skeleton {
+  inline-size: 220px;
+  block-size: 44px;
+  border-radius: var(--shop-radius-m);
 }
 
 .term__name-skeleton {
