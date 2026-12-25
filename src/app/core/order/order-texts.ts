@@ -32,7 +32,7 @@ export interface CodeLine {
 
 /** A delivered order is a code: what matters of it is how it goes on. Any other order says where it stands. */
 export function codeLine(
-  order: Pick<Order, 'expirationTime' | 'openRenewalId' | 'status' | 'subscription'>,
+  order: Pick<Order, 'expirationTime' | 'openRenewalId' | 'status' | 'store' | 'subscription'>,
   now: number = Date.now(),
 ): CodeLine {
   const status = statusLabel(order.status);
@@ -43,7 +43,8 @@ export function codeLine(
   if (order.openRenewalId || renewal?.isCharging) return { status: { text: 'status.renewing', tone: 'brand' }, when };
   if (renewal?.hasPaymentProblem) return { status: { text: 'status.refused', tone: 'warning' }, when };
   if (when?.text === 'orders.ended_on') return { status: { text: 'status.ended', tone: 'neutral' }, when };
-  const isDue = when?.text === 'orders.works_until' && isRenewalDue(when.time, now);
+  // an app store charges for its next term by itself, so its end asks nothing of the customer
+  const isDue = !order.store && when?.text === 'orders.works_until' && isRenewalDue(when.time, now);
   return { status: isDue ? { text: 'status.ends_soon', tone: 'warning' } : status, when };
 }
 

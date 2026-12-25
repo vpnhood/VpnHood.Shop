@@ -49,6 +49,10 @@
             }
             {{ 'renewal.turn_on' | t }}
           </button>
+        } @else if (stage === 'at-store') {
+          <a class="button button--outline" [href]="appStore()?.subscriptionsUrl" target="_blank" rel="noopener noreferrer">{{
+            appStore()?.name
+          }}</a>
         } @else if (stage === 'waiting') {
           <a class="button button--outline" [routerLink]="['/orders', order().openRenewalId]">{{ 'renewal.open' | t }}</a>
         } @else if (renewLink(); as link) {

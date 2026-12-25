@@ -195,6 +195,11 @@ export interface Order {
   readonly lastTermId: string | null;
   /** How the code renews by itself; null for one that doesn't. */
   readonly subscription: Subscription | null;
+  /**
+   * The app store that charges for it, for what its customer bought in the shop's own app: 'GooglePlay', 'AppStore'. Null for an order of the
+   * shop's own, and left out by an API from before there were any.
+   */
+  readonly store?: string | null;
 }
 
 /** An order's invoice, which the payment service made as the order was paid. */

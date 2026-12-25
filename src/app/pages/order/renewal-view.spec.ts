@@ -47,6 +47,12 @@ describe('renewalStage', () => {
     expect(stage(null, '2026-12-19T12:00:00Z')).toBe('by-hand');
   });
 
+  it('leaves what an app store charges for to that store, however near its end is', () => {
+    for (const store of ['GooglePlay', 'AppStore'])
+      expect(renewalStage({ subscription: null, openRenewalId: null, store }, '2026-12-20T12:00:00Z', NOW)).toBe('at-store');
+    expect(renewalStage({ subscription: null, openRenewalId: null, store: null }, ENDS, NOW)).toBe('by-hand');
+  });
+
   it('leads to a renewal that was begun by hand', () => {
     expect(stage(null, ENDS, 'renewal')).toBe('waiting');
     expect(stage(subscription({ hasPaymentProblem: true }), ENDS, 'renewal')).toBe('waiting');

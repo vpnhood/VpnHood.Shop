@@ -58,7 +58,16 @@ export const SWITCHES = [
     values: ['ok', 'charging', 'refused'],
     about: "how a code's next payment stands. charging: its bank has it; refused: the payment method was refused, and is tried again",
   },
-  { name: 'code', values: ['enabled', 'disabled'], about: 'disabled: a code is answered with isEnabled false' },
+  {
+    name: 'code',
+    values: ['enabled', 'disabled', 'gone'],
+    about: "disabled: a code is answered with isEnabled false; gone: the shop can't show or renew it any more (409 order-no-code)",
+  },
+  {
+    name: 'store',
+    values: ['none', 'GooglePlay', 'AppStore'],
+    about: "the app store that every order was bought at, in the shop's own app: it charges for it, and renews it",
+  },
   {
     name: 'signIn',
     values: ['ok', 'invalid', 'email-not-verified'],
@@ -423,7 +432,7 @@ export async function startMock(options = {}) {
   /** Why a code is not renewed with a term now; null where it is. */
   function refusalOfRenewal(code, { product, term }) {
     if (product.productId !== code.productId) return 'order-not-offered';
-    if (code.status !== 'Delivered') return 'order-no-code';
+    if (code.status !== 'Delivered' || switches.code === 'gone') return 'order-no-code';
     if (switches.code === 'disabled') return 'order-code-off';
     if (!code.expirationTime) return 'order-code-not-started';
     if (code.subscription?.status === 'Active' && switches.renewal !== 'refused') return 'order-renews-already';
@@ -592,7 +601,9 @@ export async function startMock(options = {}) {
       renewedOrderId: order.renewedOrderId,
       openRenewalId: open?.orderId ?? null,
       lastTermId: memory.orders.find((o) => o.paidAt !== null && o.status !== 'Canceled' && rootOf(o) === rootOf(order))?.termId ?? null,
-      subscription: subscriptionAnswer(rootOf(order).subscription),
+      subscription: switches.store === 'none' ? subscriptionAnswer(rootOf(order).subscription) : null,
+      store: switches.store === 'none' ? null : switches.store,
+      isStoreTest: false,
     };
   };
 
@@ -937,6 +948,7 @@ ${body}
       if (!order) return problem(res, 404, 'order-not-found', 'No such order.');
       if (parts.length === 5) return json(res, 200, orderAnswer(order));
       if (settle(order).status !== 'Delivered') return problem(res, 409, 'order-no-code', 'The order is not delivered.');
+      if (switches.code === 'gone') return problem(res, 409, 'order-no-code', "This order's code is there no more.");
       return json(res, 200, {
         accessCode: order.accessCode,
         expirationTime: order.expirationTime,

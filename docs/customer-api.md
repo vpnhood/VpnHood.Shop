@@ -232,7 +232,9 @@ The answer is the order, waiting for its payment, with the address of the paymen
   "renewedOrderId": null,
   "openRenewalId": null,
   "lastTermId": null,
-  "subscription": null
+  "subscription": null,
+  "store": null,
+  "isStoreTest": false
 }
 ```
 
@@ -256,6 +258,8 @@ The answer is the order, waiting for its payment, with the address of the paymen
 - `lastTermId` is the term that was last paid for the order's code, by hand or by itself: the one to offer for its next
   payment. Null before the first one.
 - `subscription` says how the code is renewed by itself (below), and is null for a code that isn't.
+- `store` is `GooglePlay` or `AppStore` for what the customer bought in the shop's own app, which that store charges for: it has no invoice of the shop's, and is
+  renewed and canceled at the store alone. Null for an order of the shop's own. `isStoreTest` is true for one that was paid with the store's test money.
 
 Refusals: `409 order-price-changed`, `409 order-not-offered` (the term is not sold any more, or, for a renewal, is one of
 another product), `409 request-id-used` (the id was used for another purchase), `503 order-not-available` (the shop can't
@@ -265,7 +269,7 @@ how they can pay), `400 order-return-url-invalid` (`returnUrl` is not under the 
 
 Refusals of a renewal, nothing charged: `409 order-code-not-started` (the code has no end yet: its time starts at its first
 use), `409 order-paid-ahead` (more than the term's length is left already), `409 order-renews-already` (it renews by
-itself), `409 order-code-off` (the shop switched the code off), `409 sale-still-running` (a paid renewal of it is still on
+itself, or an app store charges for it), `409 order-code-off` (the shop switched the code off), `409 sale-still-running` (a paid renewal of it is still on
 its way), `404 order-not-found`.
 
 `GET /api/shops/{shopId}/orders?beforeOrderId=&count=` (the customer): their codes, the newest first, 50 at a time at most.
@@ -282,7 +286,8 @@ seconds until the status is `Delivered` or `Canceled`. `404 order-not-found`.
 
 The code is 20 digits, typed into the app as a premium code; a page shows it in groups of four. `isEnabled` is false
 for a code the shop has switched off: it does not work until the shop switches it on again. A renewal's code is the one it
-renewed. `409 order-no-code`: the order is not delivered.
+renewed. `409 order-no-code`: the order is not delivered, or its code is there no more, as the shop disconnected the supplier that made it. Such a
+code works to its end wherever it is typed in, but the shop can't show or renew it: a page says so, and leads to the shop's support, with no "try again".
 
 ## Invoices
 

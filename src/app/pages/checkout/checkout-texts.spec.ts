@@ -31,6 +31,7 @@ describe('refusalText', () => {
       'order-code-off',
       'sale-still-running',
       'order-not-found',
+      'order-no-code',
     ];
     const texts = codes.map((code) => refusalText({ status: 409, code }));
     expect(new Set(texts).size).toBe(codes.length);

@@ -37,6 +37,7 @@ const REFUSALS: Readonly<Record<string, WordKey>> = {
   'order-code-off': 'refusal.code_off',
   'sale-still-running': 'refusal.renewing',
   'order-not-found': 'refusal.no_such_code',
+  'order-no-code': 'refusal.no_code',
 };
 
 /** The page's own words for a refused order or price; never the API's English. */

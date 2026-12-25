@@ -75,6 +75,15 @@ describe('codeLine', () => {
     });
   });
 
+  it('asks nothing of a customer whose app store charges for the next term', () => {
+    const soon = '2026-12-20T12:00:00Z';
+    expect(line({ expirationTime: soon }).status?.text).toBe('status.ends_soon');
+    expect(line({ expirationTime: soon, store: 'GooglePlay' })).toEqual({
+      status: { text: 'status.Delivered', tone: 'success' },
+      when: { text: 'orders.works_until', time: soon },
+    });
+  });
+
   it('says what needs the customer, and what is under way', () => {
     const refused = line({ subscription: { ...subscription, hasPaymentProblem: true } });
     expect(refused).toEqual({

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Order, OrderCode } from '../../core/api/models';
+import { readProblem } from '../../core/api/problem';
 import { ShopApi } from '../../core/api/shop-api';
 import { AuthService, SignInNeeded } from '../../core/auth/auth';
 import { codeGroups } from '../../core/format/format';
@@ -28,7 +29,8 @@ import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
 import { RenewalCard } from './renewal-card';
 
-type CodeState = { readonly kind: 'loading' } | { readonly kind: 'ready'; readonly code: OrderCode } | { readonly kind: 'failed' };
+/** `gone`: the shop has let go whoever made the code, so nobody can show it here again: there is nothing to try again. */
+type CodeState = { readonly kind: 'loading' | 'failed' | 'gone' } | { readonly kind: 'ready'; readonly code: OrderCode };
 
 /** Where the order stands, as the page shows it. */
 type Stage = 'awaiting' | 'processing' | 'delivered' | 'canceled';
@@ -204,8 +206,8 @@ export class OrderPage {
       (code) => {
         if (orderId === this.orderId()) this.code.set({ kind: 'ready', code });
       },
-      () => {
-        if (orderId === this.orderId()) this.code.set({ kind: 'failed' });
+      (error: unknown) => {
+        if (orderId === this.orderId()) this.code.set({ kind: readProblem(error).code === 'order-no-code' ? 'gone' : 'failed' });
       },
     );
   }

@@ -6,6 +6,7 @@ import { ShopApi } from '../../core/api/shop-api';
 import { SignInNeeded } from '../../core/auth/auth';
 import { I18n, WordKey } from '../../core/i18n/i18n';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { appStoreOf } from '../../core/order/app-stores';
 import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
@@ -52,8 +53,12 @@ export class RenewalCard {
       : { path: ['/'], params: { renew, product: product.productId } };
   });
 
+  /** The app store that charges for it, whose own page is where it is renewed and canceled. */
+  protected readonly appStore = computed(() => appStoreOf(this.order()));
+
   protected readonly stage = computed(() => {
     const stage = renewalStage(this.order(), this.ends());
+    if (stage === 'at-store') return this.appStore() ? stage : null;
     return (stage === 'by-hand' || stage === 'due') && !this.renewLink() ? null : stage;
   });
 
@@ -78,6 +83,8 @@ export class RenewalCard {
         return this.i18n.t('renewal.waiting');
       case 'due':
         return this.i18n.t('renewal.due', { date: date(this.ends()) });
+      case 'at-store':
+        return this.i18n.t('renewal.at_store', { store: this.appStore()?.name ?? '' });
       default:
         return this.i18n.t('renewal.by_hand');
     }

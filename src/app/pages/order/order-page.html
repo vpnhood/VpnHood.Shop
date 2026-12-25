@@ -38,7 +38,11 @@
     <div class="order">
       <!-- a change of the order's state is said aloud too -->
       <div class="order__head" role="status">
-        @if (order.stage === 'delivered') {
+        @if (order.stage === 'delivered' && code().kind === 'gone') {
+          <span class="status__icon status__icon--neutral"><shop-icon name="info" /></span>
+          <h1 class="order__title">{{ 'order.title_gone' | t }}</h1>
+          <p class="order__text">{{ 'order.gone_text' | t }}</p>
+        } @else if (order.stage === 'delivered') {
           <span class="status__icon status__icon--success"><shop-icon name="check" /></span>
           <h1 class="order__title">{{ (order.isRenewal ? 'order.title_renewed' : 'order.title_delivered') | t }}</h1>
         } @else if (order.stage === 'canceled') {
@@ -68,7 +72,7 @@
         }
       </div>
 
-      @if (order.stage === 'canceled') {
+      @if (order.stage === 'canceled' || code().kind === 'gone') {
         <div class="order__actions">
           <a class="button button--outline" routerLink="/">{{ 'app.see_plans' | t }}</a>
         </div>
@@ -90,7 +94,7 @@
         <shop-renewal-card [order]="order.order" [ends]="ends()" (changed)="onChanged($event)" />
       }
 
-      @if (order.stage === 'delivered') {
+      @if (order.stage === 'delivered' && code().kind !== 'gone') {
         <div class="card">
           <section class="card__part" aria-labelledby="code-label">
             <h2 id="code-label" class="order__label">{{ 'order.code_label' | t }}</h2>
@@ -171,7 +175,7 @@
       }
 
       <!-- once the code is read, as it says itself when it ends -->
-      @if (order.stage === 'delivered' && code().kind !== 'loading' && !needsCustomer()) {
+      @if (order.stage === 'delivered' && code().kind !== 'loading' && code().kind !== 'gone' && !needsCustomer()) {
         <shop-renewal-card [order]="order.order" [ends]="ends()" (changed)="onChanged($event)" />
       }
 

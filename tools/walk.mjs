@@ -789,6 +789,61 @@ async function renewedByHand() {
   await close(visit, { expect: [refusal(409)] });
 }
 
+/** What the shop has no hand in any more: a code whose maker it let go, and one that an app store charges for. */
+async function codesOfOthers() {
+  mock.set('autoRenew', 'choice');
+  mock.set('delivery', 0);
+  const visit = await open({ folder: 'renewal' });
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+  await signIn(page);
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'once');
+  await page.locator('.code').waitFor();
+  const orderUrl = page.url();
+
+  // its store renews it, and has a page for that; the end that is near asks nothing here
+  mock.act('near-codes');
+  for (const [store, name] of [
+    ['GooglePlay', 'Google Play'],
+    ['AppStore', 'App Store'],
+  ]) {
+    mock.set('store', store);
+    await page.goto(orderUrl);
+    await page.locator('.renewal p', { hasText: `its store (${name}) charges you for it. Renew or cancel it there.` }).waitFor();
+    check((await page.locator('.renewal__actions .button').allInnerTexts()).join() === name, 'The one way on is to the store');
+  }
+  await look(visit, 'at-a-store');
+  await page.goto(`${shopUrl}/orders`);
+  await page.locator('a.order-row').first().waitFor();
+  check(
+    (await text(page, 'a.order-row .pill')) === 'Code ready',
+    `A code that a store renews is told as ${await text(page, 'a.order-row .pill')}`,
+  );
+  mock.set('store', 'none');
+
+  // the shop can't show it any more: said so, with where to ask, and nothing to try again
+  mock.set('code', 'gone');
+  await page.goto(orderUrl);
+  await page.locator('h1.order__title', { hasText: 'This code is no longer here' }).waitFor();
+  check(
+    (await text(page, '.order__text')).includes('Wherever you entered it, it works until it ends.'),
+    'It is told that the code works on',
+  );
+  check((await page.locator('.code, .steps, .renewal').count()) === 0, 'Nothing is said of a code to type or to renew');
+  check((await text(page, '.order__actions')) === 'See the plans', 'A new plan is a way on');
+  check((await page.getByRole('button', { name: 'Try again' }).count()) === 0, 'Nothing can be tried again');
+  await look(visit, 'gone');
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}?renew=${orderUrl.split('/').at(-1)}`);
+  await page.locator('.pay__who').waitFor();
+  await payButton(page).click();
+  await page.locator('.pay .notice--danger', { hasText: "The shop can't renew this code any more." }).waitFor();
+  await close(visit, { expect: [refusal(409)] });
+}
+
 async function promotionCodes() {
   const visit = await open();
   const { page } = visit;
@@ -3084,6 +3139,7 @@ try {
     'a code that was paid once: its next term is due in its last days, the same code runs on, an unpaid renewal waits with it',
     renewedByHand,
   );
+  await step("codes of others: one that an app store charges for, and one that the shop can't show any more", codesOfOthers);
   await step("promotion codes: every outcome in the page's own words", promotionCodes);
   await step('a refused price: said beside the button, and the button works again', refusedPrice);
   await step("refused orders: the shop can't deliver, the plan is not sold; a double click orders once", refusedOrders);

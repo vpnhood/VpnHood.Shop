@@ -18,17 +18,20 @@ export type RenewalStage =
   /** The same, and it ends in a few days: its next term is to be paid now. */
   | 'due'
   /** More time was asked for by hand, and is not here yet. */
-  | 'waiting';
+  | 'waiting'
+  /** An app store charges for it: it is renewed and canceled there. */
+  | 'at-store';
 
 /**
  * What there is to say of the renewal of a delivered order's code; null where there is nothing: a code whose time has not
  * begun has no end to add to.
  */
 export function renewalStage(
-  order: Pick<Order, 'openRenewalId' | 'subscription'>,
+  order: Pick<Order, 'openRenewalId' | 'store' | 'subscription'>,
   ends: string | null,
   now: number = Date.now(),
 ): RenewalStage | null {
+  if (order.store) return 'at-store';
   const subscription = order.subscription;
   if (subscription?.status === 'Active') {
     if (subscription.isCharging) return 'charging';
