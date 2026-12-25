@@ -1,10 +1,12 @@
 import { Shop } from '../api/models';
 import { safeUrl } from '../security/safe-url';
 import {
+  ACCENT_PROPERTIES,
   BrandPalette,
   DEFAULT_BRAND,
   Rgb,
   Surfaces,
+  accentProperties,
   brandPalette,
   brandProperties,
   defaultSurfaces,
@@ -37,6 +39,17 @@ export function applyBrandColors(document: Document, color: string | null | unde
   const palette = brandPalette(brand, surfaces);
   for (const [name, value] of Object.entries(brandProperties(palette))) root.style.setProperty(name, value);
   return { palette, surfaces };
+}
+
+/**
+ * Gives the featured plan and an offer's label a colour of their own, where the shop's design names one: made to read on
+ * the surfaces that the brand's colours were measured on. Without one they keep the brand's, as the tokens have it.
+ */
+export function applyAccentColors(document: Document, color: string | null, surfaces: BrandColors['surfaces']): void {
+  const root = document.documentElement;
+  const accent = parseHexColor(color);
+  for (const name of ACCENT_PROPERTIES) root.style.removeProperty(name);
+  if (accent) for (const [name, value] of Object.entries(accentProperties(accent, surfaces))) root.style.setProperty(name, value);
 }
 
 /**

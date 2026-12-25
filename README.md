@@ -136,6 +136,8 @@ shop looks as it always did.
 | `theme.mode` | `auto`, `light`, `dark` | the visitor's own system, or one look for everybody |
 | `theme.corners` | `auto`, `square`, `rounded`, `round` | the look's own corners, or these whatever the look |
 | `theme.font` | `sans`, `serif` | one of the device's own fonts: nothing is downloaded for either |
+| `theme.accent` | a colour, `#rrggbb` | a second colour, for the featured term's line and label and an offer's label; the button that buys keeps the shop's own. It is made to read on the look's surfaces, as the shop's colour is: a pale one is darkened as text, a dark one lightened |
+| `header.name` | `true`, `false` | the shop's name beside its icon in the top bar. A shop without an icon always shows its name |
 | `plans.layout` | `cards`, `rows` | each product with its terms as cards, or a product a line, for a shop with many. A line leads to the product's own page, `/products/<id>` |
 | `plans.price` | `total`, `monthly` | what stands large on a term: what is paid, with its price a month under it, or the price a month, with what is paid and for how many months under it ("You pay $33.60 for 15 months"). Lines lead with the same. Only a price that says its months leads so (`months` of a price in the customer API): a promotion may add some, and a price a month beside the term's own length would not add up |
 | `plans.saving` | `none`, `percent` | a longer term says what it saves a month against the product's shortest one ("Save 30%"): by the list's prices and by today's, the smaller of the two, in whole per cent and never rounded up, so an offer on either term leaves no saving standing that is not there. The product says what its savings are against |
@@ -376,7 +378,7 @@ once: `npx playwright install chromium`.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
 - It shows the shop in a design: each look, a shop that is always light or always dark, corners and a font apart from
-  the look, other words on the featured term, the code's box behind a link, the price a month first, with an offer that
+  the look, an accent colour, a header without the shop's name, other words on the featured term, the code's box behind a link, the price a month first, with an offer that
   adds months too, what a longer term saves, the plans as lines, a design that can't be read, one that never comes, and
   one that the page itself carries.
 - It comes to the plans by a link with a promotion code, and finds it applied at the checkout and kept on the way back.

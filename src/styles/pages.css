@@ -103,10 +103,12 @@
 /* The featured term is set apart: the brand's line around it, and its label on that line */
 .term--featured {
   padding: calc(var(--shop-space-5) - 1px);
-  border: 2px solid var(--shop-ink);
+  border: 2px solid var(--shop-accent-ink);
 }
 
 .term__badge {
+  background: var(--shop-accent-fill);
+  color: var(--shop-accent-on-fill);
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: var(--shop-space-5);

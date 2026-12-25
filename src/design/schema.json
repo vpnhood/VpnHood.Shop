@@ -33,6 +33,21 @@
           "default": "sans",
           "options": ["sans", "serif"],
           "attribute": "data-font"
+        },
+        {
+          "id": "theme.accent",
+          "kind": "color"
+        }
+      ]
+    },
+    {
+      "id": "header",
+      "page": "plans",
+      "settings": [
+        {
+          "id": "header.name",
+          "kind": "toggle",
+          "default": true
         }
       ]
     },

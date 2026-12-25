@@ -177,6 +177,12 @@
   color: var(--shop-on-fill);
 }
 
+/* an offer's label: in the accent, which is the brand's own colour unless the shop's design names another */
+.pill--offer {
+  background: var(--shop-accent-soft);
+  color: var(--shop-accent-ink);
+}
+
 .pill--success {
   background: var(--shop-success-soft);
   color: var(--shop-success);

@@ -1,6 +1,6 @@
 import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import { Shop } from '../api/models';
-import { BrandColors, LookMode, applyBarColors, applyBrandColors, applyBrandMark } from '../brand/brand';
+import { BrandColors, LookMode, applyAccentColors, applyBarColors, applyBrandColors, applyBrandMark } from '../brand/brand';
 import { DesignStore } from './design-store';
 
 type Brand = Pick<Shop, 'name' | 'color' | 'iconUrl' | 'darkIconUrl'>;
@@ -66,9 +66,10 @@ export class Look {
     this.applyColors();
   }
 
-  // the brand's readable colours depend on the design's surfaces, so both ways lead here
+  // the brand's readable colours depend on the design's surfaces, and the design's accent on both, so every way leads here
   private applyColors(): void {
     this.colors = applyBrandColors(this.document, this.brand?.color);
+    applyAccentColors(this.document, this.designs.design().color('theme.accent'), this.colors.surfaces);
     applyBarColors(this.document, this.colors.surfaces, this.mode());
     this.applyMark();
   }

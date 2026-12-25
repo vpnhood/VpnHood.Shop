@@ -1,5 +1,15 @@
 import { parseCssColor } from './brand';
-import { DEFAULT_BRAND, Rgb, brandPalette, brandProperties, contrast, defaultSurfaces, parseHexColor } from './brand-color';
+import {
+  ACCENT_PROPERTIES,
+  DEFAULT_BRAND,
+  Rgb,
+  accentProperties,
+  brandPalette,
+  brandProperties,
+  contrast,
+  defaultSurfaces,
+  parseHexColor,
+} from './brand-color';
 
 const rgb = (hex: string): Rgb => parseHexColor(hex) as Rgb;
 
@@ -84,5 +94,34 @@ describe('parseCssColor', () => {
     expect(parseCssColor('color(srgb 1 0.5 0 / 0.4)')).toBeNull();
     expect(parseCssColor('oklab(0.5 0.1 0.1)')).toBeNull();
     expect(parseCssColor('')).toBeNull();
+  });
+});
+
+describe('accentProperties', () => {
+  // dark, mid and pale colours, and the two ends, on the surfaces of a shop whose own colour is another one
+  const colours = ['#e8590c', '#2f9e44', '#0a2540', '#ffd43b', '#fff0f6', '#000000', '#ffffff', '#777777'];
+  const surfaces = defaultSurfaces(rgb('#594ae2'));
+
+  it('names every property of the accent, and no other', () => {
+    expect(Object.keys(accentProperties(rgb('#e8590c'), surfaces)).sort()).toEqual([...ACCENT_PROPERTIES].sort());
+  });
+
+  it('keeps the accent readable in each look: its words on its fill, and itself as text on the surfaces and on its own tint', () => {
+    for (const colour of colours) {
+      const shown = accentProperties(rgb(colour), surfaces);
+      for (const [name, own] of Object.entries(surfaces)) {
+        const part = (which: string): Rgb => rgb(shown[`--shop-accent-${which}-${name}`] ?? '');
+        expect(contrast(part('on-fill'), part('fill')), `${colour}, ${name}: the words on the fill`).toBeGreaterThanOrEqual(4.5);
+        for (const background of [own.page, own.surface, part('soft')]) {
+          expect(contrast(part('ink'), background), `${colour}, ${name}: the text`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("tints the look's own surface with the accent, a little in the light and more in the dark", () => {
+    const shown = accentProperties(rgb('#e8590c'), surfaces);
+    expect(shown['--shop-accent-soft-light']).toBe('#fcebe2');
+    expect(contrast(rgb(shown['--shop-accent-soft-dark'] ?? ''), surfaces.dark.surface)).toBeGreaterThan(1.2);
   });
 });

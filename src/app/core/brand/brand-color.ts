@@ -113,6 +113,40 @@ export function brandPalette(brand: Rgb, surfaces = defaultSurfaces(brand)): Bra
   };
 }
 
+// how much of an accent is in its own tint, on a look's surface: as the brand's tint is mixed in tokens.css
+const LIGHT_TINT = 0.12;
+const DARK_TINT = 0.22;
+
+/**
+ * A second colour, which a shop's design may name for the featured plan and an offer's label: as the custom properties
+ * that `src/theme/tokens.css` reads for them. Each look has the colour as a fill with white or black words, as text
+ * that reads on the look's surfaces and on its own tint, and that tint.
+ */
+export function accentProperties(
+  accent: Rgb,
+  surfaces: { readonly light: Surfaces; readonly dark: Surfaces },
+): Readonly<Record<string, string>> {
+  const properties: Record<string, string> = {};
+  for (const [name, own, end, tint, visible] of [
+    ['light', surfaces.light, BLACK, LIGHT_TINT, LIGHT_FILL_VISIBLE],
+    ['dark', surfaces.dark, WHITE, DARK_TINT, DARK_FILL_VISIBLE],
+  ] as const) {
+    // rounded as it will be written, so the written tint is the one that the text was measured on
+    const soft = parseHexColor(toHex(mix(own.surface, accent, tint))) ?? own.soft;
+    const shown = look(accent, end, { ...own, soft }, visible);
+    properties[`--shop-accent-fill-${name}`] = shown.fill;
+    properties[`--shop-accent-on-fill-${name}`] = shown.onFill;
+    properties[`--shop-accent-ink-${name}`] = shown.ink;
+    properties[`--shop-accent-soft-${name}`] = toHex(soft);
+  }
+  return properties;
+}
+
+/** The names of those properties: what is taken off the page again for a design without an accent. */
+export const ACCENT_PROPERTIES = ['light', 'dark'].flatMap((name) =>
+  ['fill', 'on-fill', 'ink', 'soft'].map((part) => `--shop-accent-${part}-${name}`),
+);
+
 /** The palette as the custom properties `src/theme/tokens.css` reads. */
 export function brandProperties(palette: BrandPalette): Readonly<Record<string, string>> {
   return {

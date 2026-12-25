@@ -1,8 +1,11 @@
 <div class="top-bar__inner">
   @if (shop.shop(); as open) {
-    <a class="brand" routerLink="/">
+    <!-- a shop whose icon says its name may leave the name out of the bar: the link still says it to who can't see the icon -->
+    <a class="brand" routerLink="/" [attr.aria-label]="showsName() ? null : open.name">
       <shop-brand-mark />
-      <bdi class="brand__name">{{ open.name }}</bdi>
+      @if (showsName()) {
+        <bdi class="brand__name">{{ open.name }}</bdi>
+      }
     </a>
   } @else {
     <span class="brand">

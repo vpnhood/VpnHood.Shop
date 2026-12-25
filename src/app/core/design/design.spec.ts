@@ -172,6 +172,8 @@ const RELEASED: readonly SettingSchema[] = [
   { id: 'theme.mode', kind: 'choice', default: 'auto', options: ['auto', 'light', 'dark'], attribute: 'data-mode' },
   { id: 'theme.corners', kind: 'choice', default: 'auto', options: ['auto', 'square', 'rounded', 'round'], attribute: 'data-corners' },
   { id: 'theme.font', kind: 'choice', default: 'sans', options: ['sans', 'serif'], attribute: 'data-font' },
+  { id: 'theme.accent', kind: 'color' },
+  { id: 'header.name', kind: 'toggle', default: true },
   { id: 'plans.layout', kind: 'choice', default: 'cards', options: ['cards', 'rows'] },
   { id: 'plans.price', kind: 'choice', default: 'total', options: ['total', 'monthly'] },
   { id: 'plans.saving', kind: 'choice', default: 'none', options: ['none', 'percent'] },

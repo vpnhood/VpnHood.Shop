@@ -1953,6 +1953,94 @@ async function designedDetails() {
   }
 }
 
+/** A second colour of a design's own, and a header without the shop's name. */
+async function accentAndHeader() {
+  const styleOf = (page, selector, property) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element, name) => getComputedStyle(element)[name], property);
+
+  // an accent: the featured plan's line and label and an offer's label take it, and the button that buys stays the shop's own
+  for (const scheme of ['light', 'dark']) {
+    const visit = await open({ scheme, folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.accent': '#e8590c' });
+    await page.goto(shopUrl);
+    await plans(page);
+    check((await styleOf(page, '.term__badge', 'backgroundColor')) === 'rgb(232, 89, 12)', "The featured plan's label is the accent");
+    const line = await styleOf(page, '.term--featured', 'borderTopColor');
+    const brandLine = await rootToken(page, scheme === 'dark' ? '--shop-ink-dark' : '--shop-ink-light');
+    check(line !== (await styleOf(page, '.term--featured .button--primary', 'backgroundColor')), "Its line is not the brand's any more");
+    check((await rootToken(page, `--shop-accent-ink-${scheme}`)) !== brandLine, 'The accent has a text colour of its own, made to read');
+    check(
+      (await styleOf(page, '.term--featured .button--primary', 'backgroundColor')) ===
+        (await styleOf(page, '.brand-mark', 'backgroundColor')),
+      "The button that buys keeps the shop's own colour",
+    );
+    await look(visit, `accent-plans-${scheme}`);
+    await page.goto(`${shopUrl}/checkout/${termOf('Premium', 12)}`);
+    await page.locator('.pay__button').waitFor();
+    await look(visit, `accent-checkout-${scheme}`);
+    await close(visit);
+  }
+
+  // a pale accent and a very dark one still read, in a look of other surfaces; what is no colour is no accent
+  for (const [accent, preset, scheme] of [
+    ['#ffd43b', 'paper', 'light'],
+    ['#0a2540', 'sharp', 'dark'],
+  ]) {
+    const visit = await open({ scheme, folder: 'design' });
+    await withDesign(visit.context, { 'theme.accent': accent, 'theme.preset': preset });
+    await visit.page.goto(shopUrl);
+    await plans(visit.page);
+    await look(visit, `accent-${preset}-${scheme}`);
+    await close(visit);
+  }
+  {
+    const visit = await open();
+    const { page } = visit;
+    await withDesign(visit.context, { 'theme.accent': 'red; background: url(x)' });
+    await page.goto(shopUrl);
+    await plans(page);
+    check(
+      (await rootToken(page, '--shop-accent-fill-light')) === (await rootToken(page, '--shop-fill-light')),
+      'What is no colour is no accent',
+    );
+    await close(visit);
+  }
+
+  // the shop's name: left out of the bar where its design says so and it has an icon, and always there without one
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'header.name': false });
+    await page.goto(shopUrl);
+    await plans(page);
+    check(
+      (await text(page, '.brand__name')) === 'Falcon VPN',
+      'A shop without an icon keeps its name in the bar, whatever its design says',
+    );
+    await close(visit);
+  }
+  mock.set('icon', 'one');
+  {
+    const visit = await open({ folder: 'design' });
+    const { page } = visit;
+    await withDesign(visit.context, { 'header.name': false });
+    await page.goto(shopUrl);
+    await plans(page);
+    await pictureLoads(page.locator('.brand-mark__image'));
+    check((await page.locator('.brand__name').count()) === 0, 'A shop with an icon can leave its name out of the bar');
+    check(
+      (await page.locator('a.brand').getAttribute('aria-label')) === 'Falcon VPN',
+      'and the link still says it to who does not see the icon',
+    );
+    await look(visit, 'header-without-name');
+    await close(visit);
+  }
+}
+
 /** How a design shows prices: the price a month first, and what a longer length saves against the shortest one. */
 async function designedPrices() {
   const card = (page, months) => page.locator('.product', { hasText: 'Premium' }).first().locator('.term').nth(months);
@@ -2663,6 +2751,7 @@ try {
     "a design's details: corners and a font apart from the look, the words on the featured plan, the code's box behind a link",
     designedDetails,
   );
+  await step("a design's accent colour, readable whatever it is; a header without the shop's name", accentAndHeader);
   await step('prices as a design has them: the price a month first, what a longer length saves, the same as lines', designedPrices);
   await step('a promotion code in a link: said on the plans, applied at the checkout, kept on the way back', codeInALink);
   await step("the plans as lines: a product's own page, one length straight to the checkout, a product that is gone", plansAsRows);

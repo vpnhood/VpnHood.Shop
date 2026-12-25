@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService, SIGNED_OUT } from '../app/core/auth/auth';
+import { DesignStore } from '../app/core/design/design-store';
 import { TranslatePipe } from '../app/core/i18n/t.pipe';
 import { Notice } from '../app/core/notice';
 import { ShopStore } from '../app/core/shop/shop-store';
@@ -28,8 +29,15 @@ export class TopBar {
   protected readonly support = inject(SupportStore);
   private readonly router = inject(Router);
   private readonly notice = inject(Notice);
+  private readonly designs = inject(DesignStore);
 
   protected readonly signingIn = signal(false);
+
+  /** Whether the shop's name stands beside its icon: always for a shop without one, else as its design has it. */
+  protected readonly showsName = computed(() => {
+    const shop = this.shop.shop();
+    return this.designs.design().toggle('header.name') || !(shop?.iconUrl || shop?.darkIconUrl);
+  });
 
   protected async signIn(): Promise<void> {
     if (this.signingIn()) return;
