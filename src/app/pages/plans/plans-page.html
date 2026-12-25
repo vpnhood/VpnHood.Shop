@@ -184,6 +184,10 @@
       </p>
     }
 
+    <!-- what the chosen currency leaves out of the list is said, where it leaves something in -->
+    @if (isEmpty() ? null : elsewhereNote(); as note) {
+      <p class="product__note plans__elsewhere">{{ note }}</p>
+    }
     @if (allPayOnce()) {
       <p class="product__note">{{ 'plans.pay_once' | t }}</p>
     } @else if (canAnyRenew()) {

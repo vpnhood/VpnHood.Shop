@@ -184,6 +184,15 @@ function leadOf(price: TermPrice, currency: string, i18n: PageFormats): LeadView
   };
 }
 
+/**
+ * How many of the shop's products are sold in another currency alone: the plans leave them out for the chosen one, and
+ * say so, so that nobody takes a part of the shop for the whole.
+ */
+export function soldElsewhere(shop: Shop, currency: string): number {
+  const isSoldIn = (product: Product): boolean => pricedTerms(product, currency).length > 0;
+  return shop.products.filter((product) => !isSoldIn(product) && product.terms.some((term) => term.prices.length > 0)).length;
+}
+
 /** Where a line's prices begin: the least of its lengths, as what is paid or, `monthly`, as what that makes a month. */
 function rowLeadOf(least: Priced, single: boolean, monthly: boolean, currency: string, i18n: PageFormats): string {
   if (monthly) {

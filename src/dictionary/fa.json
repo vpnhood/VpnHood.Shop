@@ -55,6 +55,7 @@
   "plans.rate_month": "ماهی {price}",
   "plans.renew_title": "کد خود را تمدید کنید",
   "plans.renew_text": "انتخاب کنید کدتان چه مدت دیگر کار کند. خود کد عوض نمی‌شود.",
+  "plans.other_currency": "فقط با ارز دیگر: {count}",
   "plans.empty": "در حال حاضر اینجا چیزی برای خرید نیست.",
   "plans.empty_currency": "در حال حاضر چیزی به {currency} فروخته نمی‌شود. ارز دیگری انتخاب کنید.",
   "plans.product_empty_currency": "این پلن به {currency} فروخته نمی‌شود. ارز دیگری انتخاب کنید.",

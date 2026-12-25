@@ -55,6 +55,7 @@
   "plans.rate_month": "Ayda {price}",
   "plans.renew_title": "Kodunuzu yenileyin",
   "plans.renew_text": "Ne kadar süre daha çalışacağını seçin. Kodunuz aynı kalır.",
+  "plans.other_currency": "Yalnızca başka bir para biriminde: {count}",
   "plans.empty": "Şu anda burada satın alınabilecek bir şey yok.",
   "plans.empty_currency": "Şu anda {currency} cinsinden satılan bir şey yok. Başka bir para birimi seçin.",
   "plans.product_empty_currency": "Bu plan {currency} cinsinden satılmıyor. Başka bir para birimi seçin.",

@@ -3,7 +3,7 @@ import { Shop, Term, TermPrice } from '../../core/api/models';
 import { formatMoney, formatMonths, formatNumber, formatPercent } from '../../core/format/format';
 import { WordKey, WordParams } from '../../core/i18n/i18n';
 import { localized } from '../../core/i18n/languages';
-import { plansOf, rowsOf } from './plans-view';
+import { plansOf, rowsOf, soldElsewhere } from './plans-view';
 
 /** The page's formats, in a language. */
 const page = (language = 'en') => ({
@@ -302,5 +302,17 @@ describe('rowsOf', () => {
       ['Premium', 'From $5.00', '1 month'],
       ['Year', '$36.00', '12 months'],
     ]);
+  });
+});
+
+describe('soldElsewhere', () => {
+  it('counts the products that have a price in another currency alone', () => {
+    const euros = { ...premium, productId: 'euros', terms: [term('e1', 1, [price('EUR', 4)])] };
+    const unpriced = { ...premium, productId: 'unpriced', terms: [term('n1', 1, [])] };
+    // Premium has a price in both; a product without any price is sold nowhere, which is no other currency
+    expect(soldElsewhere(shop([premium, euros, unpriced]), 'USD')).toBe(1);
+    expect(soldElsewhere(shop([premium, euros, unpriced]), 'EUR')).toBe(0);
+    expect(soldElsewhere(shop([premium]), 'GBP')).toBe(1);
+    expect(soldElsewhere(shop([]), 'USD')).toBe(0);
   });
 });

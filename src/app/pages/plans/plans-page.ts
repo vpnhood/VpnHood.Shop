@@ -6,7 +6,7 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ShopStore } from '../../core/shop/shop-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
-import { TermView, plansOf, rowsOf } from './plans-view';
+import { TermView, plansOf, rowsOf, soldElsewhere } from './plans-view';
 
 /** How long a promotion code can be: what the checkout's box takes. */
 const PROMO_MAX_LENGTH = 64;
@@ -102,6 +102,17 @@ export class PlansPage {
   protected readonly only = computed(() => {
     const products = this.products();
     return products.length === 1 ? (products[0] ?? null) : null;
+  });
+
+  /**
+   * Said under the list where it leaves products out because they are sold in another currency alone: how many. Not on
+   * a product's own page, which says of itself where it is not sold.
+   */
+  protected readonly elsewhereNote = computed(() => {
+    const shop = this.shop.shop();
+    const currency = this.shop.currency();
+    const count = shop && currency && !this.product() ? soldElsewhere(shop, currency) : 0;
+    return count > 0 ? this.i18n.t('plans.other_currency', { count: this.i18n.number(count) }) : null;
   });
 
   /** Nothing the page shows is there to buy: in this currency, or at all. */

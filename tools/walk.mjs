@@ -1265,14 +1265,33 @@ async function addressesThatLeadNowhere() {
 }
 
 async function currencyAndLanguage() {
+  // a product that is sold in dollars alone
+  mock.shop.products.push({
+    productId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4f10',
+    name: 'Dollars only',
+    nameTranslations: {},
+    description: 'A plan with no price in euros.',
+    descriptionTranslations: {},
+    terms: [{ termId: '01a28bb9-d0a1-7c11-9a01-3f5b8e2c4f11', months: 1, isFeatured: false, list: { USD: 7 } }],
+  });
   const visit = await open({ size: DESKTOP });
   const { page } = visit;
   await page.goto(shopUrl);
   await plans(page);
+  check((await page.locator('.plans__elsewhere').count()) === 0, 'In a currency that every product is sold in, nothing is said of another');
 
   // the currency: kept for the next visit, and taken to the checkout
   await page.locator('.segmented__option', { hasText: 'EUR' }).click();
   await page.locator('.price', { hasText: '€4.60' }).waitFor();
+  // what the currency leaves out of the list is said, and not dropped in silence
+  check(
+    (await page.locator('.product', { hasText: 'Dollars only' }).count()) === 0,
+    'A product without a price in euros is not in their list',
+  );
+  check(
+    (await text(page, '.plans__elsewhere')) === 'Sold in another currency only: 1',
+    'and the list says that one more is sold in another currency',
+  );
   await page.reload();
   await page.locator('.price', { hasText: '€4.60' }).waitFor();
   await page.locator('a.term__action').first().click();

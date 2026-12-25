@@ -55,6 +55,7 @@
   "plans.rate_month": "每月 {price}",
   "plans.renew_title": "为您的代码续费",
   "plans.renew_text": "请选择续费时长。您的代码保持不变。",
+  "plans.other_currency": "仅以其他货币出售：{count}",
   "plans.empty": "目前这里没有可购买的内容。",
   "plans.empty_currency": "目前没有以 {currency} 出售的内容。请选择其他币种。",
   "plans.product_empty_currency": "此套餐不以 {currency} 出售。请选择其他币种。",

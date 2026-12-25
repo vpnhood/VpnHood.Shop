@@ -55,6 +55,7 @@
   "plans.rate_month": "{price} в месяц",
   "plans.renew_title": "Продлите свой код",
   "plans.renew_text": "Выберите, на сколько его продлить. Код останется прежним.",
+  "plans.other_currency": "Только в другой валюте: {count}",
   "plans.empty": "Сейчас здесь ничего не продаётся.",
   "plans.empty_currency": "В валюте {currency} сейчас ничего не продаётся. Выберите другую валюту.",
   "plans.product_empty_currency": "Этот тариф не продаётся в валюте {currency}. Выберите другую валюту.",

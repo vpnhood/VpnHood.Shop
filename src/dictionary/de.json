@@ -55,6 +55,7 @@
   "plans.rate_month": "{price} pro Monat",
   "plans.renew_title": "Verlängern Sie Ihren Code",
   "plans.renew_text": "Wählen Sie, wie lange er weiterläuft. Sie behalten denselben Code.",
+  "plans.other_currency": "Nur in einer anderen Währung erhältlich: {count}",
   "plans.empty": "Hier gibt es im Moment nichts zu kaufen.",
   "plans.empty_currency": "In {currency} wird im Moment nichts verkauft. Wählen Sie eine andere Währung.",
   "plans.product_empty_currency": "Dieser Tarif wird nicht in {currency} verkauft. Wählen Sie eine andere Währung.",

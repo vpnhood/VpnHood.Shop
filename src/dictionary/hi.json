@@ -55,6 +55,7 @@
   "plans.rate_month": "{price} प्रति माह",
   "plans.renew_title": "अपना कोड रिन्यू करें",
   "plans.renew_text": "चुनें कि यह आगे कितने समय तक चले। आपका कोड वही रहेगा।",
+  "plans.other_currency": "केवल दूसरी मुद्रा में: {count}",
   "plans.empty": "अभी यहाँ खरीदने के लिए कुछ नहीं है।",
   "plans.empty_currency": "अभी {currency} में कुछ नहीं बेचा जा रहा है। कोई दूसरी करेंसी चुनें।",
   "plans.product_empty_currency": "यह प्लान {currency} में नहीं बेचा जाता। कोई दूसरी करेंसी चुनें।",

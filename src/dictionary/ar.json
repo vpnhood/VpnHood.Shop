@@ -55,6 +55,7 @@
   "plans.rate_month": "{price} شهريًا",
   "plans.renew_title": "جدّد رمزك",
   "plans.renew_text": "اختر المدة التي تريد إضافتها. يبقى رمزك كما هو.",
+  "plans.other_currency": "متاح بعملة أخرى فقط: {count}",
   "plans.empty": "لا يوجد ما يمكن شراؤه هنا حاليًا.",
   "plans.empty_currency": "لا يُباع شيء بعملة {currency} حاليًا. اختر عملة أخرى.",
   "plans.product_empty_currency": "هذه الباقة لا تُباع بعملة {currency}. اختر عملة أخرى.",

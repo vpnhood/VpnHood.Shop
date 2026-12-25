@@ -14,7 +14,8 @@ look, light or dark, the corners and the font, how the plans are laid out and wh
 It is also made to be forked. A seller changes the colours, the logo, the words and the frame in one folder,
 [`src/theme`](src/theme), and keeps taking updates without conflicts.
 
-- **The plans** (`/`): the shop's products, each with its terms as cards.
+- **The plans** (`/`): the shop's products, each with its terms as cards. A product that has no price in the chosen currency
+  is left out, and the list says how many are sold in another one.
 - **Download** (`/download`): the shop's own app, for every device it is there for, the visitor's own first: a store's page, a
   file with the steps to install it, or a command to copy. A shop without an app of its own has no such page, and its top bar
   leads to the address that its settings give for the app, if any.
