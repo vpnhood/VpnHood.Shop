@@ -1,0 +1,135 @@
+<div class="narrow">
+  @switch (state()) {
+    @case ('loading') {
+      <!-- the conversation's own shape while it is read -->
+      <div aria-hidden="true">
+        <p class="page-title"><span class="skeleton skeleton--text orders__title-skeleton"></span></p>
+        <div class="card">
+          <div class="card__part"><span class="skeleton order__block-skeleton"></span></div>
+        </div>
+      </div>
+      <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+    }
+
+    @case ('not-found') {
+      <shop-status icon="question" tone="neutral" [title]="'support.not_found_title' | t" [text]="'support.not_found_text' | t">
+        <a class="button button--primary" routerLink="/support">{{ 'support.all' | t }}</a>
+      </shop-status>
+    }
+
+    @case ('sign-in') {
+      <shop-status icon="info" [title]="'auth.needed_title' | t" [text]="'support.sign_in_text' | t: { shop: shop.shop()?.name ?? '' }">
+        <button type="button" class="button button--primary" (click)="signIn()">{{ 'nav.sign_in' | t }}</button>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+
+    @case ('failed') {
+      <shop-status icon="offline" tone="neutral" [title]="'support.failed_title' | t" [text]="'support.refused_away' | t">
+        <button type="button" class="button button--primary" (click)="load()">{{ 'app.try_again' | t }}</button>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+  }
+
+  @if (view(); as view) {
+    <header class="ticket__head">
+      <h1 class="page-title ticket__subject" dir="auto">{{ view.ticket.subject }}</h1>
+      <p class="ticket__facts">
+        <span [class]="'pill pill--' + view.label.tone" role="status">{{ view.label.text | t }}</span>
+        <span>{{ 'support.ticket' | t: { number: view.ticket.ticketNumber } }}</span>
+        @if (view.ticket.aboutId; as orderId) {
+          <a class="link" [routerLink]="['/orders', orderId]">{{ 'support.see_order' | t }}</a>
+        }
+      </p>
+    </header>
+
+    @if (isSent() && !view.isAnswered) {
+      <p class="notice notice--success ticket__notice" role="status">
+        <shop-icon name="check" />
+        <span>{{ 'support.sent' | t: { shop: shop.shop()?.name ?? '' } }}</span>
+      </p>
+    }
+
+    <ol class="chat" role="list">
+      @for (message of view.messages; track message.id) {
+        <li class="chat__message" [class.chat__message--mine]="message.isMine">
+          <p class="chat__author">
+            <bdi class="chat__name">{{ message.author }}</bdi>
+            <time class="chat__time" [attr.datetime]="message.time">{{ message.date }}</time>
+          </p>
+          <p class="chat__text" dir="auto">{{ message.text }}</p>
+          @if (message.files.length > 0) {
+            <ul class="files chat__files" role="list">
+              @for (row of message.files; track row.file.fileId) {
+                <li class="files__item">
+                  <shop-icon name="file" />
+                  @if (row.file.isDeleted) {
+                    <span class="files__name files__name--gone" dir="auto">{{ row.file.fileName }}</span>
+                    <span class="files__size">{{ 'support.file_gone' | t }}</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="files__name files__open"
+                      [attr.aria-disabled]="opening() !== null"
+                      (click)="open(row.file)"
+                    >
+                      <bdi>{{ row.file.fileName }}</bdi>
+                    </button>
+                    @if (opening() === row.file.fileId) {
+                      <span class="spinner"></span>
+                    } @else {
+                      <span class="files__size">{{ row.size }}</span>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ol>
+
+    @if (problem(); as words) {
+      <p class="notice notice--danger ticket__notice" role="alert">
+        <shop-icon name="warning" />
+        <span>{{ words | t }}</span>
+      </p>
+    }
+
+    @if (auth.customer(); as customer) {
+      <section class="card">
+        <div class="card__part">
+          @if (view.isClosed) {
+            <p class="composer__closed">{{ 'support.closed_help' | t }}</p>
+          }
+          <shop-composer
+            [customerId]="customer.customerId"
+            [about]="view.ticket.ticketNumber"
+            [shopName]="shop.shop()?.name ?? ''"
+            [sender]="send"
+          />
+        </div>
+      </section>
+    }
+
+    <div class="support__foot">
+      <a class="button button--quiet" routerLink="/support">{{ 'support.all' | t }}</a>
+      @if (!view.isClosed) {
+        <button type="button" class="button button--quiet" [attr.aria-disabled]="closing()" (click)="close()">
+          {{ 'support.close' | t }}
+        </button>
+      }
+    </div>
+  }
+
+  <dialog #viewer class="viewer" closedby="any" aria-labelledby="viewer-name" (close)="picture.set(null)">
+    @if (picture(); as shown) {
+      <div class="viewer__head">
+        <h1 id="viewer-name" class="viewer__name" dir="auto">{{ shown.name }}</h1>
+        <button type="button" class="button button--quiet" (click)="viewer.close()">{{ 'app.close' | t }}</button>
+      </div>
+      <img class="viewer__picture" [src]="shown.address" [alt]="shown.name" />
+    }
+  </dialog>
+</div>

@@ -2,17 +2,34 @@ import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SHOP_CONFIG } from '../config';
-import { Customer, InvoicePage, Order, OrderCode, OrderRequest, Quote, QuoteRequest, Shop } from './models';
+import {
+  Customer,
+  InvoicePage,
+  Order,
+  OrderCode,
+  OrderRequest,
+  Quote,
+  QuoteRequest,
+  Shop,
+  TicketConversation,
+  TicketMessageRequest,
+  TicketPage,
+  TicketRequest,
+} from './models';
 
 /**
  * Whose call it is. `customer` needs the sign-in; `visitor` is open to anyone and takes the customer's token when there
- * is one; `anyone` never takes a token.
+ * is one; `background` is one that nobody waits for: without a sign-in that works it fails, and changes nothing of it;
+ * `anyone` never takes a token.
  */
-export type Caller = 'anyone' | 'visitor' | 'customer';
+export type Caller = 'anyone' | 'visitor' | 'background' | 'customer';
 export const CALLER = new HttpContextToken<Caller>(() => 'anyone');
 
 /** A call that has no answer by then counts as the service not answering. */
 const TIMEOUT_MS = 30_000;
+
+/** The same for a call that carries files, or gets one: a phone may have a slow way to the shop. */
+const FILES_TIMEOUT_MS = 180_000;
 
 /** The customer API: every address the shop calls, and no other. */
 @Injectable({ providedIn: 'root' })
@@ -69,16 +86,57 @@ export class ShopApi {
     return this.post<{ readonly url: string }>('/customer/payment-methods', { returnUrl }, 'customer');
   }
 
+  /** The customer's tickets, the last written on first; `pageToken` is an earlier answer's, for the ones older than its. */
+  tickets(count: number, pageToken?: string): Promise<TicketPage> {
+    const params: Record<string, string> = { count: String(count) };
+    if (pageToken) params['pageToken'] = pageToken;
+    return this.get<TicketPage>('/tickets', 'customer', params);
+  }
+
+  /** How many of the customer's tickets have an answer they have not read. */
+  async newAnswers(): Promise<number> {
+    return (await this.get<{ readonly newAnswers: number }>('/tickets/summary', 'background')).newAnswers;
+  }
+
+  ticket(ticketNumber: string): Promise<TicketConversation> {
+    return this.get<TicketConversation>(ticketPath(ticketNumber), 'customer');
+  }
+
+  openTicket(request: TicketRequest): Promise<TicketConversation> {
+    return this.post<TicketConversation>('/tickets', request, 'customer', FILES_TIMEOUT_MS);
+  }
+
+  writeOnTicket(ticketNumber: string, request: TicketMessageRequest): Promise<TicketConversation> {
+    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/messages`, request, 'customer', FILES_TIMEOUT_MS);
+  }
+
+  closeTicket(ticketNumber: string): Promise<TicketConversation> {
+    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/close`, {}, 'customer');
+  }
+
+  /** The customer has read a ticket, up to the last message that the page showed. */
+  async readTicket(ticketNumber: string, seenMessageTime: string): Promise<void> {
+    await this.post<null>(`${ticketPath(ticketNumber)}/read`, { seenMessageTime }, 'customer');
+  }
+
+  ticketFile(ticketNumber: string, fileId: string): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(this.address(`${ticketPath(ticketNumber)}/files/${encodeURIComponent(fileId)}`), {
+        responseType: 'blob',
+        context: new HttpContext().set(CALLER, 'customer'),
+        timeout: FILES_TIMEOUT_MS,
+      }),
+    );
+  }
+
   private get<T>(path: string, caller: Caller, params?: Record<string, string>): Promise<T> {
     return firstValueFrom(
       this.http.get<T>(this.address(path), { params, context: new HttpContext().set(CALLER, caller), timeout: TIMEOUT_MS }),
     );
   }
 
-  private post<T>(path: string, body: object, caller: Caller): Promise<T> {
-    return firstValueFrom(
-      this.http.post<T>(this.address(path), body, { context: new HttpContext().set(CALLER, caller), timeout: TIMEOUT_MS }),
-    );
+  private post<T>(path: string, body: object, caller: Caller, timeout: number = TIMEOUT_MS): Promise<T> {
+    return firstValueFrom(this.http.post<T>(this.address(path), body, { context: new HttpContext().set(CALLER, caller), timeout }));
   }
 
   private address(path: string): string {
@@ -86,3 +144,5 @@ export class ShopApi {
     return `${this.config.apiUrl}/api/shops/${encodeURIComponent(this.config.shopId)}${path}`;
   }
 }
+
+const ticketPath = (ticketNumber: string): string => `/tickets/${encodeURIComponent(ticketNumber)}`;

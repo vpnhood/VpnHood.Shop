@@ -17,12 +17,20 @@ const isNotTold = (error: unknown): boolean => readProblem(error).code === 'cust
  * Puts the customer's access token on the calls that take one. A 401 gets one quiet renewal and one more try; when
  * that fails too, a call that needs the customer leads to the sign-in page and back to this page, and a call open
  * to anyone goes on without a token. A shop that does not know the sign-in yet is told, and the call goes again.
+ * A call that the page makes by itself is tried once.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const caller = request.context.get(CALLER);
   if (caller === 'anyone') return next(request);
 
   const auth = inject(AuthService);
+
+  // what the page asks for by itself leads nobody away: a sign-in that has run out is for the next call that is waited for
+  if (caller === 'background') {
+    return from(auth.accessToken()).pipe(
+      switchMap((token) => (token ? next(withToken(request, token)) : throwError(() => new SignInNeeded()))),
+    );
+  }
 
   const withoutSignIn = (): Observable<HttpEvent<unknown>> => {
     if (caller === 'visitor') return from(auth.drop()).pipe(switchMap(() => next(request)));

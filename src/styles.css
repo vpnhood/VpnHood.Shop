@@ -6,6 +6,7 @@
 @import './styles/base.css';
 @import './styles/controls.css';
 @import './styles/pages.css';
+@import './styles/support.css';
 @import './theme/layout.css';
 /* a shop's own rules come last, so they win */
 @import './theme/custom.css';

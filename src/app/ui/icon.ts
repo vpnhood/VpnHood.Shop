@@ -2,18 +2,22 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 export type IconName =
   | 'arrow'
+  | 'attach'
   | 'check'
   | 'chevron'
   | 'clock'
   | 'code'
   | 'copy'
+  | 'cross'
   | 'download'
+  | 'file'
   | 'forward'
   | 'info'
   | 'offline'
   | 'question'
   | 'receipt'
   | 'sign-out'
+  | 'support'
   | 'tag'
   | 'translate'
   | 'warning';
@@ -44,6 +48,9 @@ export type IconName =
         @case ('arrow') {
           <path d="M5 12h14M13 6l6 6-6 6" />
         }
+        @case ('attach') {
+          <path d="M19.5 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3 3 0 0 1 4.3 4.3l-8 8a1.5 1.5 0 0 1-2.1-2.1l7.1-7.1" />
+        }
         @case ('check') {
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         }
@@ -62,8 +69,14 @@ export type IconName =
           <rect x="9" y="9" width="11" height="11" rx="2.5" />
           <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
         }
+        @case ('cross') {
+          <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+        }
         @case ('download') {
           <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+        }
+        @case ('file') {
+          <path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5zM13.5 3v5.5H19" />
         }
         @case ('forward') {
           <path d="M9 6l6 6-6 6" />
@@ -85,6 +98,10 @@ export type IconName =
         }
         @case ('sign-out') {
           <path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 8l4 4-4 4M19 12H10" />
+        }
+        @case ('support') {
+          <path d="M20 14.5a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5z" />
+          <path d="M8.5 9h7M8.5 12.5h4.5" />
         }
         @case ('tag') {
           <path

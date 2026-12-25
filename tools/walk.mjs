@@ -529,7 +529,7 @@ async function happyPath() {
 
   // Invoices, in the customer's menu, lists it by its number
   await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
-  await page.locator('a.menu__item').click();
+  await page.locator('a.menu__item[href="/invoices"]').click();
   await page.locator('a.order-row').first().waitFor();
   check(new URL(page.url()).pathname === '/invoices', 'The menu leads to the invoices');
   check((await text(page, '.order-row__title')) === 'Invoice 1', 'Invoices lists the invoice by its number');
@@ -1418,6 +1418,196 @@ async function appsPage() {
   await close(free);
 }
 
+/** On the new ticket's page: the box, its files, and the button. */
+const messageBox = (page) => page.locator('#message-text');
+const sendButton = (page) => page.locator('shop-composer button[type=submit]');
+const onTicket = (url) => onShop(url) && /^\/support\/[A-Z]{3}-\d{6}$/.test(url.pathname);
+
+/** A photo as a phone takes it, some megabytes of it: drawn by the browser itself. */
+async function largePhoto(page) {
+  const content = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [3200, 2400];
+    const drawing = canvas.getContext('2d');
+    const noise = drawing.createImageData(canvas.width, canvas.height);
+    for (let at = 0; at < noise.data.length; at += 65_536) crypto.getRandomValues(noise.data.subarray(at, at + 65_536));
+    for (let at = 3; at < noise.data.length; at += 4) noise.data[at] = 255;
+    drawing.putImageData(noise, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  });
+  return { name: 'photo.JPG', mimeType: 'image/jpeg', buffer: Buffer.from(content, 'base64') };
+}
+
+/** Support: the way in for a visitor, a question with its files, the number, the answer and its sign, closed and written on again. */
+async function supportPages() {
+  const visit = await open();
+  const { page } = visit;
+  await page.goto(shopUrl);
+  await plans(page);
+
+  // a visitor is told where they write, and finds the shop's other address, before any sign-in
+  await page.locator('.footer__link', { hasText: 'Support' }).click();
+  await page.locator('.status__title', { hasText: 'Support' }).waitFor();
+  check((await text(page, '.status__text')).startsWith('Sign in to write to Falcon VPN.'), 'A visitor is told whom they write to');
+  const elsewhere = page.locator('shop-support-elsewhere a');
+  check(
+    (await elsewhere.getAttribute('href')) === 'https://example.com/support',
+    "The shop's own support address stands beside the sign-in",
+  );
+  await look(visit);
+  await page.locator('.status .button--primary').click();
+  await continueAsSara(page);
+  await page.locator('.status__title', { hasText: 'No tickets yet' }).waitFor();
+  check(new URL(page.url()).pathname === '/support', 'The sign-in comes back to Support');
+  await page.locator('.status .button--primary').click();
+  await page.waitForURL(`${shopUrl}/support/new`);
+
+  // nothing to send yet: said at the box, which has the focus then
+  await sendButton(page).click();
+  await page.locator('#message-text-problem', { hasText: 'Write your message first.' }).waitFor();
+  check(await messageBox(page).evaluate((box) => box === document.activeElement), 'The box that lacks its text has the focus');
+  check((await messageBox(page).getAttribute('aria-invalid')) === 'true', 'and says so to a screen reader');
+
+  // a premium code in the text: whoever reads it could use it
+  const words = 'My code 1234 5678 9012 3456 7890 stopped.\nIt says that it has ended.';
+  await messageBox(page).fill(words);
+  await page.locator('.notice--warning', { hasText: 'premium code' }).waitFor();
+  check((await text(page, '#message-text-problem')) === '', 'What was wrong is not said once the text changes');
+
+  // files: one of a wrong kind is refused by its name; a photo of a phone goes smaller; one is taken away again
+  const files = page.locator('#message-files');
+  const rows = page.locator('shop-composer .files__item');
+  await files.setInputFiles({ name: 'setup.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') });
+  await page.locator('.composer__problem', { hasText: "setup.exe can't be sent." }).waitFor();
+  const photo = await largePhoto(page);
+  check(photo.buffer.length > 3_000_000, `The photo is a large one: ${photo.buffer.length}`);
+  await files.setInputFiles([photo, { name: 'app.log', mimeType: 'text/plain', buffer: Buffer.from('connected\nlost\n') }]);
+  await rows.nth(1).waitFor();
+  await files.setInputFiles({ name: 'other.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await rows.nth(2).waitFor();
+  await rows.nth(2).locator('.files__remove').click();
+  await rows.nth(2).waitFor({ state: 'detached' });
+  check((await rows.first().innerText()).includes('photo.jpg'), 'The photo goes as a smaller JPEG');
+  await look(visit);
+
+  // a refusal leaves everything where it was
+  mock.set('tickets', 'too-many');
+  await sendButton(page).click();
+  await page.locator('shop-composer .notice--danger', { hasText: 'You have too many open tickets.' }).waitFor();
+  check((await messageBox(page).inputValue()) === words && (await rows.count()) === 2, 'A refused message stays, with its files');
+  await look(visit);
+
+  // a sign-in that ended meanwhile: they sign in again, and the text is still there
+  mock.set('tickets', 'on');
+  mock.act('end-sign-ins');
+  await sendButton(page).click();
+  await continueAsSara(page);
+  await messageBox(page).waitFor();
+  check((await messageBox(page).inputValue()) === words, 'The text is kept through a new sign-in');
+
+  // sent, once also for a double click, and its number is there
+  await files.setInputFiles([photo, { name: 'app.log', mimeType: 'text/plain', buffer: Buffer.from('connected\nlost\n') }]);
+  await rows.nth(1).waitFor();
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/tickets'));
+  await sendButton(page).dblclick();
+  const size = (await sent).postDataBuffer().length;
+  check(size < 6_000_000 && size < photo.buffer.length * 1.4, `The message is ${size} bytes`);
+  await page.waitForURL(onTicket);
+  const number = new URL(page.url()).pathname.split('/').pop();
+  await page.locator('.notice--success', { hasText: 'Your message is sent.' }).waitFor();
+  check((await text(page, '.ticket__facts')).includes(`Ticket ${number}`), "The ticket's number is told");
+  check((await text(page, '.ticket__facts .pill')) === 'Waiting for an answer', 'It waits for an answer');
+  check((await page.locator('.chat__message').count()) === 1, 'The message is there once');
+  check((await text(page, '.chat__text')) === words, 'as it was typed, line by line');
+  check((await messageBox(page).inputValue()) === '', 'and the box is empty again');
+  await look(visit);
+
+  // a picture opens here; any other file is saved
+  await page.locator('.files__open', { hasText: 'photo.jpg' }).click();
+  await pictureLoads(page.locator('.viewer__picture'));
+  await look(visit);
+  await page.keyboard.press('Escape');
+  await page.locator('.viewer__picture').waitFor({ state: 'detached' });
+  const download = page.waitForEvent('download');
+  await page.locator('.files__open', { hasText: 'app.log' }).click();
+  check((await download).suggestedFilename() === 'app.log', 'A log is saved by its name');
+
+  // the shop answers: a sign on every page, and in the menu; it is gone once the answer is read
+  mock.act('answer-tickets');
+  await page.goto(shopUrl);
+  await page.locator('.top-bar__who .dot').waitFor();
+  const account = page.locator('.menu__trigger', { has: page.locator('.avatar') });
+  check((await account.getAttribute('aria-label')) === 'Your account, with a new answer', 'The sign is said aloud too');
+  await account.click();
+  await page.locator('.menu__item', { hasText: 'New answer' }).click();
+  await page.locator('a.order-row .pill', { hasText: 'New answer' }).waitFor();
+  await look(visit);
+  await page.locator('a.order-row').click();
+  await page.locator('.chat__message').nth(1).waitFor();
+  check((await text(page, '.chat__message:nth-child(2) .chat__name')) === 'Falcon VPN', "The answer has the shop's name");
+  check((await text(page, '.chat__message:nth-child(1) .chat__name')) === 'You', 'and the question is "You"');
+  await page.locator('.top-bar__who .dot').waitFor({ state: 'detached' });
+  await look(visit);
+
+  // an answer that comes while the tab is in the background is there when they come back
+  await messageBox(page).fill('It works, thank you. One more thing.');
+  await sendButton(page).click();
+  await page.locator('.chat__message').nth(2).waitFor();
+  check((await text(page, '.ticket__facts .pill')) === 'Waiting for an answer', 'A new message waits again');
+  mock.act('answer-tickets');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('.chat__message').nth(3).waitFor();
+
+  // closed by its customer, and opened again by a new message
+  await page.locator('.support__foot button', { hasText: 'Close ticket' }).click();
+  await page.locator('.ticket__facts .pill', { hasText: 'Closed' }).waitFor();
+  check((await text(page, '.composer__closed')).startsWith('This ticket is closed.'), 'A closed ticket says how it goes on');
+  await look(visit);
+  await messageBox(page).fill('It stopped again.');
+  await sendButton(page).click();
+  await page.locator('.ticket__facts .pill', { hasText: 'Waiting for an answer' }).waitFor();
+
+  // about an order: the way there is on its page, and back to it on the ticket
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 1)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.locator('.order__back a', { hasText: 'Get help with this order' }).click();
+  await page.locator('.card__part', { hasText: 'About your order' }).waitFor();
+  check((await text(page, '.card__part')).includes('Premium · 1 month'), 'The new ticket says which order it is about');
+  await look(visit);
+  await messageBox(page).fill('I paid, and it still waits.');
+  await sendButton(page).click();
+  await page.waitForURL(onTicket);
+  await page.locator('.ticket__facts .link').click();
+  await page.waitForURL(/\/orders\//);
+
+  // Back from a new ticket leads to where they came from, not to an empty box
+  await page.goBack();
+  await page.waitForURL(onTicket);
+  await page.goBack();
+  await page.waitForURL(/\/orders\//);
+
+  // an address of nobody's ticket, and a service that is away
+  await page.goto(`${shopUrl}/support/ABC-123456`);
+  await page.locator('.status__title', { hasText: "We can't find this ticket" }).waitFor();
+  mock.set('tickets', 'away');
+  await page.goto(`${shopUrl}/support`);
+  await page.locator('.status__title', { hasText: "We can't show your tickets right now" }).waitFor();
+  await look(visit);
+
+  // a shop that helps elsewhere: its own address alone, in the footer too; what was written stays to be read
+  mock.set('tickets', 'off');
+  await page.goto(`${shopUrl}/support`);
+  await page.locator('a.order-row').first().waitFor();
+  check((await page.locator('.support__head .button').count()) === 0, 'A shop that takes no new ticket offers none');
+  await page.goto(`${shopUrl}/support/new`);
+  await page.locator('.status__text', { hasText: 'Falcon VPN helps you on a page of its own.' }).waitFor();
+  const footer = page.locator('.footer__link', { hasText: 'Support' });
+  check((await footer.getAttribute('href')) === 'https://example.com/support', 'The footer leads to its own address');
+  await close(visit, { expect: [refusal(401), refusal(400), refusal(404), refusal(409), refusal(503)] });
+}
+
 async function anotherBrand() {
   // a shop with a long name, a pale colour, an icon that does not load, one product and one currency
   mock.shop.name = 'Sunny Mountain Private Network';
@@ -1664,6 +1854,50 @@ async function pictures(variant) {
   await page.locator('.status__title').waitFor();
   await shot('17-my-codes-empty');
 
+  // support: nothing yet, a question with a file, sent, answered, its picture, the list
+  await page.goto(`${shopUrl}/support`);
+  await page.locator('.status .button--primary').waitFor();
+  await shot('17-support-empty');
+  await page.goto(`${shopUrl}/checkout/${termOf('Premium', 3)}`);
+  await page.locator('.pay__who').waitFor();
+  await toPaymentPage(page);
+  await atPaymentPage(page, 'cancel');
+  await page.locator('.order__back a').nth(1).click();
+  await messageBox(page).fill(
+    variant.language === 'fa'
+      ? 'کد من 1234 5678 9012 3456 7890 دیگر کار نمی‌کند.\nبرنامه می‌گوید زمانش تمام شده است.'
+      : 'My code 1234 5678 9012 3456 7890 stopped.\nThe app says that it has ended.',
+  );
+  await page.locator('#message-files').setInputFiles({ name: 'screen.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await page.locator('shop-composer .files__item').waitFor();
+  await page.locator('.card__part').nth(1).waitFor();
+  await shot('17-new-ticket');
+  await sendButton(page).click();
+  await page.waitForURL(onTicket);
+  await page.locator('.chat__message').waitFor();
+  await shot('17-ticket-sent');
+  mock.act('answer-tickets');
+  await page.reload();
+  await page.locator('.chat__message').nth(1).waitFor();
+  await shot('17-ticket-answered');
+  await page.locator('.files__open').click();
+  await pictureLoads(page.locator('.viewer__picture'));
+  await shot('17-ticket-picture');
+  await page.keyboard.press('Escape');
+  for (const words of ['How do I pay with another card?', 'Does it work on my TV?']) {
+    await page.goto(`${shopUrl}/support/new`);
+    await messageBox(page).fill(words);
+    await sendButton(page).click();
+    await page.waitForURL(onTicket);
+    if (words.startsWith('How')) mock.act('answer-tickets');
+  }
+  await page.goto(`${shopUrl}/support`);
+  await page.locator('a.order-row').nth(2).waitFor();
+  await page.locator('.menu__trigger', { has: page.locator('.avatar') }).click();
+  await page.locator('.menu__pill').waitFor();
+  await shot('17-support-list');
+  await page.keyboard.press('Escape');
+
   // one product: the common case
   mock.shop.products = mock.shop.products.slice(0, 1);
   await page.goto(shopUrl);
@@ -1714,6 +1948,7 @@ try {
   await step('the currency switch and the language menu; Persian right to left', currencyAndLanguage);
   await step("the shop's own icon: in the bar and on the tab, another one where the system is dark", shopsIcon);
   await step("the shop's app: a card for each device, the visitor's own first; a command copied; an app elsewhere, or none", appsPage);
+  await step('support: a question with files, its number, the answer and its sign, closed and written on again', supportPages);
   await step('another brand: a pale colour, a broken icon, one product, one currency', anotherBrand);
   await step("the security policy: only the page's own files, the API and the sign-in", securityPolicy);
   if (!overDevServer) await step('dark in a dark system and light in a light one, from the first frame', rightLookFromTheFirstFrame);

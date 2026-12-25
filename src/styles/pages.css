@@ -577,7 +577,10 @@
 }
 
 .order__back {
-  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-1) var(--shop-space-3);
 }
 
 /* a code's renewal: its words, then its buttons in one row where there is room */

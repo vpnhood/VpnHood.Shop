@@ -87,6 +87,12 @@
   }
 }
 
+/* The customer, with a dot for an answer they have not read */
+.top-bar__who {
+  position: relative;
+  display: block;
+}
+
 /* The customer's initials */
 .avatar {
   display: grid;

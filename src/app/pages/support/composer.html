@@ -1,0 +1,80 @@
+<form (submit)="send($event)">
+  <label class="field__label" for="message-text">{{ 'support.message' | t }}</label>
+  <textarea
+    #box
+    id="message-text"
+    class="input composer__box"
+    dir="auto"
+    rows="5"
+    aria-describedby="message-text-problem"
+    [attr.aria-invalid]="textProblem() !== null"
+    [value]="text()"
+    (input)="onText($event)"
+  ></textarea>
+  <p id="message-text-problem" class="composer__problem" role="alert">{{ textProblem() }}</p>
+
+  @if (holdsCode()) {
+    <p class="notice notice--warning composer__gap" role="status">
+      <shop-icon name="info" />
+      <span>{{ 'support.looks_like_code' | t: { shop: shopName() } }}</span>
+    </p>
+  }
+
+  @if (rows().length > 0) {
+    <ul class="files composer__gap" role="list">
+      @for (row of rows(); track row.file) {
+        <li class="files__item">
+          <shop-icon name="file" />
+          <span class="files__name" dir="auto">{{ row.name }}</span>
+          <span class="files__size">{{ row.size }}</span>
+          <button
+            type="button"
+            class="files__remove"
+            [attr.aria-disabled]="sending()"
+            [attr.aria-label]="'support.file_remove' | t: { file: row.name }"
+            (click)="sending() || remove(row.file)"
+          >
+            <shop-icon name="cross" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <div class="composer__files">
+    <input
+      id="message-files"
+      class="sr-only composer__pick"
+      type="file"
+      multiple
+      [accept]="accepted"
+      [disabled]="sending() || reading()"
+      aria-describedby="message-files-help"
+      (change)="onPicked($event)"
+    />
+    <label class="button button--outline composer__pick-button" for="message-files" [attr.aria-disabled]="sending() || reading()">
+      @if (reading()) {
+        <span class="spinner"></span>
+      } @else {
+        <shop-icon name="attach" />
+      }
+      {{ 'support.add_files' | t }}
+    </label>
+    <span id="message-files-help" class="composer__help">{{ filesHelp() }}</span>
+  </div>
+  <p class="composer__problem" role="alert">{{ filesProblem() }}</p>
+
+  @if (problem(); as words) {
+    <p class="notice notice--danger composer__gap" role="alert">
+      <shop-icon name="warning" />
+      <span>{{ words }}</span>
+    </p>
+  }
+
+  <button type="submit" class="button button--primary button--wide composer__gap" [attr.aria-disabled]="sending() || reading()">
+    @if (sending()) {
+      <span class="spinner"></span>
+    }
+    {{ 'support.send' | t }}
+  </button>
+</form>

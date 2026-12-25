@@ -15,6 +15,7 @@
 import { createHash, createSign, createVerify, generateKeyPairSync, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { TICKET_BODY_SIZE, createTickets } from './mock-tickets.mjs';
 
 export const DEFAULT_PORT = 4311;
 /** The sample shop's id: the one public/shop.config.json names. */
@@ -74,6 +75,12 @@ export const SWITCHES = [
     about:
       "the shop's app. every: a download for each device; android: a file for Android alone; link: only a page elsewhere; none: nothing",
   },
+  {
+    name: 'tickets',
+    values: ['on', 'off', 'too-many', 'away'],
+    about:
+      "the shop's support here. off: the shop helps at its support address alone; too-many: a new ticket is refused (409 ticket-too-many-open); away: 503 ticket-unavailable",
+  },
   { name: 'tokenLife', usual: 3600, about: 'how long an access token lasts (s)' },
 ];
 
@@ -85,7 +92,9 @@ export const ACTIONS = [
   { name: 'near-codes', about: 'every code ends in three days: the next term of one that does not renew by itself is due' },
   { name: 'end-codes', about: 'the time of every code ended three days ago, and so did every renewal' },
   { name: 'forget-customers', about: 'the shop does not know who signed in any more (404 customer-not-found); the page tells it again' },
-  { name: 'reset', about: 'forget the orders, the customers and the sign-ins, and set every switch back' },
+  { name: 'answer-tickets', about: 'the shop answers every ticket that waits' },
+  { name: 'close-tickets', about: 'every ticket is closed' },
+  { name: 'reset', about: 'forget the orders, the tickets, the customers and the sign-ins, and set every switch back' },
 ];
 
 /** The promotion codes to try at the checkout, one for each outcome. */
@@ -234,6 +243,7 @@ export async function startMock(options = {}) {
   const codes = sampleCodes();
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const keyId = randomBytes(8).toString('hex');
+  const tickets = createTickets();
 
   /** What a reset forgets. */
   const memory = {
@@ -411,6 +421,7 @@ export async function startMock(options = {}) {
     const icons = `${publicUrl}/api/shops/${shop.shopId}/icons`;
     return {
       ...rest,
+      hasTickets: switches.tickets !== 'off',
       iconUrl: switches.icon === 'none' ? rest.iconUrl : `${icons}/light`,
       darkIconUrl: switches.icon === 'two' ? `${icons}/dark` : rest.darkIconUrl,
       appUrl: switches.app === 'none' ? null : rest.appUrl,
@@ -600,7 +611,17 @@ export async function startMock(options = {}) {
         memory.forgotten = new Map([...memory.forgotten, ...memory.customers]);
         memory.customers.clear();
         break;
+      case 'answer-tickets':
+        tickets.answer(
+          'Thank you for writing. We have switched your code on again.\n\nTry it now, and write here if it does not work.',
+          shop.name,
+        );
+        break;
+      case 'close-tickets':
+        tickets.close();
+        break;
       case 'reset':
+        tickets.reset();
         memory.forgotten.clear();
         memory.customers.clear();
         memory.orders.length = 0;
@@ -636,20 +657,20 @@ export async function startMock(options = {}) {
   const unauthorized = (res) => send(res, 401, 'text/plain; charset=utf-8', '', { 'WWW-Authenticate': 'Bearer error="invalid_token"' });
   const redirect = (res, address) => send(res, 303, 'text/plain; charset=utf-8', '', { Location: address });
 
-  async function readBody(req) {
+  async function readBody(req, longest = 100_000) {
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 100_000) throw new Error('The request is too long');
+      if (size > longest) throw new Error('The request is too long');
       chunks.push(chunk);
     }
     return Buffer.concat(chunks).toString('utf8');
   }
 
-  async function readJson(req) {
+  async function readJson(req, longest) {
     try {
-      const value = JSON.parse(await readBody(req));
+      const value = JSON.parse(await readBody(req, longest));
       return value !== null && typeof value === 'object' ? value : null;
     } catch {
       return null;
@@ -841,6 +862,21 @@ ${body}
     }
 
     const mine = memory.orders.filter((order) => order.customerId === customer.customerId);
+
+    if (parts[3] === 'tickets') {
+      const answer = await tickets.handle({
+        method: req.method,
+        path: parts.slice(4),
+        query: url.searchParams,
+        readJson: () => readJson(req, TICKET_BODY_SIZE),
+        customer,
+        isMyOrder: (orderId) => mine.some((order) => order.orderId === orderId),
+        mode: switches.tickets,
+      });
+      if (answer?.code) return problem(res, answer.status, answer.code, 'The ticket was not written or not found.');
+      if (answer?.file) return send(res, answer.status, 'application/octet-stream', answer.file);
+      if (answer) return answer.body ? json(res, answer.status, answer.body) : send(res, answer.status, 'text/plain; charset=utf-8', '');
+    }
 
     // a code's renewal: POST /orders/{orderId}/subscription/cancel or /resume
     if (parts[3] === 'orders' && parts[5] === 'subscription' && parts.length === 7 && req.method === 'POST') {

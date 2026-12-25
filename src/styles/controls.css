@@ -192,6 +192,18 @@
   color: var(--shop-muted);
 }
 
+/* something new is behind the control it stands on; the control's own name says it too */
+.dot {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid var(--shop-surface);
+  border-radius: 50%;
+  background: var(--shop-danger);
+}
+
 /* --- a menu --------------------------------------------------------------------------------------------------------- */
 
 .menu {
@@ -276,8 +288,13 @@
   font-weight: 600;
 }
 
-.menu__item > .icon:last-child {
+.menu__item > .icon:last-child,
+.menu__pill {
   margin-inline-start: auto;
+}
+
+.menu__pill {
+  flex: none;
 }
 
 /* who is signed in, above the menu's entries */

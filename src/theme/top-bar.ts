@@ -4,6 +4,7 @@ import { AuthService, SIGNED_OUT } from '../app/core/auth/auth';
 import { TranslatePipe } from '../app/core/i18n/t.pipe';
 import { Notice } from '../app/core/notice';
 import { ShopStore } from '../app/core/shop/shop-store';
+import { SupportStore } from '../app/core/support/support-store';
 import { Avatar } from '../app/ui/avatar';
 import { Icon } from '../app/ui/icon';
 import { LanguageMenu } from '../app/ui/language-menu';
@@ -12,7 +13,7 @@ import { BrandMark } from './brand-mark';
 
 /**
  * The top bar: the brand at its start; then "Download", "My codes", the language menu and, at the bar's end, the customer's initials
- * with their invoices and Sign out, or "Sign in". Its look is in layout.css, its parts in top-bar.html.
+ * with their invoices, Support and Sign out, or "Sign in". Its look is in layout.css, its parts in top-bar.html.
  */
 @Component({
   selector: 'shop-top-bar',
@@ -24,6 +25,7 @@ import { BrandMark } from './brand-mark';
 export class TopBar {
   protected readonly shop = inject(ShopStore);
   protected readonly auth = inject(AuthService);
+  protected readonly support = inject(SupportStore);
   private readonly router = inject(Router);
   private readonly notice = inject(Notice);
 

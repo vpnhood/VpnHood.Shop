@@ -1,0 +1,302 @@
+/* The support pages: the list of tickets, a new one, and a conversation with its box. The list's rows are My codes'. */
+
+.support__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shop-space-3);
+  margin-block-end: var(--shop-space-5);
+}
+
+.support__head > .page-title {
+  margin-block-end: 0;
+}
+
+/* a subject is its writer's own words: two lines of it are enough in a list */
+.support__subject {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.support__title {
+  margin-block-end: var(--shop-space-2);
+}
+
+.support__about {
+  margin-block-end: var(--shop-space-5);
+  color: var(--shop-muted);
+}
+
+.support__elsewhere,
+.support__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--shop-space-1) var(--shop-space-3);
+  margin-block-start: var(--shop-space-4);
+}
+
+/* --- the box a message is written in ---------------------------------------------------------------------------------- */
+
+.composer {
+  display: block;
+}
+
+.composer__box {
+  display: block;
+  min-block-size: 8.5rem;
+  max-block-size: 60vh;
+  padding-block: var(--shop-space-3);
+  line-height: 1.5;
+  resize: vertical;
+  /* as high as its words, where the browser can: else it scrolls */
+  field-sizing: content;
+}
+
+.composer__box[aria-invalid='true'] {
+  border-color: var(--shop-danger);
+}
+
+.composer__problem {
+  color: var(--shop-danger);
+  font-size: 0.875rem;
+}
+
+.composer__problem:not(:empty) {
+  margin-block-start: var(--shop-space-2);
+}
+
+.composer__gap {
+  margin-block-start: var(--shop-space-4);
+}
+
+.composer__closed {
+  margin-block-end: var(--shop-space-4);
+  color: var(--shop-muted);
+}
+
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shop-space-2) var(--shop-space-3);
+  margin-block-start: var(--shop-space-4);
+}
+
+.composer__pick-button {
+  min-block-size: 40px;
+  padding-inline: var(--shop-space-4);
+  font-size: 0.9375rem;
+}
+
+.composer__pick:focus-visible + .composer__pick-button {
+  outline: 2px solid var(--shop-ink);
+  outline-offset: 2px;
+}
+
+.composer__help {
+  flex: 1 1 200px;
+  color: var(--shop-muted);
+  font-size: 0.8125rem;
+}
+
+/* --- files, picked or sent ---------------------------------------------------------------------------------------------- */
+
+.files {
+  display: grid;
+  gap: var(--shop-space-2);
+}
+
+.files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--shop-space-2);
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding-inline: var(--shop-space-3);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-m);
+  font-size: 0.875rem;
+}
+
+.files__name {
+  overflow: hidden;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files__name--gone {
+  text-decoration: line-through;
+}
+
+.files__open {
+  min-block-size: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--shop-ink);
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.files__size {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--shop-muted);
+}
+
+.files__item > .spinner {
+  margin-inline-start: auto;
+}
+
+.files__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-inline-end: calc(-1 * var(--shop-space-3));
+  border: 0;
+  border-radius: var(--shop-radius-m);
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .files__remove:hover {
+    background: var(--shop-well);
+  }
+}
+
+/* --- a conversation ------------------------------------------------------------------------------------------------------- */
+
+.ticket__head {
+  margin-block-end: var(--shop-space-5);
+}
+
+.ticket__subject {
+  margin-block-end: var(--shop-space-3);
+  font-size: clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem);
+  overflow-wrap: anywhere;
+}
+
+.ticket__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shop-space-2) var(--shop-space-3);
+  color: var(--shop-muted);
+  font-size: 0.9375rem;
+}
+
+.ticket__notice {
+  margin-block-end: var(--shop-space-5);
+}
+
+.chat {
+  display: grid;
+  gap: var(--shop-space-4);
+  margin-block-end: var(--shop-space-5);
+}
+
+/* the shop's answers stand at the start, the customer's own words at the end */
+.chat__message {
+  justify-self: start;
+  min-inline-size: min(100%, 260px);
+  max-inline-size: 92%;
+  padding: var(--shop-space-3) var(--shop-space-4);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-l);
+  border-end-start-radius: var(--shop-radius-s);
+  background: var(--shop-surface);
+}
+
+.chat__message--mine {
+  justify-self: end;
+  border-color: transparent;
+  border-end-start-radius: var(--shop-radius-l);
+  border-end-end-radius: var(--shop-radius-s);
+  background: var(--shop-soft);
+}
+
+.chat__author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--shop-space-4);
+  margin-block-end: var(--shop-space-1);
+  font-size: 0.8125rem;
+}
+
+.chat__name {
+  font-weight: 600;
+}
+
+.chat__time {
+  color: var(--shop-muted);
+}
+
+.chat__text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat__files {
+  margin-block-start: var(--shop-space-3);
+}
+
+.chat__files > .files__item {
+  background: var(--shop-surface);
+}
+
+/* --- a picture of a message, over the page ------------------------------------------------------------------------------------ */
+
+.viewer {
+  max-inline-size: min(960px, calc(100vw - 2 * var(--shop-space-4)));
+  max-block-size: calc(100vh - 2 * var(--shop-space-4));
+  max-block-size: calc(100dvh - 2 * var(--shop-space-4));
+  padding: var(--shop-space-4);
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius-l);
+  background: var(--shop-surface);
+  color: var(--shop-text);
+  overscroll-behavior: contain;
+}
+
+.viewer::backdrop {
+  overflow: hidden;
+  background: rgb(0 0 0 / 60%);
+  overscroll-behavior: contain;
+}
+
+.viewer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--shop-space-3);
+  margin-block-end: var(--shop-space-3);
+}
+
+.viewer__name {
+  overflow: hidden;
+  min-inline-size: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer__picture {
+  margin-inline: auto;
+  border-radius: var(--shop-radius-s);
+}

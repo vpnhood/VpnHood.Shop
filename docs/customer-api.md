@@ -28,6 +28,7 @@ whatever SHOP does, a shop's own pages can do too.
   "termsOfUseUrl": null,
   "privacyPolicyUrl": null,
   "supportUrl": null,
+  "hasTickets": true,
   "appUrl": null,
   "app": {
     "name": "Falcon VPN",
@@ -92,6 +93,8 @@ whatever SHOP does, a shop's own pages can do too.
   `error=access_denied`.
 - `termsOfUseUrl`, `privacyPolicyUrl` and `supportUrl` are the shop's own pages, and `appUrl` is where its customers
   get the app the code is typed into: its page in a store, or the shop's own. Each is an https address, or null.
+- `hasTickets`: the shop's customers can write to it on these pages, and are answered there (Support, below). False: its
+  support is at `supportUrl`, or it names none.
 - `app` is the shop's own app and every way to get it now, for a page of its own: null for a shop without one, whose
   `appUrl` may still say where an app is. A download is a store's page (`GooglePlay`, `GalaxyStore`, `AppStore`, `AppleTv`,
   `MicrosoftStore`) or a file: `AndroidFile` (an APK), `WindowsFile` (a setup), `LinuxFile` (an installer, run as root by
@@ -369,3 +372,95 @@ subscription-not-found` (the code does not renew, or no longer), `409 subscripti
 The payment service's own page, where the customer sees the payment methods that are kept for them, adds one and removes one.
 It is for them alone and works for a short while, so it is asked for when the customer goes there. `returnUrl` is as an
 order's. Refusals: `409 sale-no-payment-method` (they have paid nothing here yet), `400 order-return-url-invalid`.
+
+## Support
+
+A customer writes to the shop on its own pages, and its people answer there: each question is a ticket, a conversation with a
+number that both sides call it by. All of it needs the customer, who reads and writes their own tickets alone. A shop
+whose `hasTickets` is false takes no new ticket; the ones that are open go on.
+
+`POST /api/shops/{shopId}/tickets` (the customer): a new ticket, with its first message.
+
+```json
+{
+  "requestId": "6f2c7e0e-...",
+  "subject": null,
+  "aboutId": "01a2...",
+  "text": "My code stopped working today.",
+  "files": [ { "fileName": "screen.png", "content": "<base64>" } ]
+}
+```
+
+- `requestId`: a GUID the page makes for this message. Sent again with the same id, the same ticket is answered, so a double
+  click or a lost answer never writes twice.
+- `subject`: up to 250 characters. Left out, it is the beginning of the text.
+- `aboutId`: the customer's order it is about, or null.
+- `text`: 1 to 10,000 characters.
+- `files`: up to 5, of 10 MB together: pictures (`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`), `.pdf`, `.txt` and `.log`. A file has to be what
+  its name says. They may be left out.
+
+The answer is the conversation, as each of the addresses below answers but the list, the summary, `read` and a file:
+
+```json
+{
+  "ticket": {
+    "ticketNumber": "KQX-482913",
+    "subject": "My code stopped working today.",
+    "state": "Answered",
+    "createdTime": "2026-12-25T09:12:40Z",
+    "lastMessageTime": "2026-12-25T11:03:02Z",
+    "hasNewAnswer": true,
+    "aboutId": "01a2..."
+  },
+  "messages": [
+    {
+      "messageId": "01a2...",
+      "isFromStaff": false,
+      "authorName": "sara@example.com",
+      "text": "My code stopped working today.",
+      "files": [ { "fileId": "01a2...", "fileName": "screen.png", "contentType": "image/png", "size": 183204, "isDeleted": false } ],
+      "createdTime": "2026-12-25T09:12:40Z"
+    },
+    {
+      "messageId": "01a2...",
+      "isFromStaff": true,
+      "authorName": "Falcon VPN",
+      "text": "We have switched it on again. Try it now.",
+      "files": [],
+      "createdTime": "2026-12-25T11:03:02Z"
+    }
+  ]
+}
+```
+
+- `state`: `New` and `NewMessage` wait for the shop, and so does `InProgress`, which its people have begun to work on. `Answered` waits
+  for nobody, and is closed by itself after two weeks. `Closed` is over, until the customer writes again. A page shows a state that it
+  does not know as one that waits.
+- `hasNewAnswer`: there is an answer that the customer has not read (`read`, below).
+- An answer has the shop's name, never its writer's. The messages stand in the order they were written.
+- A file's `contentType` is what the file itself is, whatever its name. `isDeleted`: it is gone, half a year after its ticket was closed, and its
+  name alone is left.
+
+`GET /api/shops/{shopId}/tickets?pageToken=&count=` (the customer): their tickets, the last written on first, 50 at a time at most:
+`{ "tickets": [ ... ], "nextPageToken": null }`. `nextPageToken` asks for the older ones, as `pageToken`; null at the end.
+
+`GET /api/shops/{shopId}/tickets/summary` (the customer): `{ "newAnswers": 1 }`, how many of their tickets have an answer they have not read.
+
+`GET /api/shops/{shopId}/tickets/{ticketNumber}` (the customer): one conversation. `404 ticket-not-found`.
+
+`POST /api/shops/{shopId}/tickets/{ticketNumber}/messages` (the customer) `{ "requestId": "...", "text": "...", "files": [] }`: writes on it, as a new
+ticket's first message. An answered or a closed ticket waits for the shop again.
+
+`POST /api/shops/{shopId}/tickets/{ticketNumber}/close` (the customer): the customer needs no more answer.
+
+`POST /api/shops/{shopId}/tickets/{ticketNumber}/read` (the customer) `{ "seenMessageTime": "2026-12-25T11:03:02Z" }`: the customer has read it, up to the
+last message that the page showed. 204.
+
+`GET /api/shops/{shopId}/tickets/{ticketNumber}/files/{fileId}` (the customer): the file's bytes, as `application/octet-stream`, for a page to show or save.
+`404 ticket-not-found` for one that is gone.
+
+Refusals, with nothing written: `400 ticket-invalid` (no text, or one that is too long), `400 ticket-file-invalid` (too many files, too large, of another kind, or not
+what its name says), `404 order-not-found` (`aboutId` is no order of theirs), `409 ticket-off` (`hasTickets` is false), `409 ticket-too-many-open` (20 open
+tickets, and 2 for who has never paid), `409 ticket-too-many-messages` (30 in an hour), `409 ticket-too-many-files` (50 MB in a day), `409 ticket-full` (300
+messages: a new ticket goes on), `409 request-id-used` (the id was used for another message), `404 ticket-none-here` (this API has no
+tickets at all), `503 ticket-unavailable` (they can't be reached now).

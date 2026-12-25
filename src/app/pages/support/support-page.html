@@ -1,0 +1,96 @@
+<div class="narrow">
+  @switch (view()) {
+    @case ('loading') {
+      <!-- the list's own shape while it is read -->
+      <div aria-hidden="true">
+        <p class="page-title"><span class="skeleton skeleton--text orders__title-skeleton"></span></p>
+        <ul class="card order-list" role="list">
+          @for (row of skeletonRows; track row) {
+            <li class="order-list__item">
+              <span class="order-row">
+                <span class="order-row__main">
+                  <span class="order-row__title"><span class="skeleton skeleton--text orders__line-skeleton"></span></span>
+                  <span class="order-row__meta"><span class="skeleton skeleton--text orders__meta-skeleton"></span></span>
+                </span>
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+      <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+    }
+
+    @case ('sign-in') {
+      <shop-status icon="support" [title]="'support.title' | t" [text]="'support.sign_in_text' | t: { shop: shop.shop()?.name ?? '' }">
+        <button type="button" class="button button--primary" (click)="signIn()">{{ 'nav.sign_in' | t }}</button>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+
+    @case ('elsewhere') {
+      <shop-status
+        icon="support"
+        tone="neutral"
+        [title]="'support.title' | t"
+        [text]="(support.address() ? 'support.elsewhere_text' : 'support.nowhere_text') | t: { shop: shop.shop()?.name ?? '' }"
+      >
+        <shop-support-elsewhere look="primary" />
+      </shop-status>
+    }
+
+    @case ('failed') {
+      <shop-status icon="offline" tone="neutral" [title]="'support.title_failed' | t" [text]="'support.refused_away' | t">
+        <button type="button" class="button button--primary" (click)="load()">{{ 'app.try_again' | t }}</button>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+
+    @case ('empty') {
+      <shop-status icon="support" [title]="'support.empty_title' | t" [text]="'support.about' | t: { shop: shop.shop()?.name ?? '' }">
+        <a class="button button--primary" routerLink="/support/new">{{ 'support.new' | t }}</a>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+
+    @case ('list') {
+      <div class="support__head">
+        <h1 class="page-title">{{ 'support.title' | t }}</h1>
+        @if (support.isHere()) {
+          <a class="button button--primary" routerLink="/support/new">{{ 'support.new' | t }}</a>
+        }
+      </div>
+      <ul class="card order-list" role="list">
+        @for (row of rows(); track row.ticketNumber) {
+          <li class="order-list__item">
+            <a class="order-row" [routerLink]="['/support', row.ticketNumber]">
+              <span class="order-row__main">
+                <span class="order-row__title support__subject" dir="auto">{{ row.subject }}</span>
+                <span class="order-row__meta">
+                  <span class="ltr" dir="ltr">{{ row.ticketNumber }}</span> · {{ row.date }}
+                </span>
+              </span>
+              <span [class]="'pill pill--' + row.label.tone">{{ row.label.text | t }}</span>
+              <shop-icon name="forward" class="order-row__arrow" />
+            </a>
+          </li>
+        }
+      </ul>
+
+      @if (moreFailed()) {
+        <p class="notice notice--danger orders__gap" role="alert">
+          <shop-icon name="warning" />
+          <span>{{ 'refusal.network' | t }}</span>
+        </p>
+      }
+      @if (nextPageToken()) {
+        <button type="button" class="button button--outline button--wide orders__gap" [attr.aria-disabled]="loadingMore()" (click)="more()">
+          @if (loadingMore()) {
+            <span class="spinner"></span>
+          }
+          {{ 'support.more' | t }}
+        </button>
+      }
+      <p class="support__elsewhere"><shop-support-elsewhere /></p>
+    }
+  }
+</div>

@@ -179,6 +179,23 @@ describe('authInterceptor', () => {
     expect(auth.signInAgain).toHaveBeenCalledTimes(1);
   });
 
+  it('lets a call that nobody waits for fail, and leaves the sign-in as it is', async () => {
+    const outcome = call('background');
+    await settle();
+    const request = api.expectOne(ADDRESS);
+    expect(tokenOf(request)).toBe('Bearer token-1');
+    request.flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    expect(outcome.error).toMatchObject({ status: 401 });
+
+    auth.accessToken.mockResolvedValue(null);
+    const second = call('background');
+    await settle();
+    api.expectNone(ADDRESS);
+    expect(second.error).toBeInstanceOf(SignInNeeded);
+    for (const step of [auth.renew, auth.signInAgain, auth.drop, auth.tellShop]) expect(step).not.toHaveBeenCalled();
+  });
+
   it('leaves every other refusal to the page that made the call', async () => {
     const outcome = call('customer');
     await settle();

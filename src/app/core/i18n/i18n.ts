@@ -2,7 +2,7 @@ import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 import english from '../../../dictionary/en.json';
 import { THEME_TEXTS } from '../../../theme/texts';
 import { Translations } from '../api/models';
-import { formatDate, formatFileSize, formatMoney, formatMonths, formatNumber } from '../format/format';
+import { formatDate, formatDateTime, formatFileSize, formatMoney, formatMonths, formatNumber } from '../format/format';
 import { readStored, store } from '../util/storage';
 import { ENGLISH, Language, localized, pickLanguage } from './languages';
 
@@ -95,6 +95,11 @@ export class I18n {
 
   date(time: string, style: 'long' | 'medium' = 'long'): string {
     return formatDate(time, this.locale(), style);
+  }
+
+  /** A day and its time. */
+  dateTime(time: string): string {
+    return formatDateTime(time, this.locale());
   }
 
   /** A whole number in the language's own digits. */

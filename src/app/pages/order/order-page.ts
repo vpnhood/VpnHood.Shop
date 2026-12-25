@@ -23,6 +23,7 @@ import { orderProductName } from '../../core/order/order-texts';
 import { OrderWatch, WATCH_TIMES, WatchState } from '../../core/order/order-watch';
 import { paymentPage } from '../../core/order/payment-page';
 import { ShopStore } from '../../core/shop/shop-store';
+import { SupportStore } from '../../core/support/support-store';
 import { Icon } from '../../ui/icon';
 import { Status } from '../../ui/status';
 import { RenewalCard } from './renewal-card';
@@ -53,6 +54,7 @@ export class OrderPage {
   private readonly api = inject(ShopApi);
   private readonly auth = inject(AuthService);
   protected readonly shop = inject(ShopStore);
+  protected readonly support = inject(SupportStore);
   private readonly document = inject(DOCUMENT);
   private readonly digits = viewChild<ElementRef<HTMLElement>>('digits');
 

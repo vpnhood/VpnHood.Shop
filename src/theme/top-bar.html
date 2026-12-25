@@ -29,8 +29,13 @@
     }
     <shop-language-menu />
     @if (auth.customer(); as customer) {
-      <shop-menu [label]="'nav.account' | t">
-        <shop-avatar menuTrigger [name]="customer.name || customer.email" />
+      <shop-menu [label]="(support.newAnswers() > 0 ? 'nav.account_answer' : 'nav.account') | t">
+        <span menuTrigger class="top-bar__who">
+          <shop-avatar [name]="customer.name || customer.email" />
+          @if (support.newAnswers() > 0) {
+            <span class="dot"></span>
+          }
+        </span>
         <div class="menu__head" role="none">
           <shop-avatar [name]="customer.name || customer.email" />
           <div class="menu__who">
@@ -46,6 +51,15 @@
           <shop-icon name="receipt" />
           <span>{{ 'nav.invoices' | t }}</span>
         </a>
+        @if (support.isHere()) {
+          <a role="menuitem" class="menu__item" routerLink="/support">
+            <shop-icon name="support" />
+            <span>{{ 'nav.support' | t }}</span>
+            @if (support.newAnswers() > 0) {
+              <span class="pill pill--solid menu__pill">{{ 'ticket.new_answer' | t }}</span>
+            }
+          </a>
+        }
         <button type="button" role="menuitem" class="menu__item" (click)="signOut()">
           <shop-icon name="sign-out" />
           <span>{{ 'nav.sign_out' | t }}</span>

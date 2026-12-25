@@ -37,6 +37,22 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/invoices/invoices-page').then((m) => m.InvoicesPage),
   },
   {
+    path: 'support',
+    title: pageTitle('title.support'),
+    loadComponent: () => import('./pages/support/support-page').then((m) => m.SupportPage),
+  },
+  {
+    // about an order, where it comes from one: "?order=" and the order's id
+    path: 'support/new',
+    title: pageTitle('title.new_ticket'),
+    loadComponent: () => import('./pages/support/new-ticket-page').then((m) => m.NewTicketPage),
+  },
+  {
+    path: 'support/:ticketNumber',
+    title: pageTitle('title.ticket'),
+    loadComponent: () => import('./pages/support/ticket-page').then((m) => m.TicketPage),
+  },
+  {
     path: SIGN_IN_CALLBACK,
     title: pageTitle('title.signing_in'),
     loadComponent: () => import('./pages/auth/sign-in-callback-page').then((m) => m.SignInCallbackPage),

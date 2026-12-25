@@ -33,10 +33,11 @@ export function formatNumber(value: number, locale: string): string {
   return cached(`number|${locale}`, () => new Intl.NumberFormat(locale)).format(value);
 }
 
-/** A file's size in whole megabytes, as "146 MB": never torn apart at the end of a line. */
+/** A file's size in whole megabytes, as "146 MB", or in kilobytes below one: never torn apart at the end of a line. */
 export function formatFileSize(bytes: number, locale: string): string {
-  const megabytes = Math.max(Math.round(bytes / 1_000_000), 1);
-  const size = cached(`size|${locale}`, () => new Intl.NumberFormat(locale, { style: 'unit', unit: 'megabyte' })).format(megabytes);
+  const unit = bytes < 1_000_000 ? 'kilobyte' : 'megabyte';
+  const count = Math.max(Math.round(bytes / (unit === 'kilobyte' ? 1000 : 1_000_000)), 1);
+  const size = cached(`size|${unit}|${locale}`, () => new Intl.NumberFormat(locale, { style: 'unit', unit })).format(count);
   return size.replaceAll(' ', '\u00a0');
 }
 
@@ -45,6 +46,13 @@ export function formatDate(time: string, locale: string, style: 'long' | 'medium
   const date = new Date(time);
   if (Number.isNaN(date.getTime())) return '';
   return cached(`date|${locale}|${style}`, () => new Intl.DateTimeFormat(locale, { dateStyle: style })).format(date);
+}
+
+/** A day and its time, as "Dec 19, 2026, 1:24 AM"; empty for a time that is not one. */
+export function formatDateTime(time: string, locale: string): string {
+  const date = new Date(time);
+  if (Number.isNaN(date.getTime())) return '';
+  return cached(`time|${locale}`, () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })).format(date);
 }
 
 /**

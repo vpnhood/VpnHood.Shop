@@ -20,6 +20,8 @@ It is made to be forked. A seller changes the colours, the logo, the words and t
 - **My codes** (`/orders`): the customer's orders, the newest first.
 - **Invoices** (`/invoices`): an invoice of each order the customer paid, and a credit note where money went back. Each opens on the
   payment service's page, in the shop's language, to read, print or save as a PDF; an order's page leads to its own.
+- **Support** (`/support`): the customer writes to the shop, with pictures or a log, and reads the answers there. A dot on their
+  initials says that there is a new one. A shop that helps elsewhere has no such page, and its footer leads to its own address.
 
 13 languages, right to left for Arabic and Persian, light and dark as the visitor's system is, a phone first.
 
@@ -42,7 +44,7 @@ Open <http://localhost:4310>. The mock plays the whole API in memory, with a sig
 payment page ("Recurring Payment", "One-Time Payment" and "Cancel") of its own. The code `WELCOME` gives 10% off.
 
 <http://localhost:4311/mock> has the mock's switches for the unhappy paths: a price that changes, an order that is
-canceled, a shop that is not there, a slow answer, and more. The same switches can be set as it starts, as
+canceled, a shop that is not there, a slow answer, and more. "answer-tickets" there answers what was written to the shop. The same switches can be set as it starts, as
 `MOCK_<NAME>` in the environment: `MOCK_DELAY=1500 npm run mock` (in PowerShell: `$env:MOCK_DELAY = 1500; npm run mock`).
 
 | Command | What it does |
@@ -141,6 +143,18 @@ the payment page, where they see which ways to pay can be kept.
 
 The payment service's pages, where an order is paid and a payment method changed, open in the shop's language: their link
 takes it as `lang` (`core/order/payment-page.ts`). Their look follows the customer's device, as the shop's does.
+
+## Support
+
+Whether the customers write to the shop here is the seller's choice in VpnHood! SELLER (Shop, "Support tickets").
+
+- A question is a ticket with a number, `KQX-482913`, which both sides call it by. It has no subject to fill in: that is the beginning
+  of the message. From an order's page it is about that order.
+- What is typed is kept in the tab until it is sent, through a failure and a new sign-in too. A message is sent once, also after a double
+  click or a lost answer.
+- A photo of more than 1.5 MB is made smaller in the browser before it goes. A picture opens on the page; any other file is saved.
+- A text with 20 digits in it gets a warning, as a premium code belongs to nobody else.
+- A visitor who is not signed in, and may not be able to, finds the shop's own support address there too, if it gave one.
 
 ## Sign-in
 
@@ -263,6 +277,7 @@ once: `npx playwright install chromium`.
 - It buys a code as a customer does: the plans, the code `WELCOME`, sign in, pay, the code shown, My codes, its invoice, sign out.
 - It has a code renew by itself, as is chosen on the payment page, and stops it; and it pays once for another, and renews that
   one by hand in its last days.
+- It writes to the shop: a question with files, its number, the answer and its dot, closed and written on again, and one about an order.
 - It goes down the unhappy paths: every outcome of a promotion code, a refused price, refused orders, canceled orders,
   a wait that is given up after three minutes, a shop that is not there, a slow answer, a sign-in that has run out.
 - It takes a picture of every page: light and dark, a phone (390) and a desktop (1280), English and Persian.
@@ -283,10 +298,10 @@ src/styles.css              every style, as plain files in one order
 src/theme/                  what a shop changes (see "Make it yours")
 src/dictionary/             the texts, one file for each language
 src/styles/                 the shop's own styles: base, controls, pages
-src/app/core/               the API and its types, the sign-in, the shop, the languages, formats, the wait for an order
+src/app/core/               the API and its types, the sign-in, the shop, the languages, formats, the wait for an order, support
 src/app/ui/                 the few controls: icons, a menu, a page that is one message
-src/app/pages/              the plans, the checkout, an order, the codes, the sign-in's pages, "not here"
-tools/mock-api.mjs          the mock of the customer API
+src/app/pages/              the plans, the checkout, an order, the codes, support, the sign-in's pages, "not here"
+tools/mock-api.mjs          the mock of the customer API, with its tickets in mock-tickets.mjs
 tools/serve.mjs             a static host for the build
 tools/walk.mjs              the browser walk
 tools/missing-words.mjs     the texts a language lacks

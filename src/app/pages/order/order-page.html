@@ -207,7 +207,14 @@
         </div>
       </section>
 
-      <a class="button button--quiet order__back" routerLink="/orders">{{ 'order.all_codes' | t }}</a>
+      <div class="order__back">
+        <a class="button button--quiet" routerLink="/orders">{{ 'order.all_codes' | t }}</a>
+        @if (support.isHere()) {
+          <a class="button button--quiet" routerLink="/support/new" [queryParams]="{ order: order.orderId }">{{
+            'support.help_order' | t
+          }}</a>
+        }
+      </div>
     </div>
   }
 </div>

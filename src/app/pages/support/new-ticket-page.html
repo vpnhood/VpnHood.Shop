@@ -1,0 +1,39 @@
+<div class="narrow">
+  @if (shop.shop(); as open) {
+    @if (!support.isHere()) {
+      <shop-status
+        icon="support"
+        tone="neutral"
+        [title]="'support.title' | t"
+        [text]="(support.address() ? 'support.elsewhere_text' : 'support.nowhere_text') | t: { shop: open.name }"
+      >
+        <shop-support-elsewhere look="primary" />
+      </shop-status>
+    } @else if (auth.customer(); as customer) {
+      <h1 class="page-title support__title">{{ 'support.new' | t }}</h1>
+      <p class="support__about">{{ 'support.new_text' | t: { shop: open.name } }}</p>
+      <div class="card">
+        @if (aboutText(); as words) {
+          <div class="card__part">
+            <p class="order__label">{{ 'support.about_order' | t }}</p>
+            <p>{{ words }}</p>
+          </div>
+        }
+        <div class="card__part">
+          <shop-composer [customerId]="customer.customerId" [about]="'new' + (order() ?? '')" [shopName]="open.name" [sender]="send" />
+        </div>
+      </div>
+      <div class="support__foot">
+        <a class="button button--quiet" routerLink="/support">{{ 'support.all' | t }}</a>
+        <shop-support-elsewhere />
+      </div>
+    } @else {
+      <shop-status icon="support" [title]="'support.new' | t" [text]="'support.sign_in_text' | t: { shop: open.name }">
+        <button type="button" class="button button--primary" (click)="signIn()">{{ 'nav.sign_in' | t }}</button>
+        <shop-support-elsewhere />
+      </shop-status>
+    }
+  } @else {
+    <p class="sr-only" role="status">{{ 'app.loading' | t }}</p>
+  }
+</div>

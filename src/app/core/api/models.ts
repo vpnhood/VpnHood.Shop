@@ -17,6 +17,8 @@ export interface Shop {
   readonly termsOfUseUrl: string | null;
   readonly privacyPolicyUrl: string | null;
   readonly supportUrl: string | null;
+  /** The customers can write to the shop on these pages, and are answered there. */
+  readonly hasTickets?: boolean;
   /** Where the customers get the app the code is typed into: its page in a store, or the shop's own. */
   readonly appUrl: string | null;
   /** The shop's own app, which has a page here to get it from; null for a shop without one. */
@@ -229,4 +231,75 @@ export interface OrderCode {
   readonly accessCode: string;
   readonly expirationTime: string | null;
   readonly isEnabled: boolean;
+}
+
+/** Where a ticket stands. `New`, `NewMessage` and `InProgress` wait for the shop. */
+export type TicketState = 'New' | 'NewMessage' | 'InProgress' | 'Answered' | 'Closed';
+
+/** A question to the shop: a conversation, with a number that both sides call it by. */
+export interface Ticket {
+  readonly ticketNumber: string;
+  readonly subject: string;
+  /** A service that is newer than this page may name others than these. */
+  readonly state: TicketState | (string & {});
+  readonly createdTime: string;
+  readonly lastMessageTime: string;
+  /** There is an answer that the customer has not read. */
+  readonly hasNewAnswer: boolean;
+  /** The order it is about; null where the customer named none. */
+  readonly aboutId: string | null;
+}
+
+export interface TicketPage {
+  readonly tickets: readonly Ticket[];
+  /** What the older ones are asked for by; null at the end. */
+  readonly nextPageToken: string | null;
+}
+
+export interface TicketConversation {
+  readonly ticket: Ticket;
+  /** In the order they were written. */
+  readonly messages: readonly TicketMessage[];
+}
+
+export interface TicketMessage {
+  readonly messageId: string;
+  /** An answer of the shop's; else the customer's own. */
+  readonly isFromStaff: boolean;
+  /** The shop's name on an answer. */
+  readonly authorName: string;
+  readonly text: string;
+  readonly files: readonly TicketFile[];
+  readonly createdTime: string;
+}
+
+export interface TicketFile {
+  readonly fileId: string;
+  readonly fileName: string;
+  /** What the file itself is, whatever its name. */
+  readonly contentType: string;
+  /** In bytes. */
+  readonly size: number;
+  /** It is gone, a while after its ticket was closed: its name alone is left. */
+  readonly isDeleted: boolean;
+}
+
+/** A file on its way to the shop. */
+export interface TicketUpload {
+  readonly fileName: string;
+  /** Its bytes, in base64. */
+  readonly content: string;
+}
+
+export interface TicketMessageRequest {
+  /** A GUID the page makes for this message: sent again, it is kept once. */
+  readonly requestId: string;
+  readonly text: string;
+  readonly files: readonly TicketUpload[];
+}
+
+/** A new ticket, with its first message. */
+export interface TicketRequest extends TicketMessageRequest {
+  /** The customer's order it is about. */
+  readonly aboutId?: string;
 }
