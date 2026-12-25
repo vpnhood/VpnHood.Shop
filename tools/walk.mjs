@@ -2275,6 +2275,8 @@ async function pictures(variant) {
     await messageBox(page).fill(words);
     await sendButton(page).click();
     await page.waitForURL(onTicket);
+    // the page has read the ticket: an answer that it still finds in there is read at once, and nothing is new then
+    await page.locator('.chat__message').waitFor();
     if (words.startsWith('How')) mock.act('answer-tickets');
   }
   await page.goto(`${shopUrl}/support`);
