@@ -1,0 +1,17 @@
+{
+  "group.theme": "Tema",
+  "theme.preset": "Stile",
+  "theme.preset.help": "Uno stile già pronto: superfici, linee, ombre e angoli della pagina. Il colore del tuo marchio sta bene con ognuno.",
+  "theme.preset.classic": "Classico",
+  "theme.preset.soft": "Morbido",
+  "theme.mode": "Chiaro o scuro",
+  "theme.mode.help": "La maggior parte dei negozi segue il dispositivo del visitatore.",
+  "theme.mode.auto": "Come il dispositivo del visitatore",
+  "theme.mode.light": "Sempre chiaro",
+  "theme.mode.dark": "Sempre scuro",
+  "group.plans": "Piani",
+  "plans.layout": "Disposizione",
+  "plans.layout.help": "Le schede vanno bene per pochi prodotti. Le righe vanno bene per un elenco lungo: ogni prodotto è una riga, e le sue durate sono nella sua pagina.",
+  "plans.layout.cards": "Schede",
+  "plans.layout.rows": "Righe"
+}

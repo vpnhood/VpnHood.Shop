@@ -39,6 +39,8 @@
   "plans.per_month": "{price} por mês",
   "plans.was": "Antes: {price}",
   "plans.choose": "Escolher",
+  "plans.from": "A partir de {price}",
+  "plans.all": "Todos os planos",
   "plans.pay_once": "Você paga uma única vez. Nada é renovado automaticamente.",
   "plans.renew_note": "Você escolhe na página de pagamento: \"Pagamento recorrente\" renova seu código automaticamente até você cancelar; \"Pagamento único\" paga um só período.",
   "plans.then": "Depois, {rate}.",
@@ -49,6 +51,7 @@
   "plans.renew_text": "Escolha por quanto tempo você quer renová-lo. O código continua o mesmo.",
   "plans.empty": "No momento, não há nada para comprar aqui.",
   "plans.empty_currency": "No momento, nada é vendido em {currency}. Escolha outra moeda.",
+  "plans.product_empty_currency": "Este plano não é vendido em {currency}. Escolha outra moeda.",
   "plans.app_text": "Seu código funciona no aplicativo.",
   "plans.app_link": "Baixar o aplicativo",
   "download.title": "Baixar {app}",
@@ -293,6 +296,8 @@
   "auth.needed_text": "Seus pedidos e seus códigos ficam guardados na sua conta.",
   "auth.signed_out_title": "Você saiu da sua conta",
   "auth.signed_out_text": "Seus códigos continuam na sua conta. Entre para vê-los de novo.",
+  "preview.no_step": "Esta é uma prévia: aqui ninguém entra nem paga.",
+  "preview.no_code": "Esta é uma prévia: ela não reconhece cupons promocionais e mostra o preço sem cupom.",
   "not_found.title": "Esta página não existe",
   "not_found.text": "O endereço pode ser antigo ou ter sido digitado errado."
 }

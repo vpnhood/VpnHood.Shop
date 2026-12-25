@@ -1,0 +1,17 @@
+{
+  "group.theme": "主题",
+  "theme.preset": "外观",
+  "theme.preset.help": "现成的外观：页面的表面、线条、阴影和圆角。您的品牌颜色与每一种都相配。",
+  "theme.preset.classic": "经典",
+  "theme.preset.soft": "柔和",
+  "theme.mode": "浅色或深色",
+  "theme.mode.help": "大多数店铺跟随访客的设备。",
+  "theme.mode.auto": "跟随访客的设备",
+  "theme.mode.light": "始终浅色",
+  "theme.mode.dark": "始终深色",
+  "group.plans": "套餐",
+  "plans.layout": "布局",
+  "plans.layout.help": "卡片适合少量产品。行适合较长的列表：每个产品占一行，其时长在它自己的页面上。",
+  "plans.layout.cards": "卡片",
+  "plans.layout.rows": "行"
+}

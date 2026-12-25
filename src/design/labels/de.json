@@ -1,0 +1,17 @@
+{
+  "group.theme": "Design",
+  "theme.preset": "Stil",
+  "theme.preset.help": "Ein fertiger Stil: Flächen, Linien, Schatten und Ecken der Seite. Die Farbe Ihrer Marke passt zu jedem.",
+  "theme.preset.classic": "Klassisch",
+  "theme.preset.soft": "Weich",
+  "theme.mode": "Hell oder dunkel",
+  "theme.mode.help": "Die meisten Shops richten sich nach dem Gerät ihrer Besucher.",
+  "theme.mode.auto": "Wie das Gerät des Besuchers",
+  "theme.mode.light": "Immer hell",
+  "theme.mode.dark": "Immer dunkel",
+  "group.plans": "Tarife",
+  "plans.layout": "Layout",
+  "plans.layout.help": "Karten passen zu wenigen Produkten. Zeilen passen zu einer langen Liste: Jedes Produkt ist eine Zeile, und seine Laufzeiten stehen auf seiner eigenen Seite.",
+  "plans.layout.cards": "Karten",
+  "plans.layout.rows": "Zeilen"
+}

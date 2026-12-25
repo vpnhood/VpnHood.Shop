@@ -1,0 +1,17 @@
+{
+  "group.theme": "Tema",
+  "theme.preset": "Görünüm",
+  "theme.preset.help": "Hazır bir görünüm: sayfanın yüzeyleri, çizgileri, gölgeleri ve köşeleri. Markanızın rengi her biriyle uyumludur.",
+  "theme.preset.classic": "Klasik",
+  "theme.preset.soft": "Yumuşak",
+  "theme.mode": "Açık veya koyu",
+  "theme.mode.help": "Çoğu mağaza ziyaretçisinin cihazına uyar.",
+  "theme.mode.auto": "Ziyaretçinin cihazına göre",
+  "theme.mode.light": "Her zaman açık",
+  "theme.mode.dark": "Her zaman koyu",
+  "group.plans": "Planlar",
+  "plans.layout": "Düzen",
+  "plans.layout.help": "Kartlar az sayıda ürüne uygundur. Satırlar uzun bir listeye uygundur: her ürün bir satırdır ve süreleri kendi sayfasındadır.",
+  "plans.layout.cards": "Kartlar",
+  "plans.layout.rows": "Satırlar"
+}

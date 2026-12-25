@@ -1,0 +1,17 @@
+{
+  "group.theme": "المظهر",
+  "theme.preset": "النمط",
+  "theme.preset.help": "نمط جاهز: أسطح الصفحة وخطوطها وظلالها وزواياها. لون علامتك التجارية يناسب كل نمط.",
+  "theme.preset.classic": "كلاسيكي",
+  "theme.preset.soft": "ناعم",
+  "theme.mode": "فاتح أو داكن",
+  "theme.mode.help": "معظم المتاجر تتبع جهاز الزائر.",
+  "theme.mode.auto": "حسب جهاز الزائر",
+  "theme.mode.light": "فاتح دائمًا",
+  "theme.mode.dark": "داكن دائمًا",
+  "group.plans": "الباقات",
+  "plans.layout": "التخطيط",
+  "plans.layout.help": "البطاقات تناسب عددًا قليلًا من المنتجات. الصفوف تناسب قائمة طويلة: كل منتج في سطر، ومُدده في صفحته الخاصة.",
+  "plans.layout.cards": "بطاقات",
+  "plans.layout.rows": "صفوف"
+}

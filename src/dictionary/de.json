@@ -39,6 +39,8 @@
   "plans.per_month": "{price} pro Monat",
   "plans.was": "Vorher: {price}",
   "plans.choose": "Auswählen",
+  "plans.from": "Ab {price}",
+  "plans.all": "Alle Tarife",
   "plans.pay_once": "Sie zahlen einmal. Nichts verlängert sich automatisch.",
   "plans.renew_note": "Sie wählen auf der Zahlungsseite: „Wiederkehrende Zahlung“ verlängert Ihren Code automatisch, bis Sie kündigen, „Einmalzahlung“ bezahlt eine Laufzeit.",
   "plans.then": "Danach {rate}.",
@@ -49,6 +51,7 @@
   "plans.renew_text": "Wählen Sie, wie lange er weiterläuft. Sie behalten denselben Code.",
   "plans.empty": "Hier gibt es im Moment nichts zu kaufen.",
   "plans.empty_currency": "In {currency} wird im Moment nichts verkauft. Wählen Sie eine andere Währung.",
+  "plans.product_empty_currency": "Dieser Tarif wird nicht in {currency} verkauft. Wählen Sie eine andere Währung.",
   "plans.app_text": "Ihr Code funktioniert in der App.",
   "plans.app_link": "App herunterladen",
   "download.title": "{app} herunterladen",
@@ -293,6 +296,8 @@
   "auth.needed_text": "Ihre Bestellungen und Ihre Codes sind in Ihrem Konto gespeichert.",
   "auth.signed_out_title": "Sie sind abgemeldet",
   "auth.signed_out_text": "Ihre Codes bleiben in Ihrem Konto. Melden Sie sich an, um sie wieder zu sehen.",
+  "preview.no_step": "Dies ist eine Vorschau: Hier meldet sich niemand an und niemand bezahlt.",
+  "preview.no_code": "Dies ist eine Vorschau: Sie kennt keine Rabattcodes und zeigt den Preis ohne einen.",
   "not_found.title": "Diese Seite gibt es hier nicht",
   "not_found.text": "Die Adresse ist vielleicht veraltet oder falsch eingegeben."
 }

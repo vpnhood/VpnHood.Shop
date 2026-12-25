@@ -1,0 +1,17 @@
+{
+  "group.theme": "Tema",
+  "theme.preset": "Estilo",
+  "theme.preset.help": "Un estilo ya hecho: las superficies, las líneas, las sombras y las esquinas de la página. El color de tu marca combina con todos.",
+  "theme.preset.classic": "Clásico",
+  "theme.preset.soft": "Suave",
+  "theme.mode": "Claro u oscuro",
+  "theme.mode.help": "La mayoría de las tiendas siguen el dispositivo del visitante.",
+  "theme.mode.auto": "Como el dispositivo del visitante",
+  "theme.mode.light": "Siempre claro",
+  "theme.mode.dark": "Siempre oscuro",
+  "group.plans": "Planes",
+  "plans.layout": "Disposición",
+  "plans.layout.help": "Las tarjetas van bien con pocos productos. Las filas van bien con una lista larga: cada producto es una línea, y sus duraciones están en su propia página.",
+  "plans.layout.cards": "Tarjetas",
+  "plans.layout.rows": "Filas"
+}

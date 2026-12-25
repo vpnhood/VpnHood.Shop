@@ -146,8 +146,8 @@ shop looks as it always did.
 - **Kept for good:** a setting's id, a choice's options and what they mean stay as they are once released, so a design
   that was written once goes on working. Something that works another way gets an id of its own.
 
-A new option is its entry in `schema.json`, its label in `labels/en.json`, and what it does: in the styles, by its
-attribute, or in a page, by `inject(DesignStore).design()`.
+A new option is its entry in `schema.json`, its label in `labels/en.json` and in the other languages' files, and what
+it does: in the styles, by its attribute, or in a page, by `inject(DesignStore).design()`.
 
 ## Languages
 
@@ -157,9 +157,9 @@ in English.
 
 - The texts are `src/dictionary/<language>.json`, one file for each language, by the same keys. English, `en.json`,
   is complete and is part of the page. Every other language is loaded when the page shows in it.
-- A text that a language lacks shows in English. `npm run words` lists the texts each language still lacks;
-  `npm run words -- fa de` lists them for some languages only, and `npm run words -- --strict` ends with an error
-  while a text is missing.
+- A text that a language lacks shows in English. `npm run words` lists the texts each language still lacks, and the
+  labels of a design's settings with them; `npm run words -- fa de` lists them for some languages only, and
+  `npm run words -- --strict` ends with an error while a text is missing.
 - A template takes a text as `{{ 'plans.choose' | t }}`, code as `i18n.t('plans.choose')`. A value goes in by name:
   `"checkout.pay": "Pay {price}"`. A sentence is one text, never glued from parts.
 - Prices, dates, numbers and the length of a term ("12 months") come from the browser (`Intl`) in the page's language.

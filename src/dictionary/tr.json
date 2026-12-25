@@ -39,6 +39,8 @@
   "plans.per_month": "Ayda {price}",
   "plans.was": "Önceki fiyat: {price}",
   "plans.choose": "Seç",
+  "plans.from": "Başlangıç fiyatı: {price}",
+  "plans.all": "Tüm planlar",
   "plans.pay_once": "Bir kez ödersiniz. Hiçbir şey kendiliğinden yenilenmez.",
   "plans.renew_note": "Ödeme sayfasında seçersiniz: \"Tekrarlayan ödeme\" siz iptal edene kadar kodunuzu kendiliğinden yeniler, \"Tek seferlik ödeme\" tek bir dönemi öder.",
   "plans.then": "Sonrasında: {rate}.",
@@ -49,6 +51,7 @@
   "plans.renew_text": "Ne kadar süre daha çalışacağını seçin. Kodunuz aynı kalır.",
   "plans.empty": "Şu anda burada satın alınabilecek bir şey yok.",
   "plans.empty_currency": "Şu anda {currency} cinsinden satılan bir şey yok. Başka bir para birimi seçin.",
+  "plans.product_empty_currency": "Bu plan {currency} cinsinden satılmıyor. Başka bir para birimi seçin.",
   "plans.app_text": "Kodunuz uygulamada çalışır.",
   "plans.app_link": "Uygulamayı indir",
   "download.title": "{app} uygulamasını indir",
@@ -293,6 +296,8 @@
   "auth.needed_text": "Siparişleriniz ve kodlarınız hesabınızda saklanır.",
   "auth.signed_out_title": "Oturumunuz kapatıldı",
   "auth.signed_out_text": "Kodlarınız hesabınızda kalır. Yeniden görmek için giriş yapın.",
+  "preview.no_step": "Bu bir önizlemedir: burada kimse giriş yapmaz ve ödeme yapmaz.",
+  "preview.no_code": "Bu bir önizlemedir: promosyon kodlarını tanımaz ve fiyatı kodsuz gösterir.",
   "not_found.title": "Böyle bir sayfa yok",
   "not_found.text": "Adres eski veya yanlış yazılmış olabilir."
 }

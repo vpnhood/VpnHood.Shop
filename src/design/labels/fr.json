@@ -1,0 +1,17 @@
+{
+  "group.theme": "Thème",
+  "theme.preset": "Style",
+  "theme.preset.help": "Un style prêt à l'emploi : les surfaces, les lignes, les ombres et les angles de la page. La couleur de votre marque va avec chacun.",
+  "theme.preset.classic": "Classique",
+  "theme.preset.soft": "Doux",
+  "theme.mode": "Clair ou sombre",
+  "theme.mode.help": "La plupart des boutiques suivent l'appareil du visiteur.",
+  "theme.mode.auto": "Selon l'appareil du visiteur",
+  "theme.mode.light": "Toujours clair",
+  "theme.mode.dark": "Toujours sombre",
+  "group.plans": "Offres",
+  "plans.layout": "Disposition",
+  "plans.layout.help": "Les cartes conviennent à quelques produits. Les lignes conviennent à une longue liste : chaque produit est une ligne, et ses durées sont sur sa propre page.",
+  "plans.layout.cards": "Cartes",
+  "plans.layout.rows": "Lignes"
+}

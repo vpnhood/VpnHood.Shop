@@ -39,6 +39,8 @@
   "plans.per_month": "折合每月 {price}",
   "plans.was": "原价：{price}",
   "plans.choose": "选择",
+  "plans.from": "{price} 起",
+  "plans.all": "全部套餐",
   "plans.pay_once": "只需付款一次，不会自动续费。",
   "plans.renew_note": "您在付款页面选择：“周期性付款”会自动续费您的代码，直到您取消；“一次性付款”只支付一个周期。",
   "plans.then": "之后{rate}。",
@@ -49,6 +51,7 @@
   "plans.renew_text": "请选择续费时长。您的代码保持不变。",
   "plans.empty": "目前这里没有可购买的内容。",
   "plans.empty_currency": "目前没有以 {currency} 出售的内容。请选择其他币种。",
+  "plans.product_empty_currency": "此套餐不以 {currency} 出售。请选择其他币种。",
   "plans.app_text": "您的代码在应用中使用。",
   "plans.app_link": "下载应用",
   "download.title": "下载 {app}",
@@ -293,6 +296,8 @@
   "auth.needed_text": "您的订单和代码都保存在您的账号中。",
   "auth.signed_out_title": "您已退出登录",
   "auth.signed_out_text": "您的代码仍保存在您的账号中。重新登录即可查看。",
+  "preview.no_step": "这是预览：在这里无人登录或付款。",
+  "preview.no_code": "这是预览：它不识别优惠码，显示的是不含优惠码的价格。",
   "not_found.title": "此页面不存在",
   "not_found.text": "地址可能已过时，或输入有误。"
 }

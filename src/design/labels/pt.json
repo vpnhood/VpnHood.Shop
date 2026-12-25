@@ -1,0 +1,17 @@
+{
+  "group.theme": "Tema",
+  "theme.preset": "Estilo",
+  "theme.preset.help": "Um estilo já pronto: as superfícies, as linhas, as sombras e os cantos da página. A cor da sua marca combina com todos.",
+  "theme.preset.classic": "Clássico",
+  "theme.preset.soft": "Suave",
+  "theme.mode": "Claro ou escuro",
+  "theme.mode.help": "A maioria das lojas segue o dispositivo do visitante.",
+  "theme.mode.auto": "Como o dispositivo do visitante",
+  "theme.mode.light": "Sempre claro",
+  "theme.mode.dark": "Sempre escuro",
+  "group.plans": "Planos",
+  "plans.layout": "Disposição",
+  "plans.layout.help": "Os cartões servem para poucos produtos. As linhas servem para uma lista longa: cada produto é uma linha, e as suas durações estão na sua própria página.",
+  "plans.layout.cards": "Cartões",
+  "plans.layout.rows": "Linhas"
+}

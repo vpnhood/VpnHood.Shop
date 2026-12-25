@@ -39,6 +39,8 @@
   "plans.per_month": "{price} par mois",
   "plans.was": "Avant : {price}",
   "plans.choose": "Choisir",
+  "plans.from": "À partir de {price}",
+  "plans.all": "Toutes les offres",
   "plans.pay_once": "Vous payez une seule fois. Rien ne se renouvelle automatiquement.",
   "plans.renew_note": "Vous choisissez sur la page de paiement : « Paiement récurrent » renouvelle votre code automatiquement tant que vous ne résiliez pas, « Paiement unique » paie une seule période.",
   "plans.then": "Puis {rate}.",
@@ -49,6 +51,7 @@
   "plans.renew_text": "Choisissez pour combien de temps il est prolongé. Vous gardez le même code.",
   "plans.empty": "Il n'y a rien à acheter ici pour le moment.",
   "plans.empty_currency": "Rien n'est vendu en {currency} pour le moment. Choisissez une autre devise.",
+  "plans.product_empty_currency": "Cette offre n'est pas vendue en {currency}. Choisissez une autre devise.",
   "plans.app_text": "Votre code fonctionne dans l'application.",
   "plans.app_link": "Télécharger l'application",
   "download.title": "Télécharger {app}",
@@ -293,6 +296,8 @@
   "auth.needed_text": "Vos commandes et vos codes sont conservés dans votre compte.",
   "auth.signed_out_title": "Vous êtes déconnecté",
   "auth.signed_out_text": "Vos codes restent dans votre compte. Connectez-vous pour les retrouver.",
+  "preview.no_step": "Ceci est un aperçu : personne ne se connecte ni ne paie ici.",
+  "preview.no_code": "Ceci est un aperçu : il ne connaît aucun code promo et affiche le prix sans code.",
   "not_found.title": "Cette page est introuvable",
   "not_found.text": "L'adresse est peut-être ancienne ou mal saisie."
 }
