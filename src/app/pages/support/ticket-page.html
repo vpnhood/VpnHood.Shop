@@ -100,15 +100,20 @@
     @if (auth.customer(); as customer) {
       <section class="card">
         <div class="card__part">
-          @if (view.isClosed) {
-            <p class="composer__closed">{{ 'support.closed_help' | t }}</p>
+          @if (view.isClosed && !support.isHere()) {
+            <p class="composer__closed">{{ 'support.refused_off' | t }}</p>
+            <shop-support-elsewhere />
+          } @else {
+            @if (view.isClosed) {
+              <p class="composer__closed">{{ 'support.closed_help' | t }}</p>
+            }
+            <shop-composer
+              [customerId]="customer.customerId"
+              [about]="view.ticket.ticketNumber"
+              [shopName]="shop.shop()?.name ?? ''"
+              [sender]="send"
+            />
           }
-          <shop-composer
-            [customerId]="customer.customerId"
-            [about]="view.ticket.ticketNumber"
-            [shopName]="shop.shop()?.name ?? ''"
-            [sender]="send"
-          />
         </div>
       </section>
     }

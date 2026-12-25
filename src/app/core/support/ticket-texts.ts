@@ -25,6 +25,7 @@ const REFUSALS: Readonly<Record<string, WordKey>> = {
   'ticket-off': 'support.refused_off',
   'ticket-none-here': 'support.refused_off',
   'ticket-not-found': 'support.not_found_title',
+  'ticket-changed': 'support.refused_changed',
   'ticket-file-invalid': 'support.refused_file',
   'ticket-too-many-open': 'support.refused_open',
   'ticket-too-many-messages': 'support.refused_often',

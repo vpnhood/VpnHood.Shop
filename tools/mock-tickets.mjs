@@ -118,6 +118,7 @@ export function createTickets() {
 
       const body = await readJson();
       if (step === 'close') {
+        if (ticket.state !== 'Closed' && body?.seenMessageTime < ticket.lastMessageTime) return { status: 409, code: 'ticket-changed' };
         ticket.state = 'Closed';
         return { status: 200, body: conversation(ticket) };
       }
@@ -131,7 +132,7 @@ export function createTickets() {
       // a new ticket, or a message on one
       const before = requests.get(body?.requestId);
       if (before) return { status: 200, body: conversation(before) };
-      if (!ticket && mode === 'off') return { status: 409, code: 'ticket-off' };
+      if ((!ticket || ticket.state === 'Closed') && mode === 'off') return { status: 409, code: 'ticket-off' };
       if (!ticket && mode === 'too-many') return { status: 409, code: 'ticket-too-many-open' };
       const text = String(body?.text ?? '').trim();
       if (text === '' || text.length > MAX_TEXT) return { status: 400, code: 'ticket-invalid' };

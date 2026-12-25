@@ -1558,9 +1558,19 @@ async function supportPages() {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.locator('.chat__message').nth(3).waitFor();
 
-  // closed by its customer, and opened again by a new message
-  await page.locator('.support__foot button', { hasText: 'Close ticket' }).click();
+  // closed by its customer once they have read all of it, and opened again by a new message
+  await messageBox(page).fill('That is all.');
+  await sendButton(page).click();
+  await page.locator('.chat__message').nth(4).waitFor();
+  mock.act('answer-tickets');
+  const closeButton = page.locator('.support__foot button', { hasText: 'Close ticket' });
+  await closeButton.click();
+  await page.locator('.ticket__notice', { hasText: 'A new answer came in meanwhile.' }).waitFor();
+  check((await page.locator('.chat__message').count()) === 6, 'An answer that came meanwhile is shown, and the ticket stays open');
+  await look(visit);
+  await closeButton.click();
   await page.locator('.ticket__facts .pill', { hasText: 'Closed' }).waitFor();
+  check((await page.locator('.ticket__notice').count()) === 0, 'Read, it is closed');
   check((await text(page, '.composer__closed')).startsWith('This ticket is closed.'), 'A closed ticket says how it goes on');
   await look(visit);
   await messageBox(page).fill('It stopped again.');
@@ -1605,6 +1615,14 @@ async function supportPages() {
   await page.locator('.status__text', { hasText: 'Falcon VPN helps you on a page of its own.' }).waitFor();
   const footer = page.locator('.footer__link', { hasText: 'Support' });
   check((await footer.getAttribute('href')) === 'https://example.com/support', 'The footer leads to its own address');
+
+  // nor is a closed one opened again there: whoever helps elsewhere would not see it
+  mock.act('close-tickets');
+  await page.goto(`${shopUrl}/support`);
+  await page.locator('a.order-row').first().click();
+  await page.locator('.composer__closed', { hasText: 'The shop takes no new tickets here now.' }).waitFor();
+  check((await page.locator('shop-composer').count()) === 0, 'A closed ticket has no box while the shop helps elsewhere');
+  await look(visit);
   await close(visit, { expect: [refusal(401), refusal(400), refusal(404), refusal(409), refusal(503)] });
 }
 

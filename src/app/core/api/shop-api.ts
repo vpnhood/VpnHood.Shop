@@ -110,8 +110,9 @@ export class ShopApi {
     return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/messages`, request, 'customer', FILES_TIMEOUT_MS);
   }
 
-  closeTicket(ticketNumber: string): Promise<TicketConversation> {
-    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/close`, {}, 'customer');
+  /** Closes a ticket, up to the last message that the page showed: over an answer that came since it is refused. */
+  closeTicket(ticketNumber: string, seenMessageTime: string): Promise<TicketConversation> {
+    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/close`, { seenMessageTime }, 'customer');
   }
 
   /** The customer has read a ticket, up to the last message that the page showed. */

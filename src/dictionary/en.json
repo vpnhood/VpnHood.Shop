@@ -258,6 +258,7 @@
   "support.not_found_text": "Check the address, or look in your tickets.",
   "support.failed_title": "We can't show this ticket right now",
   "support.refused_off": "The shop takes no new tickets here now.",
+  "support.refused_changed": "A new answer came in meanwhile. Read it, then close the ticket.",
   "support.refused_open": "You have too many open tickets. Write on one of them, or close one first.",
   "support.refused_often": "You sent many messages in the last hour. Try again later.",
   "support.refused_files": "You sent many files today. Send the message without them, or try again tomorrow.",

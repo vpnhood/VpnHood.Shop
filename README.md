@@ -152,7 +152,8 @@ Whether the customers write to the shop here is the seller's choice in VpnHood! 
   of the message. From an order's page it is about that order.
 - What is typed is kept in the tab until it is sent, through a failure and a new sign-in too. A message is sent once, also after a double
   click or a lost answer.
-- A photo of more than 1.5 MB is made smaller in the browser before it goes. A picture opens on the page; any other file is saved.
+- A photo is drawn again in the browser before it goes, so it leaves without the place it was taken at, and a picture of more than
+  1.5 MB is made smaller. A picture opens on the page; any other file is saved.
 - A text with 20 digits in it gets a warning, as a premium code belongs to nobody else.
 - A visitor who is not signed in, and may not be able to, finds the shop's own support address there too, if it gave one.
 

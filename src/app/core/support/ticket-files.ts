@@ -9,8 +9,12 @@ export const FILE_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.gi
 /** The kinds of picture that the page shows by itself; any other file is saved. */
 const SHOWN_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
-/** A phone's photo is made smaller before it goes: what it shows still reads, and it leaves without the place it was taken at. */
-const SMALLER_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+/**
+ * A large picture is made smaller before it goes: what it shows still reads. A photo is drawn again whatever its size, as a phone writes
+ * the place it was taken at into it.
+ */
+const PHOTO_TYPE = 'image/jpeg';
+const SMALLER_TYPES: readonly string[] = [PHOTO_TYPE, 'image/png', 'image/webp'];
 const SMALLER_FROM = 1_500_000;
 const LONGEST_SIDE = 2400;
 const QUALITY = 0.88;
@@ -38,7 +42,7 @@ export async function pickFile(file: File, picked: readonly PickedFile[]): Promi
   if (!FILE_EXTENSIONS.includes(extensionOf(file.name))) return { text: 'support.file_kind', file: file.name };
   if (file.size === 0) return { text: 'support.file_unread', file: file.name };
 
-  const ready = await makeSmaller(file);
+  const ready = await drawAgain(file);
   const size = picked.reduce((sum, other) => sum + other.content.size, ready.content.size);
   return size > FILES_SIZE ? { text: 'support.files_large', file: file.name } : ready;
 }
@@ -65,9 +69,10 @@ export function extensionOf(name: string): string {
   return dot < 0 ? '' : name.slice(dot).toLowerCase();
 }
 
-async function makeSmaller(file: File): Promise<PickedFile> {
+async function drawAgain(file: File): Promise<PickedFile> {
   const whole = { name: file.name, content: file };
-  if (file.size <= SMALLER_FROM || !SMALLER_TYPES.includes(file.type)) return whole;
+  const isPhoto = file.type === PHOTO_TYPE;
+  if (!isPhoto && (file.size <= SMALLER_FROM || !SMALLER_TYPES.includes(file.type))) return whole;
   try {
     const picture = await createImageBitmap(file);
     const { width, height } = fitWithin(picture.width, picture.height, LONGEST_SIDE);
@@ -82,9 +87,9 @@ async function makeSmaller(file: File): Promise<PickedFile> {
     drawing.fillRect(0, 0, width, height);
     drawing.drawImage(picture, 0, 0, width, height);
     picture.close();
-    const smaller = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', QUALITY));
-    if (!smaller || smaller.size >= file.size) return whole;
-    return { name: `${file.name.slice(0, file.name.lastIndexOf('.'))}.jpg`, content: smaller };
+    const drawn = await new Promise<Blob | null>((done) => canvas.toBlob(done, PHOTO_TYPE, QUALITY));
+    if (!drawn || (drawn.size >= file.size && !isPhoto)) return whole;
+    return { name: `${file.name.slice(0, file.name.lastIndexOf('.'))}.jpg`, content: drawn };
   } catch {
     // a picture that this browser can't draw goes as it is, and the shop judges it
     return whole;

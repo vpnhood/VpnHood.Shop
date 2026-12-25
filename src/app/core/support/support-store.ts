@@ -32,8 +32,11 @@ export class SupportStore {
   }
 
   async refresh(): Promise<void> {
+    const customerId = this.auth.customer()?.customerId;
     try {
-      this.newAnswers.set(await this.api.newAnswers());
+      const count = await this.api.newAnswers();
+      // not for whoever is signed in by now
+      if (customerId === this.auth.customer()?.customerId) this.newAnswers.set(count);
     } catch {
       // the sign stays as it was: the support page itself says what can't be read
     }

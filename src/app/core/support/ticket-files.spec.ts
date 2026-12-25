@@ -26,6 +26,29 @@ describe('pickFile', () => {
     expect(await pickFile(file('log.txt', ''), [])).toEqual({ text: 'support.file_unread', file: 'log.txt' });
   });
 
+  it('draws a photo again whatever its size, and another picture only when it is large', async () => {
+    const drawn = new Blob(['drawn']);
+    const close = vi.fn();
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 3000, close }));
+    const context = { fillRect: vi.fn(), drawImage: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(drawn));
+    try {
+      // a small photo comes out larger, and goes all the same: the place it was taken at is not in it any more
+      expect(await pickFile(file('here.JPEG', 'xy', 'image/jpeg'), [])).toEqual({ name: 'here.jpg', content: drawn });
+      expect(context.drawImage).toHaveBeenLastCalledWith(expect.anything(), 0, 0, 2400, 1800);
+
+      const screen = file('screen.png', 'xy', 'image/png');
+      expect(await pickFile(screen, [])).toEqual({ name: 'screen.png', content: screen });
+      const large = file('screen.png', new Uint8Array(2_000_000), 'image/png');
+      expect(await pickFile(large, [])).toEqual({ name: 'screen.jpg', content: drawn });
+      expect(close).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('sends a large picture that this browser can not draw as it is', async () => {
     const photo = file('photo.jpg', new Uint8Array(2_000_000), 'image/jpeg');
     expect(await pickFile(photo, [])).toEqual({ name: 'photo.jpg', content: photo });

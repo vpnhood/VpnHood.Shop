@@ -41,8 +41,8 @@ export class Composer {
   readonly about = input.required<string>();
   /** The shop's name, which a warning says. */
   readonly shopName = input.required<string>();
-  /** Sends the message; a failure is told here, and the message stays. */
-  readonly sender = input.required<(message: TicketMessageRequest) => Promise<void>>();
+  /** Sends the message, on what it was written on; a failure is told here, and the message stays. */
+  readonly sender = input.required<(message: TicketMessageRequest, about: string) => Promise<void>>();
 
   protected readonly i18n = inject(I18n);
   private readonly injector = inject(Injector);
@@ -105,10 +105,13 @@ export class Composer {
     // the same file can be picked again
     field.value = '';
     if (picked.length === 0 || this.reading()) return;
+    const about = this.about();
     this.forgetFaults();
     this.reading.set(true);
     for (const file of picked) {
       const ready = await pickFile(file, this.files());
+      // for the ticket that was here when they were picked, and no other
+      if (about !== this.about()) break;
       if ('text' in ready) {
         this.fileFault.set(ready);
         break;
@@ -134,14 +137,17 @@ export class Composer {
       return;
     }
 
+    // as it is now: the page may go on to another ticket before the files are read, or the answer comes
+    const [customerId, about, send] = [this.customerId(), this.about(), this.sender()];
+    const requestId = (this.requestId ??= newGuid());
     this.sending.set(true);
     try {
-      this.requestId ??= newGuid();
-      await this.sender()({ requestId: this.requestId, text, files: await toUploads(this.files()) });
-      this.clear();
+      await send({ requestId, text, files: await toUploads(this.files()) }, about);
+      keepDraft(customerId, about, '');
+      if (about === this.about()) this.clear();
     } catch (error) {
       // led to the sign-in page, or back from it without one: the text is kept, and nothing is wrong with it
-      if (!(error instanceof SignInNeeded)) this.refusal.set(ticketRefusal(error));
+      if (about === this.about() && !(error instanceof SignInNeeded)) this.refusal.set(ticketRefusal(error));
     }
     this.sending.set(false);
   }
@@ -150,7 +156,6 @@ export class Composer {
     this.text.set('');
     this.files.set([]);
     this.forgetFaults();
-    keepDraft(this.customerId(), this.about(), '');
     // the box takes its first height again once it is empty
     afterNextRender(() => this.box().nativeElement.scrollTo({ top: 0 }), { injector: this.injector });
   }

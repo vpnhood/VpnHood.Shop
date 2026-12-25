@@ -43,7 +43,7 @@ export class TicketPage {
   private readonly i18n = inject(I18n);
   protected readonly auth = inject(AuthService);
   protected readonly shop = inject(ShopStore);
-  private readonly support = inject(SupportStore);
+  protected readonly support = inject(SupportStore);
   private readonly viewer = viewChild<ElementRef<HTMLDialogElement>>('viewer');
 
   protected readonly state = signal<'loading' | 'ready' | 'not-found' | 'failed' | 'sign-in'>('loading');
@@ -104,19 +104,26 @@ export class TicketPage {
     }
   }
 
-  protected readonly send = async (message: TicketMessageRequest): Promise<void> => {
-    this.show(await this.api.writeOnTicket(this.ticketNumber(), message));
+  protected readonly send = async (message: TicketMessageRequest, ticketNumber: string): Promise<void> => {
+    const conversation = await this.api.writeOnTicket(ticketNumber, message);
+    if (ticketNumber !== this.ticketNumber()) return;
+    this.show(conversation);
     this.isSent.set(false);
   };
 
   protected async close(): Promise<void> {
-    if (this.closing()) return;
+    const conversation = this.conversation();
+    if (this.closing() || !conversation) return;
+    const { ticketNumber, lastMessageTime } = conversation.ticket;
     this.closing.set(true);
     this.problem.set(null);
     try {
-      this.show(await this.api.closeTicket(this.ticketNumber()));
+      const closed = await this.api.closeTicket(ticketNumber, conversation.messages.at(-1)?.createdTime ?? lastMessageTime);
+      if (ticketNumber === this.ticketNumber()) this.show(closed);
       this.isSent.set(false);
     } catch (error) {
+      // an answer came that they have not read: it is shown first
+      if (readProblem(error).code === 'ticket-changed') await this.load();
       if (!(error instanceof SignInNeeded)) this.problem.set(ticketRefusal(error));
     }
     this.closing.set(false);

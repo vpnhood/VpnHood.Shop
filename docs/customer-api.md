@@ -377,7 +377,7 @@ order's. Refusals: `409 sale-no-payment-method` (they have paid nothing here yet
 
 A customer writes to the shop on its own pages, and its people answer there: each question is a ticket, a conversation with a
 number that both sides call it by. All of it needs the customer, who reads and writes their own tickets alone. A shop
-whose `hasTickets` is false takes no new ticket; the ones that are open go on.
+whose `hasTickets` is false takes no new ticket, nor a message on a closed one; the ones that are open go on.
 
 `POST /api/shops/{shopId}/tickets` (the customer): a new ticket, with its first message.
 
@@ -451,7 +451,8 @@ The answer is the conversation, as each of the addresses below answers but the l
 `POST /api/shops/{shopId}/tickets/{ticketNumber}/messages` (the customer) `{ "requestId": "...", "text": "...", "files": [] }`: writes on it, as a new
 ticket's first message. An answered or a closed ticket waits for the shop again.
 
-`POST /api/shops/{shopId}/tickets/{ticketNumber}/close` (the customer): the customer needs no more answer.
+`POST /api/shops/{shopId}/tickets/{ticketNumber}/close` (the customer) `{ "seenMessageTime": "2026-12-25T11:03:02Z" }`: the customer needs no more
+answer. `seenMessageTime` is the last message that the page showed: `409 ticket-changed` where a newer one is there, which the page then shows.
 
 `POST /api/shops/{shopId}/tickets/{ticketNumber}/read` (the customer) `{ "seenMessageTime": "2026-12-25T11:03:02Z" }`: the customer has read it, up to the
 last message that the page showed. 204.
@@ -461,6 +462,6 @@ last message that the page showed. 204.
 
 Refusals, with nothing written: `400 ticket-invalid` (no text, or one that is too long), `400 ticket-file-invalid` (too many files, too large, of another kind, or not
 what its name says), `404 order-not-found` (`aboutId` is no order of theirs), `409 ticket-off` (`hasTickets` is false), `409 ticket-too-many-open` (20 open
-tickets, and 2 for who has never paid), `409 ticket-too-many-messages` (30 in an hour), `409 ticket-too-many-files` (50 MB in a day), `409 ticket-full` (300
+tickets, and 2 for who has never paid; a closed one that is written on takes a place too), `409 ticket-too-many-messages` (30 in an hour), `409 ticket-too-many-files` (50 MB in a day), `409 ticket-full` (300
 messages: a new ticket goes on), `409 request-id-used` (the id was used for another message), `404 ticket-none-here` (this API has no
 tickets at all), `503 ticket-unavailable` (they can't be reached now).
