@@ -102,12 +102,12 @@ export class ShopApi {
     return this.get<TicketConversation>(ticketPath(ticketNumber), 'customer');
   }
 
-  openTicket(request: TicketRequest): Promise<TicketConversation> {
-    return this.post<TicketConversation>('/tickets', request, 'customer', FILES_TIMEOUT_MS);
+  openTicket(request: TicketRequest, language: string): Promise<TicketConversation> {
+    return this.post<TicketConversation>('/tickets', request, 'customer', FILES_TIMEOUT_MS, language);
   }
 
-  writeOnTicket(ticketNumber: string, request: TicketMessageRequest): Promise<TicketConversation> {
-    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/messages`, request, 'customer', FILES_TIMEOUT_MS);
+  writeOnTicket(ticketNumber: string, request: TicketMessageRequest, language: string): Promise<TicketConversation> {
+    return this.post<TicketConversation>(`${ticketPath(ticketNumber)}/messages`, request, 'customer', FILES_TIMEOUT_MS, language);
   }
 
   /** Closes a ticket, up to the last message that the page showed: over an answer that came since it is refused. */
@@ -136,8 +136,12 @@ export class ShopApi {
     );
   }
 
-  private post<T>(path: string, body: object, caller: Caller, timeout: number = TIMEOUT_MS): Promise<T> {
-    return firstValueFrom(this.http.post<T>(this.address(path), body, { context: new HttpContext().set(CALLER, caller), timeout }));
+  /** `language`: the page's, where the shop answers later by a mail that speaks it. */
+  private post<T>(path: string, body: object, caller: Caller, timeout: number = TIMEOUT_MS, language?: string): Promise<T> {
+    const headers = language ? { 'Accept-Language': language } : undefined;
+    return firstValueFrom(
+      this.http.post<T>(this.address(path), body, { headers, context: new HttpContext().set(CALLER, caller), timeout }),
+    );
   }
 
   private address(path: string): string {

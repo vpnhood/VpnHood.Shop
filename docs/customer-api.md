@@ -29,6 +29,7 @@ whatever SHOP does, a shop's own pages can do too.
   "privacyPolicyUrl": null,
   "supportUrl": null,
   "hasTickets": true,
+  "hasTicketMails": true,
   "appUrl": null,
   "app": {
     "name": "Falcon VPN",
@@ -96,6 +97,7 @@ whatever SHOP does, a shop's own pages can do too.
   get the app the code is typed into: its page in a store, or the shop's own. Each is an https address, or null.
 - `hasTickets`: the shop's customers can write to it on these pages, and are answered there (Support, below). False: its
   support is at `supportUrl`, or it names none.
+- `hasTicketMails`: they hear of the answer by email too, with its words. For a page to say where the answer comes.
 - `app` is the shop's own app and every way to get it now, for a page of its own: null for a shop without one, whose
   `appUrl` may still say where an app is. A download is a store's page (`GooglePlay`, `GalaxyStore`, `AppStore`, `AppleTv`,
   `MicrosoftStore`) or a file: `AndroidFile` (an APK), `WindowsFile` (a setup), `LinuxFile` (an installer, run as root by
@@ -394,6 +396,10 @@ A customer writes to the shop on its own pages, and its people answer there: eac
 number that both sides call it by. All of it needs the customer, who reads and writes their own tickets alone. A shop
 whose `hasTickets` is false takes no new ticket, nor a message on a closed one; the ones that are open go on.
 
+Where `hasTicketMails` is true, the customer gets a receipt of a new ticket by email, and each answer with its words, all of one
+ticket in one thread. A mail leads to the ticket's page, at `{the shop's address}support/{ticketNumber}`, so the pages have it
+there. Send the page's language as `Accept-Language` with what the customer writes: the mails speak it.
+
 `POST /api/shops/{shopId}/tickets` (the customer): a new ticket, with its first message.
 
 ```json
@@ -476,7 +482,7 @@ last message that the page showed. 204.
 `404 ticket-not-found` for one that is gone.
 
 Refusals, with nothing written: `400 ticket-invalid` (no text, or one that is too long), `400 ticket-file-invalid` (too many files, too large, of another kind, or not
-what its name says), `404 order-not-found` (`aboutId` is no order of theirs), `409 ticket-off` (`hasTickets` is false), `409 ticket-too-many-open` (20 open
-tickets, and 2 for who has never paid; a closed one that is written on takes a place too), `409 ticket-too-many-messages` (30 in an hour), `409 ticket-too-many-files` (50 MB in a day), `409 ticket-full` (300
+what its name says), `404 order-not-found` (`aboutId` is no order of theirs), `409 ticket-off` (`hasTickets` is false), `409 ticket-too-many-open` (10
+tickets that wait for an answer, and 2 for who has never paid; a closed one that is written on takes a place too), `409 ticket-too-many-messages` (30 in an hour, or twice as many new tickets in a day as may wait), `409 ticket-too-many-files` (50 MB in a day), `409 ticket-full` (300
 messages: a new ticket goes on), `409 request-id-used` (the id was used for another message), `404 ticket-none-here` (this API has no
 tickets at all), `503 ticket-unavailable` (they can't be reached now).

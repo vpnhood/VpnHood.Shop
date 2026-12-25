@@ -214,6 +214,8 @@ Whether the customers write to the shop here is the seller's choice in VpnHood! 
   answered.
 - What is typed is kept in the tab until it is sent, through a failure and a new sign-in too. A message is sent once, also after a double
   click or a lost answer.
+- The answer comes by email too, where the API says so (`hasTicketMails`), and the pages say so then. What the customer writes goes with the
+  page's language, which those mails speak.
 - A photo is drawn again in the browser before it goes, so it leaves without the place it was taken at, and a picture of more than
   1.5 MB is made smaller. A picture opens on the page; any other file is saved.
 - A text with 20 digits in it gets a warning, as a premium code belongs to nobody else.

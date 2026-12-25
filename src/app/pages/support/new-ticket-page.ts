@@ -65,7 +65,7 @@ export class NewTicketPage {
   protected readonly send = async (message: TicketMessageRequest): Promise<void> => {
     await this.asking;
     const aboutId = this.aboutId();
-    const { ticket } = await this.api.openTicket(aboutId ? { ...message, aboutId } : message);
+    const { ticket } = await this.api.openTicket(aboutId ? { ...message, aboutId } : message, this.i18n.language().code);
     // in place of this page: Back from the ticket leads to where the customer came from, not to an empty box
     void this.router.navigate(['/support', ticket.ticketNumber], { replaceUrl: true, state: { isSent: true } });
   };

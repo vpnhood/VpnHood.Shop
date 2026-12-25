@@ -116,7 +116,7 @@ export class TicketPage {
   }
 
   protected readonly send = async (message: TicketMessageRequest, ticketNumber: string): Promise<void> => {
-    const conversation = await this.api.writeOnTicket(ticketNumber, message);
+    const conversation = await this.api.writeOnTicket(ticketNumber, message, this.i18n.language().code);
     if (ticketNumber !== this.ticketNumber()) return;
     this.show(conversation);
     this.isSent.set(false);

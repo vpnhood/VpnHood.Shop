@@ -47,7 +47,7 @@
     @if (isSent() && !view.isAnswered) {
       <p class="notice notice--success ticket__notice" role="status">
         <shop-icon name="check" />
-        <span>{{ 'support.sent' | t: { shop: shop.shop()?.name ?? '' } }}</span>
+        <span>{{ (support.isMailed() ? 'support.sent_mail' : 'support.sent') | t: { shop: shop.shop()?.name ?? '' } }}</span>
       </p>
     }
 

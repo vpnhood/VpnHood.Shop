@@ -451,6 +451,7 @@ export async function startMock(options = {}) {
     return {
       ...rest,
       hasTickets: switches.tickets !== 'off',
+      hasTicketMails: switches.tickets !== 'off',
       iconUrl: switches.icon === 'none' ? rest.iconUrl : `${icons}/light`,
       darkIconUrl: switches.icon === 'two' ? `${icons}/dark` : rest.darkIconUrl,
       appUrl: switches.app === 'none' ? null : rest.appUrl,

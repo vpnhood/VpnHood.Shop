@@ -19,6 +19,8 @@ export interface Shop {
   readonly supportUrl: string | null;
   /** The customers can write to the shop on these pages, and are answered there. */
   readonly hasTickets?: boolean;
+  /** They hear of the answer by email too. */
+  readonly hasTicketMails?: boolean;
   /** Where the customers get the app the code is typed into: its page in a store, or the shop's own. */
   readonly appUrl: string | null;
   /** The shop's own app, which has a page here to get it from; null for a shop without one. */

@@ -1576,6 +1576,7 @@ async function supportPages() {
   check(new URL(page.url()).pathname === '/support', 'The sign-in comes back to Support');
   await page.locator('.status .button--primary').click();
   await page.waitForURL(`${shopUrl}/support/new`);
+  check((await text(page, '.support__about')).includes('answers you by email'), 'They are told that the answer comes by email too');
 
   // nothing to send yet: said at the box, which has the focus then
   await sendButton(page).click();
@@ -1626,10 +1627,11 @@ async function supportPages() {
   const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/tickets'));
   await sendButton(page).dblclick();
   const size = (await sent).postDataBuffer().length;
+  check((await (await sent).headerValue('accept-language')) === 'en', "The shop is told the page's language, which its mails speak");
   check(size < 6_000_000 && size < photo.buffer.length * 1.4, `The message is ${size} bytes`);
   await page.waitForURL(onTicket);
   const number = new URL(page.url()).pathname.split('/').pop();
-  await page.locator('.notice--success', { hasText: 'Your message is sent.' }).waitFor();
+  await page.locator('.notice--success', { hasText: 'Your message is sent. Falcon VPN answers you by email, and on this page.' }).waitFor();
   check((await text(page, '.ticket__facts')).includes(`Request ${number}`), 'Its number is told');
   check((await text(page, '.ticket__facts .pill')) === 'Waiting for an answer', 'It waits for an answer');
   check((await page.locator('.chat__message').count()) === 1, 'The message is there once');

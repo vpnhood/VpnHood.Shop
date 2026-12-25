@@ -15,6 +15,9 @@ export class SupportStore {
   /** Whether the customers write to the shop on these pages. */
   readonly isHere = computed(() => this.shop.shop()?.hasTickets === true);
 
+  /** Whether the answer comes by email too. */
+  readonly isMailed = computed(() => this.shop.shop()?.hasTicketMails === true);
+
   /** Where the shop helps elsewhere: a page of its own, or a mail address. */
   readonly address = computed(() => safeUrl(this.shop.shop()?.supportUrl, this.document.baseURI, true));
 

@@ -11,7 +11,7 @@
       </shop-status>
     } @else if (auth.customer(); as customer) {
       <h1 class="page-title support__title">{{ 'support.new' | t }}</h1>
-      <p class="support__about">{{ 'support.new_text' | t: { shop: open.name } }}</p>
+      <p class="support__about">{{ (support.isMailed() ? 'support.new_text_mail' : 'support.new_text') | t: { shop: open.name } }}</p>
       <div class="card">
         @if (choices().length > 0) {
           <div class="card__part">
